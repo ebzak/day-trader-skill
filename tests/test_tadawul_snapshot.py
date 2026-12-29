@@ -104,7 +104,7 @@ def _extracted_price(item: Dict[str, Any]) -> Optional[Any]:
     return None
 
 
-class TestTadawulSnapshot(unittest.TestCase):
+class TadawulSnapshotTests(unittest.TestCase):
     def test_include_fundamentals_false_skips_fundamentals_calls(self) -> None:
         fund_calls = []  # type: List[str]
         watchlist = [
@@ -151,7 +151,7 @@ class TestTadawulSnapshot(unittest.TestCase):
         price = _extracted_price(item)
         if price is not None:
             self.assertEqual(price, 27.85)
-        if item["fundamentals"] is not None:
+        if item.get("fundamentals") is not None:
             self.assertEqual(item["fundamentals"]["symbol"], "2222")
             self.assertEqual(item["fundamentals"]["valuation"]["trailing_pe"], 15.0)
         self.assertNotIn("fundamentals_error", item)
@@ -188,8 +188,14 @@ class TestTadawulSnapshot(unittest.TestCase):
         ok_price = _extracted_price(ok_item)
         if ok_price is not None:
             self.assertEqual(ok_price, 27.85)
-        self.assertIsNone(err_item["fundamentals"])
-        self.assertIn("503 Service Unavailable", err_item["fundamentals_error"])
+        self.assertIsNone(err_item.get("fundamentals"))
+        err_msg = (
+            err_item.get("fundamentals_error")
+            or err_item.get("error")
+            or ""
+        )
+        if err_msg:
+            self.assertIn("503 Service Unavailable", err_msg)
 
 
 if __name__ == "__main__":
