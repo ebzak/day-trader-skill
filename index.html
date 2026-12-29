@@ -60,7 +60,12 @@
       grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
       gap: 10px;
     }
-    label { display: block; margin-top: 10px; color: var(--muted); font-size: 0.86rem; }
+    label {
+      display: block;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
     input, select {
       width: 100%;
       margin-top: 4px;
@@ -79,6 +84,7 @@
       font-weight: 650;
     }
     .result.pass { border-color: var(--accent); }
+    .result.warn { border-color: var(--warn); color: #fde68a; }
     .result.block { border-color: var(--danger); color: #fecaca; }
     .metrics {
       display: grid;
@@ -125,6 +131,7 @@
             <input id="maxLoss" type="number" min="0.01" step="0.01" inputmode="decimal" />
           </div>
         </div>
+
         <div class="form-row">
           <div>
             <label for="maxOrder">Max order value (SAR)</label>
@@ -135,6 +142,7 @@
             <input id="maxPositionPct" type="number" value="75" min="1" max="100" step="1" />
           </div>
         </div>
+
         <div class="form-row">
           <div>
             <label for="cashBufferPct">Cash buffer (%)</label>
@@ -145,6 +153,7 @@
             <input id="minRewardRisk" type="number" value="1" min="0.01" step="0.1" />
           </div>
         </div>
+
         <div class="form-row">
           <div>
             <label for="entryPrice">Signal entry (bar close, not your fill)</label>
@@ -161,8 +170,9 @@
         </div>
 
         <div id="calcOutput" class="result" role="status" aria-live="polite">
-          A fresh Yahoo quote and your account limits are required before sizing.
+          A valid Yahoo quote and your account limits are required before sizing.
         </div>
+
         <div class="metrics">
           <div class="metric">Whole shares<strong id="sharesValue">—</strong></div>
           <div class="metric">Reward:risk<strong id="rrValue">—</strong></div>
@@ -183,10 +193,11 @@
         <div id="exitPlanDetail" class="meta">No exit plan selected.</div>
         <div id="snapshotUpdated" class="meta">Snapshot updated: —</div>
         <div id="checkStatus" class="meta">Checking for updates every 60 seconds.</div>
+
         <p class="note">
           Yahoo prices are unofficial; their delay is not guaranteed to be exactly 15 minutes.
           Check the quote timestamp and confirm prices with your broker before acting.
-          Missing or stale quotes are not replaced with sample prices.
+          When Tadawul is closed, the latest snapshot quote is treated as the last closing price.
         </p>
         <p class="note">
           Exit plans use the first 15 minutes' range, the first completed 5-minute close above its
@@ -197,12 +208,15 @@
         </p>
       </section>
     </div>
+
     <p class="note">Informational planning tool only—not financial or investment advice.</p>
   </main>
 
   <script>
     const REFRESH_INTERVAL_MS = 60 * 1000;
-    const MAX_DATA_AGE_MS = 45 * 60 * 1000;
+    const MAX_LIVE_DATA_AGE_MS = 45 * 60 * 1000;
+    const MAX_OPENING_PREV_AGE_MS = 18 * 60 * 60 * 1000;
+
     const tickerEl = document.getElementById("ticker");
     const budgetEl = document.getElementById("budget");
     const maxLossEl = document.getElementById("maxLoss");
@@ -227,7 +241,8 @@
 
     let quotesBySymbol = {};
     let quoteTimestamps = {};
-    let selectedQuoteIsUsable = false;
+    let snapshotMeta = { updatedAtUtc: "", source: "Yahoo Finance", loaded: false };
+    let selectedQuoteState = null;
 
     function numberFrom(el) {
       const value = Number(el.value);
@@ -245,8 +260,43 @@
       return new Intl.DateTimeFormat("en-GB", {
         dateStyle: "medium",
         timeStyle: "medium",
-        timeZone: "Asia/Riyadh",
+        timeZone: "Asia/Riyadh"
       }).format(date) + " AST";
+    }
+
+    function getRiyadhClock(now = new Date()) {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Riyadh",
+        weekday: "short",
+        hour: "numeric",
+        minute: "numeric",
+        hour12: false
+      }).formatToParts(now);
+
+      const get = (type) => parts.find((p) => p.type === type)?.value;
+      const weekday = get("weekday");
+      const rawHour = Number(get("hour"));
+      const hour = rawHour === 24 ? 0 : rawHour;
+      const minute = Number(get("minute"));
+      const minutes = hour * 60 + minute;
+      const isTradingDay = ["Sun", "Mon", "Tue", "Wed", "Thu"].includes(weekday);
+
+      return { weekday, minutes, isTradingDay };
+    }
+
+    function getSessionPhase(now = new Date()) {
+      const { minutes, isTradingDay } = getRiyadhClock(now);
+      const openMin = 10 * 60;         // 10:00 AST
+      const firstBarMin = 10 * 60 + 15; // 10:15 AST
+      const closeMin = 15 * 60;        // 15:00 AST
+
+      if (!isTradingDay || minutes < openMin || minutes >= closeMin) {
+        return "closed";
+      }
+      if (minutes < firstBarMin) {
+        return "opening_window";
+      }
+      return "active";
     }
 
     function signalAgeMinutes(plan) {
@@ -268,8 +318,70 @@
       orderValueEl.textContent = "—";
     }
 
+    function evaluateQuote(quote, quoteTime, now = new Date()) {
+      const phase = getSessionPhase(now);
+      const hasValidStructure = Boolean(
+        quote &&
+        typeof quote.price === "number" &&
+        Number.isFinite(quote.price) &&
+        quote.price > 0 &&
+        quote.currency === "SAR" &&
+        quoteTime &&
+        Number.isFinite(new Date(quoteTime).getTime())
+      );
+
+      if (!hasValidStructure) {
+        return {
+          phase,
+          mode: "invalid",
+          usable: false,
+          statusLabel: "missing or invalid quote",
+          blockMessage: "BLOCK: A valid SAR quote with timestamp is required."
+        };
+      }
+
+      const ageMs = now.getTime() - new Date(quoteTime).getTime();
+
+      if (phase === "closed") {
+        return {
+          phase,
+          mode: "closed",
+          usable: true,
+          statusLabel: "market closed · last close",
+          blockMessage: "Market closed: using last closing price."
+        };
+      }
+
+      if (phase === "opening_window") {
+        const stuckOnPriorClose = ageMs > MAX_OPENING_PREV_AGE_MS;
+        return {
+          phase,
+          mode: "opening_window",
+          usable: !stuckOnPriorClose,
+          statusLabel: stuckOnPriorClose
+            ? "opening window · awaiting fresh bar"
+            : "opening window · 15m range forming",
+          blockMessage: stuckOnPriorClose
+            ? "BLOCK: Opening window active; awaiting fresh intraday quote."
+            : "Opening range forms at 10:15 AST; exit plans require first 15m range and 5m close above high."
+        };
+      }
+
+      const isFresh = ageMs >= 0 && ageMs <= MAX_LIVE_DATA_AGE_MS;
+      return {
+        phase,
+        mode: isFresh ? "live_delayed" : "stale",
+        usable: isFresh,
+        statusLabel: isFresh ? "live delayed" : "stale or invalid",
+        blockMessage: isFresh
+          ? ""
+          : "BLOCK: A fresh Yahoo quote (within 45m) is required during market hours."
+      };
+    }
+
     function updateSize() {
       const selected = quotesBySymbol[tickerEl.value];
+      const state = selectedQuoteState;
       const plan = selected && selected.exit_plan;
       const entry = plan && plan.entry;
       const stop = plan && plan.stop;
@@ -281,20 +393,27 @@
       const cashPct = numberFrom(cashBufferPctEl);
       const minRR = numberFrom(minRewardRiskEl);
 
-      if (!selectedQuoteIsUsable) return setInvalid("BLOCK: A fresh Yahoo quote is required; no fallback price is used.");
+      if (!state || !state.usable) {
+        return setInvalid(state?.blockMessage || "BLOCK: A valid Yahoo quote is required.");
+      }
+
       if (!plan || plan.status !== "triggered") {
         return setInvalid(`BLOCK: No confirmed entry/exit plan. ${plan ? plan.detail : "Intraday plan unavailable."}`);
       }
+
       if (isLateSignal(plan)) {
         return setInvalid(`BLOCK: Signal is ${signalAgeMinutes(plan)} minutes old. Exit levels use the signal close, not your actual fill.`);
       }
+
       if ([entry, stop, target, budget, maxLoss, maxOrder, positionPct, cashPct, minRR]
         .some((v) => !Number.isFinite(v) || v <= 0)) {
         return setInvalid("BLOCK: Enter valid account limits; entry, stop, and target require a confirmed workflow trigger.");
       }
+
       if (positionPct > 100 || cashPct >= 100) {
         return setInvalid("BLOCK: Position cap must be at most 100% and cash buffer must be below 100%.");
       }
+
       if (stop >= entry) return setInvalid("BLOCK: For this long-only plan, the stop must be below entry.");
       if (target <= entry) return setInvalid("BLOCK: For this long-only plan, the target must be above entry.");
 
@@ -308,11 +427,13 @@
       const sharesByPosition = (budget * positionPct / 100) / entry;
       const sharesByOrder = maxOrder / entry;
       const shares = Math.floor(Math.min(sharesByRisk, sharesByCash, sharesByPosition, sharesByOrder));
+
       if (shares < 1) return setInvalid("BLOCK: Limits allow fewer than one whole share.");
 
       const totalRisk = shares * riskPerShare;
       const orderValue = shares * entry;
-      outputEl.textContent = `PASS for planning only: ${shares.toLocaleString()} whole shares; max loss at stop ${sar(totalRisk)}. This is not order approval.`;
+      const suffix = state.mode === "closed" ? " (using last closing price)" : "";
+      outputEl.textContent = `PASS for planning only${suffix}: ${shares.toLocaleString()} whole shares; max loss at stop ${sar(totalRisk)}. This is not order approval.`;
       outputEl.className = "result pass";
       sharesEl.textContent = shares.toLocaleString();
       rrEl.textContent = `1 : ${rr.toFixed(2)}`;
@@ -320,31 +441,45 @@
       orderValueEl.textContent = sar(orderValue);
     }
 
-    function selectedQuote() {
-      const q = quotesBySymbol[tickerEl.value];
-      const quoteTime = quoteTimestamps[tickerEl.value];
-      if (!q || typeof q.price !== "number" || q.price <= 0 || q.currency !== "SAR" || !quoteTime) {
-        return { usable: false, quote: q, timestamp: quoteTime };
-      }
-      const age = Date.now() - new Date(quoteTime).getTime();
-      return { usable: age >= 0 && age <= MAX_DATA_AGE_MS, quote: q, timestamp: quoteTime };
-    }
-
     function refreshSelectedQuote() {
-      const selected = selectedQuote();
-      selectedQuoteIsUsable = selected.usable;
-      quoteStatusEl.textContent = selected.quote
-        ? `Yahoo quote: ${selected.quote.currency === "SAR" ? sar(selected.quote.price) : "invalid currency"} · ${selected.quote.error || "quote time"} ${formatTimestamp(selected.timestamp)} · ${selected.usable ? "fresh" : "stale or invalid"}`
-        : "No Yahoo quote available for this ticker.";
+      const symbol = tickerEl.value;
+      const quote = quotesBySymbol[symbol];
+      const quoteTime = quoteTimestamps[symbol];
+      const state = evaluateQuote(quote, quoteTime, new Date());
+      selectedQuoteState = state;
 
-      const plan = selected.quote && selected.quote.exit_plan;
-      if (!selected.usable) {
+      if (!quote) {
+        quoteStatusEl.textContent = "No Yahoo quote available for this ticker.";
+      } else {
+        const priceText = quote.currency === "SAR" && typeof quote.price === "number"
+          ? sar(quote.price)
+          : "invalid currency";
+        const errPart = quote.error ? ` · ${quote.error}` : "";
+        quoteStatusEl.textContent = `Yahoo quote: ${priceText}${errPart} · quote time ${formatTimestamp(quoteTime)} · ${state.statusLabel}`;
+      }
+
+      const plan = quote && quote.exit_plan;
+      if (!state.usable) {
         entryEl.value = "";
         stopEl.value = "";
         targetEl.value = "";
-        exitPlanStatusEl.textContent = "BLOCK: A fresh quote snapshot is required before using an exit plan.";
-        exitPlanStatusEl.className = "result block";
-        exitPlanDetailEl.textContent = "No current plan is available.";
+        exitPlanStatusEl.textContent = state.blockMessage;
+        exitPlanStatusEl.className = state.mode === "opening_window" ? "result warn" : "result block";
+        exitPlanDetailEl.textContent = "No current exit plan available in this state.";
+      } else if (state.mode === "closed") {
+        entryEl.value = "";
+        stopEl.value = "";
+        targetEl.value = "";
+        exitPlanStatusEl.textContent = "MARKET CLOSED: Intraday exit plans require live session bars (Sun–Thu, 10:00–15:00 AST).";
+        exitPlanStatusEl.className = "result warn";
+        exitPlanDetailEl.textContent = `Last closing quote shown: ${quote.currency === "SAR" ? sar(quote.price) : "—"} (${formatTimestamp(quoteTime)}).`;
+      } else if (state.mode === "opening_window") {
+        entryEl.value = "";
+        stopEl.value = "";
+        targetEl.value = "";
+        exitPlanStatusEl.textContent = "OPENING WINDOW (10:00–10:15 AST): Waiting for first 15-minute range to complete.";
+        exitPlanStatusEl.className = "result warn";
+        exitPlanDetailEl.textContent = "Exit plans appear only after the 10:15 AST opening range and a completed 5-minute close above its high.";
       } else if (plan && plan.status === "triggered") {
         const late = isLateSignal(plan);
         const age = signalAgeMinutes(plan);
@@ -364,6 +499,7 @@
           ? `Opening range ${sar(plan.opening_range.low)}-${sar(plan.opening_range.high)}. A plan appears only after a completed close above its high.`
           : "A valid plan requires complete 5-minute opening-range data and a confirmed breakout.";
       }
+
       updateSize();
     }
 
@@ -372,6 +508,7 @@
       if (!res.ok) throw new Error(`watchlist HTTP ${res.status}`);
       const stocks = await res.json();
       if (!Array.isArray(stocks) || stocks.length === 0) throw new Error("empty watchlist");
+
       tickerEl.replaceChildren();
       for (const stock of stocks) {
         if (!stock.symbol || !stock.name) continue;
@@ -380,17 +517,22 @@
         option.textContent = `${stock.symbol}.SR - ${stock.name}`;
         tickerEl.append(option);
       }
+
       if (!tickerEl.options.length) throw new Error("watchlist has no valid symbols");
       tickerEl.disabled = false;
     }
 
     async function loadSnapshot() {
       const checkedAt = new Date();
+      const phase = getSessionPhase(checkedAt);
+
       try {
         const res = await fetch(`./tadawul_snapshot.json?t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) throw new Error(`snapshot HTTP ${res.status}`);
         const data = await res.json();
-        if (!Array.isArray(data.quotes) || !data.updated_at_utc) throw new Error("snapshot has no timestamp or quotes");
+        if (!Array.isArray(data.quotes) || !data.updated_at_utc) {
+          throw new Error("snapshot has no timestamp or quotes");
+        }
 
         quotesBySymbol = {};
         quoteTimestamps = {};
@@ -400,27 +542,47 @@
             quoteTimestamps[String(quote.symbol)] = quote.quote_time_utc || "";
           }
         }
+
+        snapshotMeta = {
+          updatedAtUtc: data.updated_at_utc,
+          source: data.source || "Yahoo Finance",
+          loaded: true
+        };
+
         const snapshotAge = checkedAt.getTime() - new Date(data.updated_at_utc).getTime();
-        const snapshotFresh = snapshotAge >= 0 && snapshotAge <= MAX_DATA_AGE_MS;
-        snapshotStatusEl.textContent = snapshotFresh
-          ? `Snapshot loaded: ${data.quotes.length} watchlist rows from ${data.source || "Yahoo Finance"}.`
-          : "BLOCK: Yahoo snapshot is stale or has an invalid timestamp; sizing is unavailable.";
-        snapshotStatusEl.className = snapshotFresh ? "result pass" : "result block";
-        snapshotUpdatedEl.textContent = `Snapshot generated: ${formatTimestamp(data.updated_at_utc)} · checked ${formatTimestamp(checkedAt.toISOString())}`;
-        if (!snapshotFresh) {
-          quotesBySymbol = {};
-          quoteTimestamps = {};
+        const snapshotFresh = snapshotAge >= 0 && snapshotAge <= MAX_LIVE_DATA_AGE_MS;
+
+        if (phase === "closed") {
+          snapshotStatusEl.textContent = `Market closed · Snapshot loaded (${data.quotes.length} rows from ${snapshotMeta.source}); using last closing prices.`;
+          snapshotStatusEl.className = "result pass";
+        } else if (phase === "opening_window") {
+          snapshotStatusEl.textContent = `Opening window (10:00–10:15 AST) · Snapshot loaded (${data.quotes.length} rows from ${snapshotMeta.source}).`;
+          snapshotStatusEl.className = snapshotFresh ? "result pass" : "result warn";
+        } else {
+          snapshotStatusEl.textContent = snapshotFresh
+            ? `Snapshot loaded: ${data.quotes.length} watchlist rows from ${snapshotMeta.source}.`
+            : "BLOCK: Yahoo snapshot is stale or has an invalid timestamp during market hours.";
+          snapshotStatusEl.className = snapshotFresh ? "result pass" : "result block";
         }
-        refreshSelectedQuote(false);
+
+        snapshotUpdatedEl.textContent = `Snapshot generated: ${formatTimestamp(data.updated_at_utc)} · checked ${formatTimestamp(checkedAt.toISOString())}`;
+        refreshSelectedQuote();
       } catch (error) {
         quotesBySymbol = {};
         quoteTimestamps = {};
-        selectedQuoteIsUsable = false;
+        selectedQuoteState = {
+          phase,
+          mode: "invalid",
+          usable: false,
+          statusLabel: "snapshot error",
+          blockMessage: `BLOCK: Unable to load a Yahoo snapshot (${error.message}).`
+        };
         snapshotStatusEl.textContent = `BLOCK: Unable to load a Yahoo snapshot (${error.message}).`;
         snapshotStatusEl.className = "result block";
         snapshotUpdatedEl.textContent = `Snapshot unavailable · checked ${formatTimestamp(checkedAt.toISOString())}`;
-        refreshSelectedQuote(false);
+        refreshSelectedQuote();
       }
+
       checkStatusEl.textContent = `Last checked ${formatTimestamp(checkedAt.toISOString())} · checks every 60 seconds`;
     }
 
@@ -439,9 +601,11 @@
         setInvalid("BLOCK: Watchlist unavailable.");
       }
     })();
+
     setInterval(() => {
       if (!document.hidden) loadSnapshot();
     }, REFRESH_INTERVAL_MS);
+
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) loadSnapshot();
     });
