@@ -31,7 +31,7 @@
         "target": 26.22,
         "reward_risk": 2.0,
         "signal_age_minutes": 25,
-        "late_trigger": true
+        "late_trigger": false
       }
     },
     {
@@ -62,7 +62,7 @@
         "target": 58.91,
         "reward_risk": 2.0,
         "signal_age_minutes": 20,
-        "late_trigger": true
+        "late_trigger": false
       }
     },
     {
@@ -159,7 +159,7 @@
         "target": 54.4,
         "reward_risk": 2.0,
         "signal_age_minutes": 30,
-        "late_trigger": true
+        "late_trigger": false
       }
     },
     {
@@ -476,7 +476,7 @@
         "target": 76.61,
         "reward_risk": 2.0,
         "signal_age_minutes": 30,
-        "late_trigger": true
+        "late_trigger": false
       }
     },
     {

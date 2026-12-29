@@ -177,7 +177,7 @@ respectively, based on the normal 15:00 AST market close.
 
 The trigger close is a signal price, not a broker fill. The page shows the
 planned stop and target for a confirmed signal, but blocks sizing when the
-signal is more than five minutes old; use the actual fill and broker data for
+signal is more than 30 minutes old; use the actual fill and broker data for
 an existing position.
 
 This is not financial advice or a replacement for a Saudi broker risk check.

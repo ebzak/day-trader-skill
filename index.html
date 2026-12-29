@@ -203,8 +203,9 @@
           Exit plans use the first 15 minutes' range, the first completed 5-minute close above its
           high, a stop at the range midpoint, and a 2R target. The Tadawul session is normally
           Sunday-Thursday, 10:00-15:00 AST; new entries stop at 14:30 AST. This is informational,
-          long-only planning, not a recommendation or order. Stops are not guaranteed fills.
-          Sizing excludes fees, slippage, holidays, and broker restrictions.
+          long-only planning, not a recommendation or order. Sizing allows signals up to 30 minutes
+          old to account for Yahoo quote delays. Stops are not guaranteed fills. Sizing excludes
+          fees, slippage, holidays, and broker restrictions.
         </p>
       </section>
     </div>
@@ -306,7 +307,7 @@
     }
 
     function isLateSignal(plan) {
-      return Boolean(plan.late_trigger) || signalAgeMinutes(plan) > 5;
+      return Boolean(plan.late_trigger) || signalAgeMinutes(plan) > 30;
     }
 
     function setInvalid(message) {

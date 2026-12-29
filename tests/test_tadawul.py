@@ -168,12 +168,19 @@ class TadawulQuotes(unittest.TestCase):
 
     def test_late_signal_keeps_exit_levels_but_is_marked_stale(self):
         plan = fetch_tadawul.calculate_exit_plan(
-            orb_data(), datetime(2026, 12, 28, 7, 26, tzinfo=timezone.utc))
+            orb_data(), datetime(2026, 12, 28, 7, 51, tzinfo=timezone.utc))
         self.assertEqual(plan["status"], "triggered")
-        self.assertEqual(plan["signal_age_minutes"], 6)
+        self.assertEqual(plan["signal_age_minutes"], 31)
         self.assertTrue(plan["late_trigger"])
         self.assertEqual(plan["stop"], 11.94)
         self.assertEqual(plan["target"], 12.72)
+
+    def test_thirty_minute_signal_is_still_fresh(self):
+        plan = fetch_tadawul.calculate_exit_plan(
+            orb_data(), datetime(2026, 12, 28, 7, 50, tzinfo=timezone.utc))
+        self.assertEqual(plan["status"], "triggered")
+        self.assertEqual(plan["signal_age_minutes"], 30)
+        self.assertFalse(plan["late_trigger"])
 
     def test_no_breakout_and_missing_opening_range_do_not_make_a_plan(self):
         data = orb_data()

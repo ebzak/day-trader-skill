@@ -14,6 +14,7 @@ AST = timezone(timedelta(hours=3))
 YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
 OUTPUT_FILE = Path("tadawul_snapshot.json")
 SNAPSHOT_SOURCE = "Yahoo Finance chart endpoint"
+SIGNAL_FRESHNESS_MINUTES = 30
 
 # 23 unique Tadawul watchlist entries with .SR Yahoo Finance symbols
 DEFAULT_TADAWUL_WATCHLIST: list[dict[str, str]] = [
@@ -359,7 +360,7 @@ def calculate_exit_plan(
         "target": _round_sar(target),
         "reward_risk": 2.0,
         "signal_age_minutes": age_minutes,
-        "late_trigger": age_minutes > 5,
+        "late_trigger": age_minutes > SIGNAL_FRESHNESS_MINUTES,
     }
 
 
