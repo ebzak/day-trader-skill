@@ -324,9 +324,78 @@ def _evaluate_tadawul_orb(
         entry_price = float(close_val)
         if entry_price > orb_high:
             risk_per_share = entry_price - stop_price
-            if risk_per_share <=0:
-return {
+            if risk_per_share <= 0:
+                return {
                     "setup_status": "NO_SETUP",
                     "reason": "Invalid risk per share (entry <= stop).",
                 }
             target_2r = round(entry_price + 2.0 * risk_per_share, 4)
+            signal_age_minutes = round((now_ast - trigger_end_ast).total_seconds() / 60.0, 2)
+            signal_fresh_30m = signal_age_minutes <= TADAWUL_SIGNAL_FRESHNESS_LIMIT_MINUTES
+            past_entry_cutoff = now_ast.time() > TADAWUL_ENTRY_CUTOFF_AST
+
+            if past_entry_cutoff:
+                actionability = "CUTOFF_1430_AST"
+            elif not signal_fresh_30m:
+                actionability = "LATE_SIGNAL"
+            else:
+                actionability = "ELIGIBLE"
+
+            return {
+                "setup_status": "TRIGGERED",
+                "actionability": actionability,
+                "orb_high": round(orb_high, 4),
+                "orb_low": round(orb_low, 4),
+                "orb_midpoint": round(orb_mid, 4),
+                "entry_price": round(entry_price, 4),
+                "stop_price": stop_price,
+                "target_2r": target_2r,
+                "risk_per_share": round(risk_per_share, 4),
+                "signal_time_ast": trigger_end_ast.strftime("%H:%M AST"),
+                "signal_age_minutes": signal_age_minutes,
+                "signal_within_30m": signal_fresh_30m,
+                "entry_cutoff_ast": "14:30 AST",
+                "flat_by_ast": "14:55 AST",
+            }
+
+    return {
+        "setup_status": "NO_BREAKOUT",
+        "orb_high": round(orb_high, 4),
+        "orb_low": round(orb_low, 4),
+        "orb_midpoint": round(orb_mid, 4),
+        "reason": "No completed 5m bar closed above 10:00-10:15 AST opening-range high.",
+    }
+
+
+def scan_tadawul(
+    now_utc: Optional[Union[datetime, str]] = None,
+    watchlist_path: Optional[Path] = None,
+    snapshot_path: Optional[Path] = None,
+    bars_by_symbol: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+    get_quote: Optional[Callable[..., Any]] = None,
+) -> Dict[str, Any]:
+    now_dt = _parse_tadawul_now_utc(now_utc)
+    now_ast = now_dt.astimezone(TADAWUL_AST)
+    market_open = _is_tadawul_session_open(now_ast)
+    past_entry_cutoff = now_ast.time() > TADAWUL_ENTRY_CUTOFF_AST
+
+    snapshot_map: Dict[str, Dict[str, Any]] = {}
+    if snapshot_path is not None and snapshot_path.exists():
+        snap_data = json.loads(snapshot_path.read_text(encoding="utf-8"))
+        for row in snap_data.get("items") or []:
+            sym = str(row.get("symbol") or "").replace(".SR", "").strip()
+            if sym:
+                snapshot_map[sym] = row
+
+    watchlist = _read_tadawul_watchlist(watchlist_path)
+    bars_map = bars_by_symbol or {}
+    results: List[Dict[str, Any]] = []
+    eligible_symbols: List[str] = []
+
+    for item in watchlist:
+        symbol = item["symbol"]
+        yahoo_symbol = item["yahoo_symbol"]
+        name = item["name"]
+
+        quote_record: Dict[str, Any] = {}
+        fetch_error: Optional[str
