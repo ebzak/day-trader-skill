@@ -4,6 +4,7 @@ import sys
 from datetime import date, datetime, time, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
@@ -97,7 +98,6 @@ def load_watchlist(path=WATCHLIST_PATH):
 def _default_http_get(url, params=None, timeout=20):
     target = url
     if params:
-        from urllib.parse import urlencode
         sep = "&" if "?" in target else "?"
         target = f"{target}{sep}{urlencode(params)}"
     req = Request(target, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
@@ -184,12 +184,18 @@ def _coerce_datetime_utc(value):
 def _normalize_bar(bar, fallback_date=None):
     if not isinstance(bar, dict):
         return None
+
+    open_val = bar.get("open") if "open" in bar else bar.get("o")
+    high_val = bar.get("high") if "high" in bar else bar.get("h")
+    low_val = bar.get("low") if "low" in bar else bar.get("l")
+    close_val = bar.get("close") if "close" in bar else bar.get("c")
+
     try:
-        o_f = float(bar["open"])
-        h_f = float(bar["high"])
-        l_f = float(bar["low"])
-        c_f = float(bar["close"])
-    except (KeyError, TypeError, ValueError):
+        o_f = float(open_val)
+        h_f = float(high_val)
+        l_f = float(low_val)
+        c_f = float(close_val)
+    except (TypeError, ValueError):
         return None
     if o_f <= 0 or h_f <= 0 or l_f <= 0 or c_f <= 0 or l_f > h_f:
         return None
@@ -209,17 +215,21 @@ def _normalize_bar(bar, fallback_date=None):
     ):
         if key in bar and bar[key] is not None:
             val = bar[key]
-            dt_utc = _coerce_datetime_utc(val)
-            if dt_utc is None and isinstance(val, str):
-                hm = parse_ast_hm(val)
-                if hm is not None and isinstance(fallback_date, date):
-                    dt_ast = datetime.combine(fallback_date, time(hm[0], hm[1]), tzinfo=AST)
-                    dt_utc = dt_ast.astimezone(timezone.utc)
+            if isinstance(val, (tuple, list)) and len(val) >= 5:
+                naive_dt = datetime(int(val[0]), int(val[1]), int(val[2]), int(val[3]), int(val[4]))
+                dt_utc = naive_dt.replace(tzinfo=AST).astimezone(timezone.utc)
+            else:
+                dt_utc = _coerce_datetime_utc(val)
+                if dt_utc is None and isinstance(val, str):
+                    hm = parse_ast_hm(val)
+                    if hm is not None and isinstance(fallback_date, date):
+                        dt_ast = datetime.combine(fallback_date, time(hm[0], hm[1]), tzinfo=AST)
+                        dt_utc = dt_ast.astimezone(timezone.utc)
             if dt_utc is not None:
                 break
 
     if dt_utc is None:
-        for ast_key in ("dt_ast", "ast", "time_ast", "hm_ast"):
+        for ast_key in ("dt_ast", "ast", "time_ast", "hm_ast", "hm"):
             if ast_key in bar and bar[ast_key] is not None:
                 val = bar[ast_key]
                 if isinstance(val, datetime):
@@ -494,29 +504,4 @@ def main():
             plan_status = quote["exit_plan"].get("status", "unknown")
             quote_ast = datetime.fromisoformat(quote["quote_time_utc"].replace("Z", "+00:00")).astimezone(AST).strftime("%m-%d %H:%M AST")
             if off_hours:
-                print(f"OK {yahoo_symbol}: {quote['price']} {quote['currency']} (close/last {quote_ast}, plan={plan_status})")
-            else:
-                print(f"OK {yahoo_symbol}: {quote['price']} {quote['currency']} ({quote_ast}, plan={plan_status})")
-        except (HTTPError, URLError, TimeoutError, ValueError, KeyError, json.JSONDecodeError) as exc:
-            msg = f"{yahoo_symbol}: {exc}"
-            errors.append(msg)
-            print(f"WARN Unavailable {msg}", file=sys.stderr)
-
-    if not quotes:
-        print("ERROR: No valid Tadawul quotes retrieved from Yahoo Finance.", file=sys.stderr)
-        sys.exit(1)
-
-    snapshot = {
-        "source": "Yahoo Finance",
-        "session_status": session_status,
-        "updated_at_utc": to_utc_z(run_time),
-        "quotes": quotes,
-    }
-    SNAPSHOT_PATH.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
-
-    mode_note = "off-hours last-close snapshot" if off_hours else "active session snapshot"
-    print(f"Saved {len(quotes)} quotes ({session_status}, {mode_note}) at {run_ast_str}; errors={len(errors)}")
-
-
-if __name__ == "__main__":
-    main()
+                print(f"OK {yahoo_symbol}: {quote
