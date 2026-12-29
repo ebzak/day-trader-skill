@@ -1,3 +1,26 @@
+from datetime import datetime, timezone
+from importlib.util import module_from_spec, spec_from_file_location
+import json
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Union
+
+_HERE = Path(__file__).resolve().parent
+
+
+def _load_sibling_module(module_name: str, file_name: str) -> Any:
+    path = _HERE / file_name
+    spec = spec_from_file_location(module_name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError("Unable to load {0}".format(path))
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_TADAWUL_FACTS = _load_sibling_module("tadawul_facts", "tadawul_facts.py")
+fetch_yahoo_fundamentals = _TADAWUL_FACTS.fetch_yahoo_fundamentals
+
+
 def _is_exit_plan_eligible(exit_plan: Any) -> bool:
     """Return True only when calculate_exit_plan produced an actionable setup."""
     if not isinstance(exit_plan, dict):
@@ -104,3 +127,33 @@ def build_tadawul_snapshot(
         "includes_fundamentals": include_fundamentals,
         "items": entries,
     }
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Build Tadawul market snapshot.")
+    parser.add_argument(
+        "--fundamentals",
+        action="store_true",
+        help="Attach Yahoo fundamentals for eligible setups.",
+    )
+    parser.add_argument(
+        "--out",
+        type=str,
+        default=None,
+        help="Optional output JSON file path.",
+    )
+    args = parser.parse_args(argv)
+
+    snapshot = build_tadawul_snapshot(include_fundamentals=args.fundamentals)
+    payload = json.dumps(snapshot, indent=2, ensure_ascii=False)
+    if args.out:
+        Path(args.out).write_text(payload + "\n", encoding="utf-8")
+    else:
+        print(payload)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
