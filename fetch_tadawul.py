@@ -24,6 +24,11 @@ USER_AGENT = (
 )
 
 
+def to_utc_z(dt):
+    utc_dt = dt.astimezone(timezone.utc) if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return utc_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def parse_ast_hm(value):
     if not isinstance(value, str):
         return None
@@ -110,25 +115,37 @@ def fetch_chart_json(yahoo_symbol, interval="5m", range_str="1d", get=None):
     raw_payload = fetcher(url)
     payload = _extract_payload(raw_payload)
     if not isinstance(payload, dict):
-        raise ValueError(f"unexpected chart payload type for {yahoo_symbol}: {type(payload).__name__}")
+        raise ValueError(f"no quote chart payload for {yahoo_symbol}")
     return payload
 
 
 def _coerce_datetime_utc(value):
-    if value is None:
+    if value is None or isinstance(value, bool):
         return None
     if isinstance(value, datetime):
         return value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
     if isinstance(value, (int, float)):
-        return datetime.fromtimestamp(float(value), tz=timezone.utc)
+        ts = float(value)
+        if abs(ts) > 1e12:
+            ts = ts / 1000.0
+        return datetime.fromtimestamp(ts, tz=timezone.utc)
     if isinstance(value, str):
         text = value.strip()
         if not text:
             return None
-        if text.isdigit():
-            return datetime.fromtimestamp(int(text), tz=timezone.utc)
-        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
-        return dt.astimezone(timezone.utc) if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+        try:
+            num = float(text)
+            if abs(num) > 1e12:
+                num = num / 1000.0
+            return datetime.fromtimestamp(num, tz=timezone.utc)
+        except ValueError:
+            pass
+        normalized = text.replace("Z", "+00:00")
+        try:
+            dt = datetime.fromisoformat(normalized)
+        except ValueError:
+            return None
+        return dt.astimezone(timezone.utc) if dt.tzinfo else dt.replace(tzinfo=AST).astimezone(timezone.utc)
     return None
 
 
@@ -146,19 +163,31 @@ def _normalize_bar(bar):
         return None
 
     dt_utc = None
-    for key in ("dt_utc", "timestamp_utc", "time_utc", "timestamp", "time", "datetime"):
+    for key in ("dt_utc", "timestamp_utc", "time_utc", "timestamp", "time", "datetime", "bar_time", "close_time"):
         if key in bar and bar[key] is not None:
             dt_utc = _coerce_datetime_utc(bar[key])
             if dt_utc is not None:
                 break
 
-    if dt_utc is None and "dt_ast" in bar and isinstance(bar["dt_ast"], datetime):
-        dt_ast = bar["dt_ast"]
-        dt_utc = (dt_ast if dt_ast.tzinfo else dt_ast.replace(tzinfo=AST)).astimezone(timezone.utc)
+    if dt_utc is None and "dt_ast" in bar and bar["dt_ast"] is not None:
+        if isinstance(bar["dt_ast"], datetime):
+            dt_ast = bar["dt_ast"]
+            dt_utc = (dt_ast if dt_ast.tzinfo else dt_ast.replace(tzinfo=AST)).astimezone(timezone.utc)
+        elif isinstance(bar["dt_ast"], str):
+            parsed = _coerce_datetime_utc(bar["dt_ast"])
+            if parsed is not None:
+                dt_utc = parsed
 
     if dt_utc is None and "date_ast" in bar and "hm_ast" in bar:
         d = bar["date_ast"]
         hm = bar["hm_ast"]
+        if isinstance(d, str):
+            try:
+                d = date.fromisoformat(d)
+            except ValueError:
+                d = None
+        if isinstance(hm, str):
+            hm = parse_ast_hm(hm)
         if isinstance(d, date) and isinstance(hm, (tuple, list)) and len(hm) == 2:
             dt_ast = datetime.combine(d, time(int(hm[0]), int(hm[1])), tzinfo=AST)
             dt_utc = dt_ast.astimezone(timezone.utc)
@@ -167,6 +196,7 @@ def _normalize_bar(bar):
         return None
 
     dt_ast = dt_utc.astimezone(AST)
+    in_progress = bool(bar.get("in_progress") or bar.get("is_in_progress"))
     return {
         "dt_utc": dt_utc,
         "dt_ast": dt_ast,
@@ -176,6 +206,7 @@ def _normalize_bar(bar):
         "high": h_f,
         "low": l_f,
         "close": c_f,
+        "in_progress": in_progress,
     }
 
 
@@ -216,7 +247,7 @@ def calculate_exit_plan(bars, now=None):
     normalized_bars = []
     for raw in bars or []:
         norm = _normalize_bar(raw)
-        if norm is not None:
+        if norm is not None and not norm["in_progress"]:
             normalized_bars.append(norm)
 
     if not normalized_bars:
@@ -252,13 +283,12 @@ def calculate_exit_plan(bars, now=None):
         target_date = normalized_bars[-1]["date_ast"]
         now_ast = normalized_bars[-1]["dt_ast"]
 
-    # Exclude bars starting at or after now_ast so an in-progress bar does not count as closed
     session_bars = [
         b
         for b in normalized_bars
         if b["date_ast"] == target_date
         and MARKET_OPEN <= b["hm_ast"] < MARKET_CLOSE
-        and b["dt_ast"] < now_ast
+        and b["dt_ast"] <= now_ast
     ]
 
     if not session_bars:
@@ -323,7 +353,7 @@ def calculate_exit_plan(bars, now=None):
         "target": round(target, 4),
         "reward_risk": round(reward_risk, 2),
         "opening_range": opening_range,
-        "entry_time_utc": trigger_bar["dt_utc"].isoformat(),
+        "entry_time_utc": to_utc_z(trigger_bar["dt_utc"]),
         "entry_time_ast": trigger_bar["dt_ast"].strftime("%H:%M"),
         "signal_age_minutes": age_minutes,
         "late_trigger": age_minutes > 5,
@@ -347,8 +377,8 @@ def fetch_yahoo_quote(yahoo_symbol, symbol=None, name=None, *, get=None, now=Non
 
     if not currency:
         currency = meta.get("currency")
-    if currency and str(currency).upper() != "SAR":
-        raise ValueError(f"unsupported currency {currency} for {resolved_yahoo_symbol}")
+    if not currency or str(currency).upper() != "SAR":
+        raise ValueError(f"expected SAR currency, got {currency!r} for {resolved_yahoo_symbol}")
 
     price = meta.get("regularMarketPrice")
     market_time = meta.get("regularMarketTime")
@@ -358,15 +388,15 @@ def fetch_yahoo_quote(yahoo_symbol, symbol=None, name=None, *, get=None, now=Non
         market_time = int(bars[-1]["dt_utc"].timestamp())
 
     if price is None or market_time is None:
-        raise ValueError(f"missing price or timestamp for {resolved_yahoo_symbol}")
+        raise ValueError(f"no quote price or timestamp for {resolved_yahoo_symbol}")
 
     price_float = float(price)
     if price_float <= 0:
-        raise ValueError(f"non-positive price for {resolved_yahoo_symbol}")
+        raise ValueError(f"no quote positive price for {resolved_yahoo_symbol}")
 
     quote_dt = _coerce_datetime_utc(market_time)
     if quote_dt is None:
-        raise ValueError(f"invalid timestamp for {resolved_yahoo_symbol}")
+        raise ValueError(f"no quote valid timestamp for {resolved_yahoo_symbol}")
 
     exit_plan = calculate_exit_plan(bars, now=now)
 
@@ -374,8 +404,8 @@ def fetch_yahoo_quote(yahoo_symbol, symbol=None, name=None, *, get=None, now=Non
         "symbol": resolved_symbol,
         "yahoo_symbol": resolved_yahoo_symbol,
         "price": round(price_float, 4),
-        "currency": currency or "SAR",
-        "quote_time_utc": quote_dt.isoformat(),
+        "currency": "SAR",
+        "quote_time_utc": to_utc_z(quote_dt),
         "exit_plan": exit_plan,
     }
     if name:
@@ -401,7 +431,7 @@ def main():
             quote = fetch_yahoo_quote(yahoo_symbol, symbol, name, now=run_time)
             quotes.append(quote)
             plan_status = quote["exit_plan"].get("status", "unknown")
-            quote_ast = datetime.fromisoformat(quote["quote_time_utc"]).astimezone(AST).strftime("%m-%d %H:%M AST")
+            quote_ast = datetime.fromisoformat(quote["quote_time_utc"].replace("Z", "+00:00")).astimezone(AST).strftime("%m-%d %H:%M AST")
             if off_hours:
                 print(f"OK {yahoo_symbol}: {quote['price']} {quote['currency']} (close/last {quote_ast}, plan={plan_status})")
             else:
@@ -418,7 +448,7 @@ def main():
     snapshot = {
         "source": "Yahoo Finance",
         "session_status": session_status,
-        "updated_at_utc": run_time.isoformat(),
+        "updated_at_utc": to_utc_z(run_time),
         "quotes": quotes,
     }
     SNAPSHOT_PATH.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
