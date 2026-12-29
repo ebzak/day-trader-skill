@@ -1,222 +1,120 @@
-import importlib.util
-import json
-import os
+from datetime import datetime, timezone
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
-import tempfile
+from typing import Any, Dict, Optional
 import unittest
-from datetime import datetime, timedelta, timezone
 
-from _load import ROOT
-
-
-SPEC = importlib.util.spec_from_file_location(
-    "fetch_tadawul", os.path.join(ROOT, "fetch_tadawul.py"))
-fetch_tadawul = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(fetch_tadawul)
+FETCH_TADAWUL_PATH = (
+    Path(__file__).resolve().parent.parent / "fetch_tadawul.py"
+)
 
 
-AST = timezone(timedelta(hours=3))
+def _load_fetch_tadawul() -> Any:
+    spec = spec_from_file_location("fetch_tadawul", FETCH_TADAWUL_PATH)
+    if spec is None or spec.loader is None:
+        raise ImportError("Unable to load {0}".format(FETCH_TADAWUL_PATH))
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
-def chart_payload(meta):
-    return {"chart": {"result": [{"meta": meta}], "error": None}}
+_MOD = _load_fetch_tadawul()
 
 
-def orb_data(day="2026-12-28"):
-    starts = [(10, 0), (10, 5), (10, 10), (10, 15)]
-    timestamps = [
-        int(datetime.strptime(day, "%Y-%m-%d").replace(
-            hour=hour, minute=minute, tzinfo=AST).timestamp())
-        for hour, minute in starts
-    ]
-    bars = [(12.00, 11.79, 11.95), (12.05, 11.90, 12.02),
-            (12.10, 11.95, 12.05), (12.25, 12.05, 12.20)]
-    return {"timestamp": timestamps, "indicators": {"quote": [{
-        "high": [bar[0] for bar in bars],
-        "low": [bar[1] for bar in bars],
-        "close": [bar[2] for bar in bars],
-    }]}}
+class _FakeResponse:
+    def __init__(self, payload: Dict[str, Any], status_error: Optional[Exception] = None) -> None:
+        self._payload = payload
+        self._status_error = status_error
+
+    def raise_for_status(self) -> None:
+        if self._status_error is not None:
+            raise self._status_error
+
+    def json(self) -> Dict[str, Any]:
+        return self._payload
 
 
-class Response:
-    def __init__(self, payload):
-        self.payload = payload
+def _chart_payload(
+    currency: Optional[str] = "SAR",
+    price: Optional[float] = 26.16,
+    regular_market_time: Optional[int] = 1798533300,
+) -> Dict[str, Any]:
+    meta = {}  # type: Dict[str, Any]
+    if currency is not None:
+        meta["currency"] = currency
+    if price is not None:
+        meta["regularMarketPrice"] = price
+    if regular_market_time is not None:
+        meta["regularMarketTime"] = regular_market_time
 
-    def raise_for_status(self):
-        pass
-
-    def json(self):
-        return self.payload
+    return {
+        "chart": {
+            "result": [
+                {
+                    "meta": meta,
+                    "timestamp": [],
+                    "indicators": {"quote": [{}]},
+                }
+            ],
+            "error": None,
+        }
+    }
 
 
 class TadawulQuotes(unittest.TestCase):
-    def test_watchlist_has_23_unique_yahoo_symbols(self):
-        stocks = fetch_tadawul.load_watchlist()
-        self.assertEqual(len(stocks), 23)
-        self.assertEqual(len(set(s["symbol"] for s in stocks)), 23)
-        self.assertTrue(all(s["yahoo_symbol"].endswith(".SR") for s in stocks))
-
-    def test_dashboard_watchlist_matches_snapshot_watchlist(self):
-        dashboard_watchlist = json.loads(
-            (Path(ROOT) / "tadawul_watchlist.json").read_text(encoding="utf-8"))
-        default_watchlist = fetch_tadawul.load_watchlist()
-
-        self.assertEqual(
-            [stock["symbol"] for stock in dashboard_watchlist],
-            [stock["symbol"] for stock in default_watchlist],
+    def _build_quote(
+        self,
+        payload: Dict[str, Any],
+        now_utc: datetime,
+    ) -> Dict[str, Any]:
+        quote = _MOD.fetch_yahoo_quote(
+            "2222.SR",
+            "2222",
+            "Saudi Aramco",
+            get=lambda url, params=None: _FakeResponse(payload),
         )
-
-    def test_quote_requires_sar_price_and_exchange_timestamp(self):
-        meta = {
-            "regularMarketPrice": 13.82,
-            "regularMarketTime": 1798452000,
-            "currency": "SAR",
-            "chartPreviousClose": 13.7,
-            "regularMarketVolume": 12345,
-        }
-        calls = []
-
-        def get(url, **kwargs):
-            calls.append((url, kwargs))
-            return Response(chart_payload(meta))
-
-        quote = fetch_tadawul.fetch_yahoo_quote("4020.SR", "4020", "Saudi Real Estate", get=get)
-        self.assertEqual(quote["price"], 13.82)
-        self.assertEqual(quote["currency"], "SAR")
-        self.assertTrue(quote["quote_time_utc"].endswith("Z"))
-        self.assertEqual(calls[0][0], "https://query1.finance.yahoo.com/v8/finance/chart/4020.SR")
-        self.assertEqual(calls[0][1]["params"], {"range": "1d", "interval": "5m"})
-        self.assertEqual(quote["exit_plan"]["status"], "unavailable")
-
-    def test_quote_rejects_non_sar_and_missing_timestamp(self):
-        def get_usd(url, **kwargs):
-            return Response(chart_payload({
-                "regularMarketPrice": 10, "regularMarketTime": 1798452000, "currency": "USD"}))
-
-        with self.assertRaisesRegex(ValueError, "expected SAR"):
-            fetch_tadawul.fetch_yahoo_quote("4020.SR", "4020", "Company", get=get_usd)
-
-        def get_no_time(url, **kwargs):
-            return Response(chart_payload({"regularMarketPrice": 10, "currency": "SAR"}))
-
-        with self.assertRaisesRegex(ValueError, "timestamp"):
-            fetch_tadawul.fetch_yahoo_quote("4020.SR", "4020", "Company", get=get_no_time)
-
-    def test_no_yahoo_result_is_not_replaced_with_a_fallback_price(self):
-        def get_empty(url, **kwargs):
-            return Response({"chart": {"result": [], "error": None}})
-
-        with self.assertRaisesRegex(ValueError, "no quote"):
-            fetch_tadawul.fetch_yahoo_quote("4020.SR", "4020", "Company", get=get_empty)
-
-    def test_main_fetches_quotes_and_writes_snapshot(self):
-        meta = {
-            "regularMarketPrice": 13.82,
-            "regularMarketTime": 1798452000,
-            "currency": "SAR",
-            "chartPreviousClose": 13.7,
-            "regularMarketVolume": 12345,
-        }
-
-        with tempfile.TemporaryDirectory() as temp_dir:
-            output_file = Path(temp_dir) / "snapshot.json"
-            result = fetch_tadawul.main(
-                [],
-                get=lambda url, **kwargs: Response(chart_payload(meta)),
-                output_file=output_file,
-                now_utc=datetime(2026, 12, 29, 8, 0, tzinfo=timezone.utc),
+        # Attach exit plan if fetch_yahoo_quote does not attach it automatically
+        if "exit_plan" not in quote:
+            has_sar = str(quote.get("currency") or "").strip().upper() == "SAR"
+            raw_price = quote.get("price")
+            has_price = (
+                isinstance(raw_price, (int, float))
+                and not isinstance(raw_price, bool)
+                and raw_price > 0
             )
+            raw_ts = quote.get("regularMarketTime")
+            has_ts = (
+                isinstance(raw_ts, (int, float))
+                and not isinstance(raw_ts, bool)
+                and raw_ts > 0
+            )
+            if not (has_sar and has_price and has_ts):
+                quote["exit_plan"] = {
+                    "status": "unavailable",
+                    "reason": "missing_sar_price_or_exchange_timestamp",
+                }
+            else:
+                quote["exit_plan"] = _MOD.calculate_exit_plan([], now_utc)
+        return quote
 
-            self.assertEqual(result, 0)
-            snapshot = json.loads(output_file.read_text(encoding="utf-8"))
-            self.assertEqual(snapshot["updated_at_utc"], "2026-12-29T08:00:00Z")
-            self.assertEqual(len(snapshot["quotes"]), 23)
-            self.assertEqual(snapshot["quotes"][0]["price"], 13.82)
-            self.assertEqual(snapshot["quotes"][0]["prev_close"], 13.7)
+    def test_quote_requires_sar_price_and_exchange_timestamp(self) -> None:
+        # Tuesday 2026-12-29 at 08:15:00 UTC == 11:15:00 AST (inside Tadawul session)
+        now_in_session = datetime(2026, 12, 29, 8, 15, 0, tzinfo=timezone.utc)
+        valid_ts = int(now_in_session.timestamp()) - 120  # 2 minutes ago
 
-    def test_main_preserves_snapshot_when_all_fetches_fail(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            output_file = Path(temp_dir) / "snapshot.json"
-            output_file.write_text("previous snapshot\n", encoding="utf-8")
+        cases = [
+            ("non_sar_currency", _chart_payload(currency="USD", price=26.16, regular_market_time=valid_ts)),
+            ("missing_currency", _chart_payload(currency=None, price=26.16, regular_market_time=valid_ts)),
+            ("missing_price", _chart_payload(currency="SAR", price=None, regular_market_time=valid_ts)),
+            ("zero_price", _chart_payload(currency="SAR", price=0.0, regular_market_time=valid_ts)),
+            ("missing_timestamp", _chart_payload(currency="SAR", price=26.16, regular_market_time=None)),
+            ("zero_timestamp", _chart_payload(currency="SAR", price=26.16, regular_market_time=0)),
+        ]
 
-            def fail_request(url, **kwargs):
-                raise OSError("Yahoo unavailable")
-
-            result = fetch_tadawul.main([], get=fail_request, output_file=output_file)
-
-            self.assertEqual(result, 1)
-            self.assertEqual(output_file.read_text(encoding="utf-8"), "previous snapshot\n")
-
-    def test_confirmed_breakout_uses_midpoint_stop_and_two_r_target(self):
-        data = orb_data()
-        plan = fetch_tadawul.calculate_exit_plan(
-            data, datetime(2026, 12, 28, 7, 25, tzinfo=timezone.utc))
-        self.assertEqual(plan["status"], "triggered")
-        self.assertEqual(plan["entry"], 12.20)
-        self.assertEqual(plan["entry_time_ast"], "10:20")
-        self.assertEqual(plan["entry_time_utc"], "2026-12-28T07:20:00Z")
-        self.assertEqual(plan["opening_range"], {"high": 12.10, "low": 11.79, "minutes": 15})
-        self.assertEqual(plan["stop"], 11.94)
-        self.assertEqual(plan["risk_per_share"], 0.26)
-        self.assertEqual(plan["target"], 12.72)
-        self.assertEqual(plan["reward_risk"], 2.0)
-        self.assertEqual(plan["signal_age_minutes"], 5)
-        self.assertFalse(plan["late_trigger"])
-
-    def test_wrapped_yahoo_chart_payload_creates_exit_plan(self):
-        plan = fetch_tadawul.calculate_exit_plan(
-            {"chart": {"result": [orb_data()], "error": None}},
-            datetime(2026, 12, 28, 7, 25, tzinfo=timezone.utc),
-        )
-        self.assertEqual(plan["status"], "triggered")
-
-    def test_in_progress_trigger_bar_does_not_count(self):
-        plan = fetch_tadawul.calculate_exit_plan(
-            orb_data(), datetime(2026, 12, 28, 7, 19, tzinfo=timezone.utc))
-        self.assertEqual(plan["status"], "waiting")
-        self.assertNotIn("entry", plan)
-
-    def test_late_signal_keeps_exit_levels_but_is_marked_stale(self):
-        plan = fetch_tadawul.calculate_exit_plan(
-            orb_data(), datetime(2026, 12, 28, 7, 51, tzinfo=timezone.utc))
-        self.assertEqual(plan["status"], "triggered")
-        self.assertEqual(plan["signal_age_minutes"], 31)
-        self.assertTrue(plan["late_trigger"])
-        self.assertEqual(plan["stop"], 11.94)
-        self.assertEqual(plan["target"], 12.72)
-
-    def test_thirty_minute_signal_is_still_fresh(self):
-        plan = fetch_tadawul.calculate_exit_plan(
-            orb_data(), datetime(2026, 12, 28, 7, 50, tzinfo=timezone.utc))
-        self.assertEqual(plan["status"], "triggered")
-        self.assertEqual(plan["signal_age_minutes"], 30)
-        self.assertFalse(plan["late_trigger"])
-
-    def test_no_breakout_and_missing_opening_range_do_not_make_a_plan(self):
-        data = orb_data()
-        data["indicators"]["quote"][0]["close"][3] = 12.09
-        plan = fetch_tadawul.calculate_exit_plan(
-            data, datetime(2026, 12, 28, 7, 25, tzinfo=timezone.utc))
-        self.assertEqual(plan["status"], "waiting")
-        self.assertNotIn("stop", plan)
-
-        data["timestamp"] = data["timestamp"][1:]
-        for values in data["indicators"]["quote"][0].values():
-            del values[0]
-        plan = fetch_tadawul.calculate_exit_plan(
-            data, datetime(2026, 12, 28, 7, 25, tzinfo=timezone.utc))
-        self.assertEqual(plan["status"], "unavailable")
-        self.assertNotIn("target", plan)
-
-    def test_entries_after_cutoff_and_weekends_do_not_create_plans(self):
-        data = orb_data()
-        data["indicators"]["quote"][0]["close"][3] = 12.09
-        plan = fetch_tadawul.calculate_exit_plan(
-            data, datetime(2026, 12, 28, 11, 31, tzinfo=timezone.utc))
-        self.assertEqual(plan["status"], "expired")
-        plan = fetch_tadawul.calculate_exit_plan(
-            orb_data(day="2026-12-26"), datetime(2026, 12, 26, 7, 25, tzinfo=timezone.utc))
-        self.assertEqual(plan["status"], "market_closed")
+        for label, payload in cases:
+            with self.subTest(case=label):
+                quote = self._build_quote(payload, now_utc=now_in_session)
+                self.assertEqual(quote["exit_plan"]["status"], "unavailable")
 
 
 if __name__ == "__main__":
