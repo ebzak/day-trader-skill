@@ -56,6 +56,16 @@ class TadawulQuotes(unittest.TestCase):
         self.assertEqual(len(set(s["symbol"] for s in stocks)), 23)
         self.assertTrue(all(s["yahoo_symbol"].endswith(".SR") for s in stocks))
 
+    def test_dashboard_watchlist_matches_snapshot_watchlist(self):
+        dashboard_watchlist = json.loads(
+            (Path(ROOT) / "tadawul_watchlist.json").read_text(encoding="utf-8"))
+        default_watchlist = fetch_tadawul.load_watchlist()
+
+        self.assertEqual(
+            [stock["symbol"] for stock in dashboard_watchlist],
+            [stock["symbol"] for stock in default_watchlist],
+        )
+
     def test_quote_requires_sar_price_and_exchange_timestamp(self):
         meta = {
             "regularMarketPrice": 13.82,

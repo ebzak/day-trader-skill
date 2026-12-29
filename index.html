@@ -55,6 +55,26 @@
       border-radius: 12px;
       background: var(--card);
     }
+    .eligible-card { grid-column: 1 / -1; }
+    .eligible-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .eligible-stock {
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+      cursor: pointer;
+      padding: 10px 12px;
+      text-align: left;
+    }
+    .eligible-stock:hover,
+    .eligible-stock:focus-visible { border-color: #6ee7b7; outline: none; }
+    .eligible-stock strong { display: block; }
+    .eligible-stock span { color: var(--muted); font-size: 0.82rem; }
     .form-row {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
@@ -114,6 +134,12 @@
     <p class="subtitle">Saudi Exchange watchlist, delayed quotes, and workflow-based long exit planning in SAR.</p>
 
     <div class="grid">
+      <section class="card eligible-card" aria-labelledby="eligibleTitle">
+        <h2 id="eligibleTitle">Eligible stocks</h2>
+        <div id="eligibleStatus" class="meta">Checking confirmed breakout signals…</div>
+        <div id="eligibleList" class="eligible-list"></div>
+      </section>
+
       <section class="card" aria-labelledby="sizerTitle">
         <h2 id="sizerTitle">Risk, entry &amp; exit plan</h2>
         <label for="ticker">Tadawul watchlist</label>
@@ -239,6 +265,8 @@
     const rrEl = document.getElementById("rrValue");
     const lossEl = document.getElementById("lossValue");
     const orderValueEl = document.getElementById("orderValue");
+    const eligibleStatusEl = document.getElementById("eligibleStatus");
+    const eligibleListEl = document.getElementById("eligibleList");
 
     let quotesBySymbol = {};
     let quoteTimestamps = {};
@@ -308,6 +336,49 @@
 
     function isLateSignal(plan) {
       return Boolean(plan.late_trigger) || signalAgeMinutes(plan) > 30;
+    }
+
+    function updateEligibleStocks(now = new Date()) {
+      const phase = getSessionPhase(now);
+      eligibleListEl.replaceChildren();
+
+      if (phase === "closed") {
+        eligibleStatusEl.textContent = "No live entries while Tadawul is closed.";
+        return;
+      }
+
+      const eligible = Object.values(quotesBySymbol).filter((quote) => {
+        if (!quote || quote.currency !== "SAR" || typeof quote.price !== "number") return false;
+        const plan = quote.exit_plan;
+        if (!plan || plan.status !== "triggered" || isLateSignal(plan)) return false;
+        const quoteTime = quote.quote_time_utc
+          ? new Date(quote.quote_time_utc).getTime()
+          : NaN;
+        if (!Number.isFinite(quoteTime)) return false;
+        const quoteAgeMs = now.getTime() - quoteTime;
+        return quoteAgeMs >= 0 && quoteAgeMs <= MAX_LIVE_DATA_AGE_MS;
+      });
+
+      if (eligible.length === 0) {
+        eligibleStatusEl.textContent = "No stocks currently meet the confirmed-breakout and 30-minute freshness rules.";
+        return;
+      }
+
+      eligibleStatusEl.textContent = `${eligible.length} eligible stock${eligible.length === 1 ? "" : "s"} · signal age at or below 30 minutes`;
+      for (const quote of eligible) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "eligible-stock";
+        const plan = quote.exit_plan;
+        const age = signalAgeMinutes(plan);
+        button.innerHTML = `<strong>${quote.symbol} · ${quote.name}</strong><span>Entry ${sar(plan.entry)} · Stop ${sar(plan.stop)} · Target ${sar(plan.target)} · ${age}m old</span>`;
+        button.addEventListener("click", () => {
+          tickerEl.value = String(quote.symbol);
+          refreshSelectedQuote();
+          document.getElementById("sizerTitle").scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+        eligibleListEl.append(button);
+      }
     }
 
     function setInvalid(message) {
@@ -567,6 +638,7 @@
         }
 
         snapshotUpdatedEl.textContent = `Snapshot generated: ${formatTimestamp(data.updated_at_utc)} · checked ${formatTimestamp(checkedAt.toISOString())}`;
+        updateEligibleStocks(checkedAt);
         refreshSelectedQuote();
       } catch (error) {
         quotesBySymbol = {};
@@ -581,6 +653,8 @@
         snapshotStatusEl.textContent = `BLOCK: Unable to load a Yahoo snapshot (${error.message}).`;
         snapshotStatusEl.className = "result block";
         snapshotUpdatedEl.textContent = `Snapshot unavailable · checked ${formatTimestamp(checkedAt.toISOString())}`;
+        eligibleStatusEl.textContent = "Eligible stocks unavailable until the Yahoo snapshot loads.";
+        eligibleListEl.replaceChildren();
         refreshSelectedQuote();
       }
 
