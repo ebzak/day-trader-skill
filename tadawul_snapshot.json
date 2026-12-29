@@ -1,5 +1,5 @@
 {
-  "updated_at_utc": "2026-12-29T11:29:02Z",
+  "updated_at_utc": "2026-12-29T12:09:44Z",
   "source": "Yahoo Finance chart endpoint",
   "quote_delay_note": "Yahoo Finance quote delays vary; check each quote timestamp.",
   "quotes": [
@@ -12,88 +12,46 @@
       "change": 0.02,
       "change_percent": 0.08,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:13:53Z",
-      "volume": 2650125,
+      "quote_time_utc": "2026-12-29T11:54:35Z",
+      "volume": 2952463,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 26.12,
-        "entry_time_ast": "10:35",
-        "entry_time_utc": "2026-12-29T07:35:00Z",
-        "opening_range": {
-          "high": 26.1,
-          "low": 26.06,
-          "minutes": 15
-        },
-        "stop": 26.07,
-        "risk_per_share": 0.05,
-        "target": 26.22,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 234,
-        "late_trigger": true
+        "status": "expired"
       }
     },
     {
       "symbol": "1120",
       "yahoo_symbol": "1120.SR",
       "name": "Al Rajhi Bank",
-      "price": 58.0,
+      "price": 57.95,
       "prev_close": 58.65,
-      "change": -0.65,
-      "change_percent": -1.11,
+      "change": -0.7,
+      "change_percent": -1.19,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:13:54Z",
-      "volume": 3880423,
+      "quote_time_utc": "2026-12-29T11:54:35Z",
+      "volume": 4716956,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 58.65,
-        "entry_time_ast": "10:40",
-        "entry_time_utc": "2026-12-29T07:40:00Z",
-        "opening_range": {
-          "high": 58.6,
-          "low": 58.45,
-          "minutes": 15
-        },
-        "stop": 58.52,
-        "risk_per_share": 0.13,
-        "target": 58.91,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 229,
-        "late_trigger": true
+        "status": "expired"
       }
     },
     {
       "symbol": "2010",
       "yahoo_symbol": "2010.SR",
       "name": "Saudi Basic Industries Corp.",
-      "price": 48.14,
+      "price": 48.12,
       "prev_close": 48.1,
-      "change": 0.04,
-      "change_percent": 0.08,
+      "change": 0.02,
+      "change_percent": 0.04,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:12:54Z",
-      "volume": 378856,
+      "quote_time_utc": "2026-12-29T11:54:07Z",
+      "volume": 404664,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 48.08,
-        "entry_time_ast": "11:20",
-        "entry_time_utc": "2026-12-29T08:20:00Z",
-        "opening_range": {
-          "high": 47.96,
-          "low": 47.56,
-          "minutes": 15
-        },
-        "stop": 47.76,
-        "risk_per_share": 0.32,
-        "target": 48.72,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 189,
-        "late_trigger": true
+        "status": "expired"
       }
     },
     {
@@ -105,88 +63,46 @@
       "change": 0.06,
       "change_percent": 0.15,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:13:50Z",
-      "volume": 1083974,
+      "quote_time_utc": "2026-12-29T11:54:39Z",
+      "volume": 1203013,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 40.86,
-        "entry_time_ast": "11:55",
-        "entry_time_utc": "2026-12-29T08:55:00Z",
-        "opening_range": {
-          "high": 40.84,
-          "low": 40.56,
-          "minutes": 15
-        },
-        "stop": 40.7,
-        "risk_per_share": 0.16,
-        "target": 41.18,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 154,
-        "late_trigger": true
+        "status": "expired"
       }
     },
     {
       "symbol": "1180",
       "yahoo_symbol": "1180.SR",
       "name": "The Saudi National Bank",
-      "price": 35.86,
+      "price": 35.88,
       "prev_close": 35.9,
-      "change": -0.04,
-      "change_percent": -0.11,
+      "change": -0.02,
+      "change_percent": -0.06,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:13:50Z",
-      "volume": 2073826,
+      "quote_time_utc": "2026-12-29T11:54:30Z",
+      "volume": 2398814,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 35.96,
-        "entry_time_ast": "11:15",
-        "entry_time_utc": "2026-12-29T08:15:00Z",
-        "opening_range": {
-          "high": 35.94,
-          "low": 35.7,
-          "minutes": 15
-        },
-        "stop": 35.81,
-        "risk_per_share": 0.15,
-        "target": 36.26,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 194,
-        "late_trigger": true
+        "status": "expired"
       }
     },
     {
       "symbol": "1211",
       "yahoo_symbol": "1211.SR",
       "name": "Saudi Arabian Mining Co.",
-      "price": 53.95,
+      "price": 54.0,
       "prev_close": 53.2,
-      "change": 0.75,
-      "change_percent": 1.41,
+      "change": 0.8,
+      "change_percent": 1.5,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:13:59Z",
-      "volume": 636261,
+      "quote_time_utc": "2026-12-29T11:54:30Z",
+      "volume": 722593,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 53.8,
-        "entry_time_ast": "10:30",
-        "entry_time_utc": "2026-12-29T07:30:00Z",
-        "opening_range": {
-          "high": 53.75,
-          "low": 53.25,
-          "minutes": 15
-        },
-        "stop": 53.5,
-        "risk_per_share": 0.3,
-        "target": 54.4,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 239,
-        "late_trigger": true
+        "status": "expired"
       }
     },
     {
@@ -198,486 +114,284 @@
       "change": 0.02,
       "change_percent": 0.41,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:12:04Z",
-      "volume": 1129394,
+      "quote_time_utc": "2026-12-29T11:54:17Z",
+      "volume": 1201383,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 4.89,
-        "entry_time_ast": "11:25",
-        "entry_time_utc": "2026-12-29T08:25:00Z",
-        "opening_range": {
-          "high": 4.87,
-          "low": 4.83,
-          "minutes": 15
-        },
-        "stop": 4.84,
-        "risk_per_share": 0.05,
-        "target": 4.99,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 184,
-        "late_trigger": true
+        "status": "expired"
       }
     },
     {
       "symbol": "4020",
       "yahoo_symbol": "4020.SR",
       "name": "Saudi Real Estate Co.",
-      "price": 13.91,
+      "price": 13.94,
       "prev_close": 13.81,
-      "change": 0.1,
-      "change_percent": 0.72,
+      "change": 0.13,
+      "change_percent": 0.94,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:12:33Z",
-      "volume": 62768,
+      "quote_time_utc": "2026-12-29T11:54:40Z",
+      "volume": 70821,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 13.88,
-        "entry_time_ast": "11:25",
-        "entry_time_utc": "2026-12-29T08:25:00Z",
-        "opening_range": {
-          "high": 13.8,
-          "low": 13.74,
-          "minutes": 15
-        },
-        "stop": 13.76,
-        "risk_per_share": 0.12,
-        "target": 14.12,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 184,
-        "late_trigger": true
+        "status": "expired"
       }
     },
     {
       "symbol": "4003",
       "yahoo_symbol": "4003.SR",
       "name": "United Electronics Co.",
-      "price": 69.55,
+      "price": 69.65,
       "prev_close": 69.2,
-      "change": 0.35,
-      "change_percent": 0.51,
+      "change": 0.45,
+      "change_percent": 0.65,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:12:51Z",
-      "volume": 148236,
+      "quote_time_utc": "2026-12-29T11:54:22Z",
+      "volume": 168131,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 69.55,
-        "entry_time_ast": "11:35",
-        "entry_time_utc": "2026-12-29T08:35:00Z",
-        "opening_range": {
-          "high": 69.5,
-          "low": 68.7,
-          "minutes": 15
-        },
-        "stop": 69.09,
-        "risk_per_share": 0.46,
-        "target": 70.47,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 174,
-        "late_trigger": true
+        "status": "expired"
       }
     },
     {
       "symbol": "4190",
       "yahoo_symbol": "4190.SR",
       "name": "Jarir Marketing Co.",
-      "price": 14.83,
+      "price": 14.85,
       "prev_close": 14.96,
-      "change": -0.13,
-      "change_percent": -0.87,
+      "change": -0.11,
+      "change_percent": -0.74,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:14:00Z",
-      "volume": 1071882,
+      "quote_time_utc": "2026-12-29T11:54:33Z",
+      "volume": 1194926,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "waiting",
-        "opening_range": {
-          "high": 14.94,
-          "low": 14.73,
-          "minutes": 15
-        }
+        "status": "expired"
       }
     },
     {
       "symbol": "2082",
       "yahoo_symbol": "2082.SR",
       "name": "ACWA POWER Co.",
-      "price": 166.0,
+      "price": 165.5,
       "prev_close": 167.0,
-      "change": -1.0,
-      "change_percent": -0.6,
+      "change": -1.5,
+      "change_percent": -0.9,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:11:42Z",
-      "volume": 96566,
+      "quote_time_utc": "2026-12-29T11:54:41Z",
+      "volume": 123082,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "waiting",
-        "opening_range": {
-          "high": 168.2,
-          "low": 166.4,
-          "minutes": 15
-        }
+        "status": "expired"
       }
     },
     {
       "symbol": "5110",
       "yahoo_symbol": "5110.SR",
       "name": "Saudi Energy Co.",
-      "price": 15.71,
+      "price": 15.69,
       "prev_close": 15.66,
-      "change": 0.05,
-      "change_percent": 0.32,
+      "change": 0.03,
+      "change_percent": 0.19,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:13:39Z",
-      "volume": 353990,
+      "quote_time_utc": "2026-12-29T11:54:24Z",
+      "volume": 400687,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 15.61,
-        "entry_time_ast": "11:20",
-        "entry_time_utc": "2026-12-29T08:20:00Z",
-        "opening_range": {
-          "high": 15.59,
-          "low": 15.51,
-          "minutes": 15
-        },
-        "stop": 15.55,
-        "risk_per_share": 0.06,
-        "target": 15.73,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 189,
-        "late_trigger": true
+        "status": "expired"
       }
     },
     {
       "symbol": "1010",
       "yahoo_symbol": "1010.SR",
       "name": "Riyad Bank",
-      "price": 19.86,
+      "price": 19.88,
       "prev_close": 19.95,
-      "change": -0.09,
-      "change_percent": -0.45,
+      "change": -0.07,
+      "change_percent": -0.35,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:13:50Z",
-      "volume": 312406,
+      "quote_time_utc": "2026-12-29T11:54:30Z",
+      "volume": 385690,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "waiting",
-        "opening_range": {
-          "high": 19.92,
-          "low": 19.78,
-          "minutes": 15
-        }
+        "status": "expired"
       }
     },
     {
       "symbol": "1060",
       "yahoo_symbol": "1060.SR",
       "name": "Saudi Awwal Bank",
-      "price": 31.54,
+      "price": 31.48,
       "prev_close": 31.58,
-      "change": -0.04,
-      "change_percent": -0.13,
+      "change": -0.1,
+      "change_percent": -0.32,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:14:01Z",
-      "volume": 367545,
+      "quote_time_utc": "2026-12-29T11:54:30Z",
+      "volume": 482755,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 31.54,
-        "entry_time_ast": "11:25",
-        "entry_time_utc": "2026-12-29T08:25:00Z",
-        "opening_range": {
-          "high": 31.46,
-          "low": 31.36,
-          "minutes": 15
-        },
-        "stop": 31.4,
-        "risk_per_share": 0.14,
-        "target": 31.82,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 184,
-        "late_trigger": true
+        "status": "expired"
       }
     },
     {
       "symbol": "1150",
       "yahoo_symbol": "1150.SR",
       "name": "Alinma Bank",
-      "price": 20.7,
+      "price": 20.73,
       "prev_close": 20.72,
-      "change": -0.02,
-      "change_percent": -0.1,
+      "change": 0.01,
+      "change_percent": 0.05,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:14:00Z",
-      "volume": 1978446,
+      "quote_time_utc": "2026-12-29T11:54:34Z",
+      "volume": 2240953,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 20.8,
-        "entry_time_ast": "11:25",
-        "entry_time_utc": "2026-12-29T08:25:00Z",
-        "opening_range": {
-          "high": 20.73,
-          "low": 20.67,
-          "minutes": 15
-        },
-        "stop": 20.69,
-        "risk_per_share": 0.11,
-        "target": 21.02,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 184,
-        "late_trigger": true
+        "status": "expired"
       }
     },
     {
       "symbol": "2280",
       "yahoo_symbol": "2280.SR",
       "name": "Almarai Co.",
-      "price": 39.94,
+      "price": 39.96,
       "prev_close": 40.26,
-      "change": -0.32,
-      "change_percent": -0.79,
+      "change": -0.3,
+      "change_percent": -0.75,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:13:30Z",
-      "volume": 463348,
+      "quote_time_utc": "2026-12-29T11:54:20Z",
+      "volume": 528233,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 40.26,
-        "entry_time_ast": "12:25",
-        "entry_time_utc": "2026-12-29T09:25:00Z",
-        "opening_range": {
-          "high": 40.16,
-          "low": 39.98,
-          "minutes": 15
-        },
-        "stop": 40.06,
-        "risk_per_share": 0.2,
-        "target": 40.66,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 124,
-        "late_trigger": true
+        "status": "expired"
       }
     },
     {
       "symbol": "4200",
       "yahoo_symbol": "4200.SR",
       "name": "Aldrees Petroleum and Transport",
-      "price": 105.8,
+      "price": 106.2,
       "prev_close": 107.0,
-      "change": -1.2,
-      "change_percent": -1.12,
+      "change": -0.8,
+      "change_percent": -0.75,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:13:50Z",
-      "volume": 95169,
+      "quote_time_utc": "2026-12-29T11:54:30Z",
+      "volume": 107254,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 107.1,
-        "entry_time_ast": "11:45",
-        "entry_time_utc": "2026-12-29T08:45:00Z",
-        "opening_range": {
-          "high": 107.0,
-          "low": 106.2,
-          "minutes": 15
-        },
-        "stop": 106.59,
-        "risk_per_share": 0.51,
-        "target": 108.12,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 164,
-        "late_trigger": true
+        "status": "expired"
       }
     },
     {
       "symbol": "6010",
       "yahoo_symbol": "6010.SR",
       "name": "National Agricultural Developme",
-      "price": 11.04,
+      "price": 10.98,
       "prev_close": 11.22,
-      "change": -0.18,
-      "change_percent": -1.6,
+      "change": -0.24,
+      "change_percent": -2.14,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:12:30Z",
-      "volume": 917793,
+      "quote_time_utc": "2026-12-29T11:53:40Z",
+      "volume": 1088666,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "waiting",
-        "opening_range": {
-          "high": 11.22,
-          "low": 11.1,
-          "minutes": 15
-        }
+        "status": "expired"
       }
     },
     {
       "symbol": "2380",
       "yahoo_symbol": "2380.SR",
       "name": "Rabigh Refining and Petrochemic",
-      "price": 12.44,
+      "price": 12.4,
       "prev_close": 12.5,
-      "change": -0.06,
-      "change_percent": -0.48,
+      "change": -0.1,
+      "change_percent": -0.8,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:14:00Z",
-      "volume": 931210,
+      "quote_time_utc": "2026-12-29T11:54:32Z",
+      "volume": 1040718,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 12.53,
-        "entry_time_ast": "11:35",
-        "entry_time_utc": "2026-12-29T08:35:00Z",
-        "opening_range": {
-          "high": 12.49,
-          "low": 12.33,
-          "minutes": 15
-        },
-        "stop": 12.4,
-        "risk_per_share": 0.13,
-        "target": 12.79,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 174,
-        "late_trigger": true
+        "status": "expired"
       }
     },
     {
       "symbol": "1830",
       "yahoo_symbol": "1830.SR",
       "name": "Leejam Sports Co.",
-      "price": 74.85,
+      "price": 75.25,
       "prev_close": 75.55,
-      "change": -0.7,
-      "change_percent": -0.93,
+      "change": -0.3,
+      "change_percent": -0.4,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:11:06Z",
-      "volume": 34176,
+      "quote_time_utc": "2026-12-29T11:53:43Z",
+      "volume": 37720,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 75.75,
-        "entry_time_ast": "10:30",
-        "entry_time_utc": "2026-12-29T07:30:00Z",
-        "opening_range": {
-          "high": 75.7,
-          "low": 74.95,
-          "minutes": 15
-        },
-        "stop": 75.32,
-        "risk_per_share": 0.43,
-        "target": 76.61,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 239,
-        "late_trigger": true
+        "status": "expired"
       }
     },
     {
       "symbol": "4030",
       "yahoo_symbol": "4030.SR",
       "name": "National Shipping Company of Sa",
-      "price": 34.96,
+      "price": 34.86,
       "prev_close": 34.94,
-      "change": 0.02,
-      "change_percent": 0.06,
+      "change": -0.08,
+      "change_percent": -0.23,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:14:02Z",
-      "volume": 648938,
+      "quote_time_utc": "2026-12-29T11:54:24Z",
+      "volume": 802850,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 35.24,
-        "entry_time_ast": "12:30",
-        "entry_time_utc": "2026-12-29T09:30:00Z",
-        "opening_range": {
-          "high": 35.14,
-          "low": 34.88,
-          "minutes": 15
-        },
-        "stop": 35.01,
-        "risk_per_share": 0.23,
-        "target": 35.7,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 119,
-        "late_trigger": true
+        "status": "expired"
       }
     },
     {
       "symbol": "2050",
       "yahoo_symbol": "2050.SR",
       "name": "Savola Group",
-      "price": 20.92,
+      "price": 20.82,
       "prev_close": 20.65,
-      "change": 0.27,
-      "change_percent": 1.31,
+      "change": 0.17,
+      "change_percent": 0.82,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:13:50Z",
-      "volume": 360695,
+      "quote_time_utc": "2026-12-29T11:54:30Z",
+      "volume": 383977,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 21.1,
-        "entry_time_ast": "10:55",
-        "entry_time_utc": "2026-12-29T07:55:00Z",
-        "opening_range": {
-          "high": 21.09,
-          "low": 20.61,
-          "minutes": 15
-        },
-        "stop": 20.85,
-        "risk_per_share": 0.25,
-        "target": 21.6,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 214,
-        "late_trigger": true
+        "status": "expired"
       }
     },
     {
       "symbol": "3010",
       "yahoo_symbol": "3010.SR",
       "name": "Arabian Cement Co.",
-      "price": 16.51,
+      "price": 16.57,
       "prev_close": 16.6,
-      "change": -0.09,
-      "change_percent": -0.54,
+      "change": -0.03,
+      "change_percent": -0.18,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T11:13:45Z",
-      "volume": 34165,
+      "quote_time_utc": "2026-12-29T11:54:07Z",
+      "volume": 49037,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "triggered",
-        "entry": 16.6,
-        "entry_time_ast": "10:25",
-        "entry_time_utc": "2026-12-29T07:25:00Z",
-        "opening_range": {
-          "high": 16.55,
-          "low": 16.52,
-          "minutes": 15
-        },
-        "stop": 16.53,
-        "risk_per_share": 0.07,
-        "target": 16.74,
-        "reward_risk": 2.0,
-        "signal_age_minutes": 244,
-        "late_trigger": true
+        "status": "expired"
       }
     }
   ]
