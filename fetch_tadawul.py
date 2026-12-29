@@ -1,570 +1,272 @@
-import inspect
-import json
-import sys
-from datetime import date, datetime, time, timezone
-from pathlib import Path
-from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
-from zoneinfo import ZoneInfo
-
-ROOT = Path(__file__).resolve().parent
-WATCHLIST_PATH = ROOT / "tadawul_watchlist.json"
-SNAPSHOT_PATH = ROOT / "tadawul_snapshot.json"
-AST = ZoneInfo("Asia/Riyadh")
-
-MARKET_OPEN = (10, 0)
-FIRST_BAR_END = (10, 15)
-LAST_ENTRY = (14, 30)
-MARKET_CLOSE = (15, 0)
-FLAT_TIME_STR = "14:55"
-TRADING_WEEKDAYS = {6, 0, 1, 2, 3}  # Sun, Mon, Tue, Wed, Thu
-
-USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-)
-
-
-def to_utc_z(dt):
-    utc_dt = dt.astimezone(timezone.utc) if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
-    return utc_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def parse_ast_hm(value):
-    if not isinstance(value, str):
-        return None
-    text = value.strip()
-    if len(text) >= 5 and text[2] == ":":
-        text = text[:5]
-    parts = text.split(":")
-    if len(parts) != 2:
-        return None
-    try:
-        hour = int(parts[0])
-        minute = int(parts[1])
-    except ValueError:
-        return None
-    if not (0 <= hour <= 23 and 0 <= minute <= 59):
-        return None
-    return (hour, minute)
-
-
-def _ensure_aware_utc(dt):
-    if dt is None:
-        return None
-    if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
-
-
-def get_session_status(now=None):
-    now = _ensure_aware_utc(now) if now is not None else datetime.now(timezone.utc)
-    now_ast = now.astimezone(AST)
-    hm = (now_ast.hour, now_ast.minute)
-
-    if now_ast.weekday() not in TRADING_WEEKDAYS:
-        return "weekend_closed"
-    if hm < MARKET_OPEN:
-        return "pre_open"
-    if hm < MARKET_CLOSE:
-        return "open"
-    return "after_close"
-
-
-def is_off_hours(session_status):
-    return session_status in {"pre_open", "after_close", "weekend_closed"}
-
-
-def load_watchlist(path=WATCHLIST_PATH):
-    stocks = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(stocks, list) or not stocks:
-        raise ValueError("tadawul_watchlist.json must be a non-empty list")
-    valid = []
-    for item in stocks:
-        if isinstance(item, dict) and item.get("symbol") and item.get("name"):
-            sym = str(item["symbol"]).strip()
-            yahoo_sym = str(item.get("yahoo_symbol") or f"{sym}.SR").strip()
-            entry = dict(item)
-            entry["symbol"] = sym
-            entry["name"] = str(item["name"]).strip()
-            entry["yahoo_symbol"] = yahoo_sym
-            valid.append(entry)
-    if not valid:
-        raise ValueError("tadawul_watchlist.json has no valid symbol/name entries")
-    return valid
-
-
-def _default_http_get(url, params=None, timeout=20):
-    target = url
-    if params:
-        sep = "&" if "?" in target else "?"
-        target = f"{target}{sep}{urlencode(params)}"
-    req = Request(target, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
-    with urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
-
-
-def _extract_payload(raw_payload):
-    if hasattr(raw_payload, "json") and callable(raw_payload.json):
-        return raw_payload.json()
-    if hasattr(raw_payload, "text"):
-        text = raw_payload.text() if callable(raw_payload.text) else raw_payload.text
-        return json.loads(text)
-    if hasattr(raw_payload, "read") and callable(raw_payload.read):
-        data = raw_payload.read()
-        if isinstance(data, bytes):
-            data = data.decode("utf-8")
-        return json.loads(data) if isinstance(data, str) else data
-    if isinstance(raw_payload, (bytes, str)):
-        return json.loads(raw_payload)
-    return raw_payload
-
-
-def _call_fetcher(fetcher, url, params):
-    accepts_params = False
-    try:
-        sig = inspect.signature(fetcher)
-        for param in sig.parameters.values():
-            if param.name == "params" or param.kind == inspect.Parameter.VAR_KEYWORD:
-                accepts_params = True
-                break
-    except (TypeError, ValueError):
-        accepts_params = True
-
-    if accepts_params:
-        try:
-            return fetcher(url, params=params)
-        except TypeError:
-            pass
-    return fetcher(url)
-
-
-def fetch_chart_json(yahoo_symbol, interval="5m", range_str="1d", get=None):
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_symbol}"
-    params = {"range": range_str, "interval": interval}
-    fetcher = get or _default_http_get
-    raw_payload = _call_fetcher(fetcher, url, params)
-    payload = _extract_payload(raw_payload)
-    if not isinstance(payload, dict):
-        raise ValueError(f"no quote chart payload for {yahoo_symbol}")
-    return payload
-
-
-def _coerce_datetime_utc(value):
-    if value is None or isinstance(value, bool):
-        return None
-    if isinstance(value, datetime):
-        return _ensure_aware_utc(value)
-    if isinstance(value, (int, float)):
-        ts = float(value)
-        if abs(ts) > 1e12:
-            ts = ts / 1000.0
-        return datetime.fromtimestamp(ts, tz=timezone.utc)
-    if isinstance(value, str):
-        text = value.strip()
-        if not text:
-            return None
-        try:
-            num = float(text)
-            if abs(num) > 1e12:
-                num = num / 1000.0
-            return datetime.fromtimestamp(num, tz=timezone.utc)
-        except ValueError:
-            pass
-        normalized = text.replace("Z", "+00:00")
-        try:
-            dt = datetime.fromisoformat(normalized)
-        except ValueError:
-            return None
-        return _ensure_aware_utc(dt)
-    return None
-
-
-def _get_field(obj, *names):
-    if isinstance(obj, dict):
-        for name in names:
-            if name in obj and obj[name] is not None:
-                return obj[name]
-    else:
-        for name in names:
-            val = getattr(obj, name, None)
-            if val is not None:
-                return val
-    return None
-
-
-def _normalize_bar(bar, fallback_date=None):
-    if bar is None:
-        return None
-    if not isinstance(bar, dict) and not hasattr(bar, "__dict__") and not hasattr(bar, "__slots__"):
-        return None
-
-    open_val = _get_field(bar, "open", "o")
-    high_val = _get_field(bar, "high", "h")
-    low_val = _get_field(bar, "low", "l")
-    close_val = _get_field(bar, "close", "c")
-
-    try:
-        o_f = float(open_val)
-        h_f = float(high_val)
-        l_f = float(low_val)
-        c_f = float(close_val)
-    except (TypeError, ValueError):
-        return None
-    if o_f <= 0 or h_f <= 0 or l_f <= 0 or c_f <= 0 or l_f > h_f:
-        return None
-
-    dt_utc = None
-    for key in (
-        "dt_utc",
-        "timestamp_utc",
-        "time_utc",
-        "timestamp",
-        "ts",
-        "time",
-        "datetime",
-        "dt",
-        "bar_time",
-        "bar_start",
-        "start_time",
-        "close_time",
-        "bar_end",
-        "end_time",
-    ):
-        val = _get_field(bar, key)
-        if val is not None:
-            if isinstance(val, (tuple, list)) and len(val) >= 5:
-                naive_dt = datetime(int(val[0]), int(val[1]), int(val[2]), int(val[3]), int(val[4]))
-                dt_utc = naive_dt.replace(tzinfo=AST).astimezone(timezone.utc)
-            else:
-                dt_utc = _coerce_datetime_utc(val)
-                if dt_utc is None and isinstance(val, str):
-                    hm = parse_ast_hm(val)
-                    if hm is not None and isinstance(fallback_date, date):
-                        dt_ast = datetime.combine(fallback_date, time(hm[0], hm[1]), tzinfo=AST)
-                        dt_utc = dt_ast.astimezone(timezone.utc)
-            if dt_utc is not None:
-                break
-
-    if dt_utc is None:
-        for ast_key in ("dt_ast", "ast", "time_ast", "hm_ast", "hm"):
-            val = _get_field(bar, ast_key)
-            if val is not None:
-                if isinstance(val, datetime):
-                    dt_ast = val if val.tzinfo else val.replace(tzinfo=AST)
-                    dt_utc = dt_ast.astimezone(timezone.utc)
-                    break
-                if isinstance(val, (tuple, list)) and len(val) == 2 and isinstance(fallback_date, date):
-                    dt_ast = datetime.combine(fallback_date, time(int(val[0]), int(val[1])), tzinfo=AST)
-                    dt_utc = dt_ast.astimezone(timezone.utc)
-                    break
-                if isinstance(val, str):
-                    parsed = _coerce_datetime_utc(val)
-                    if parsed is not None:
-                        dt_utc = parsed
-                        break
-                    hm = parse_ast_hm(val)
-                    if hm is not None and isinstance(fallback_date, date):
-                        dt_ast = datetime.combine(fallback_date, time(hm[0], hm[1]), tzinfo=AST)
-                        dt_utc = dt_ast.astimezone(timezone.utc)
-                        break
-
-    if dt_utc is None:
-        d = _get_field(bar, "date_ast", "date", "session_date")
-        hm = _get_field(bar, "hm_ast", "hm")
-        if isinstance(d, str):
-            try:
-                d = date.fromisoformat(d)
-            except ValueError:
-                d = None
-        if isinstance(hm, str):
-            hm = parse_ast_hm(hm)
-        if isinstance(d, date) and isinstance(hm, (tuple, list)) and len(hm) == 2:
-            dt_ast = datetime.combine(d, time(int(hm[0]), int(hm[1])), tzinfo=AST)
-            dt_utc = dt_ast.astimezone(timezone.utc)
-
-    if dt_utc is None:
-        return None
-
-    dt_ast = dt_utc.astimezone(AST)
-    raw_in_prog = _get_field(bar, "in_progress", "is_in_progress")
-    if isinstance(raw_in_prog, str):
-        in_progress = raw_in_prog.strip().lower() in {"1", "true", "yes", "in_progress", "forming"}
-    else:
-        in_progress = bool(raw_in_prog)
-
-    return {
-        "dt_utc": dt_utc,
-        "dt_ast": dt_ast,
-        "date_ast": dt_ast.date(),
-        "hm_ast": (dt_ast.hour, dt_ast.minute),
-        "open": o_f,
-        "high": h_f,
-        "low": l_f,
-        "close": c_f,
-        "in_progress": in_progress,
-    }
-
-
-def parse_bars(chart_payload):
-    if not isinstance(chart_payload, dict):
-        return [], None
-    result = ((chart_payload.get("chart") or {}).get("result") or [None])[0]
-    if not isinstance(result, dict):
-        return [], None
-
-    meta = result.get("meta") or {}
-    currency = meta.get("currency")
-    timestamps = result.get("timestamp") or []
-    quote_block = (((result.get("indicators") or {}).get("quote")) or [None])[0] or {}
-    opens = quote_block.get("open") or []
-    highs = quote_block.get("high") or []
-    lows = quote_block.get("low") or []
-    closes = quote_block.get("close") or []
-
-    bars = []
-    count = min(len(timestamps), len(opens), len(highs), len(lows), len(closes))
-    for i in range(count):
-        ts = timestamps[i]
-        o = opens[i]
-        h = highs[i]
-        l = lows[i]
-        c = closes[i]
-        if ts is None or any(v is None for v in (o, h, l, c)):
-            continue
-        normalized = _normalize_bar({"timestamp": ts, "open": o, "high": h, "low": l, "close": c})
-        if normalized is not None:
-            bars.append(normalized)
-
-    return bars, currency
-
-
-def calculate_exit_plan(bars, now=None):
-    explicit_now = now is not None
-    ref_now = _ensure_aware_utc(now) if explicit_now else datetime.now(timezone.utc)
-    now_ast = ref_now.astimezone(AST)
-
-    if explicit_now:
-        session_status = get_session_status(ref_now)
-        if session_status == "weekend_closed":
-            return {
-                "status": "market_closed",
-                "detail": "Tadawul is closed on weekends (normal session is Sunday-Thursday, 10:00-15:00 AST).",
-            }
-        if session_status == "pre_open":
-            return {
-                "status": "waiting",
-                "detail": "Waiting for the Tadawul session to open at 10:00 AST.",
-            }
-
-    normalized_bars = []
-    for raw in bars or []:
-        norm = _normalize_bar(raw, fallback_date=now_ast.date())
-        if norm is not None and not norm["in_progress"]:
-            normalized_bars.append(norm)
-
-    if not normalized_bars:
-        return {
-            "status": "unavailable",
-            "detail": "No completed 5-minute Tadawul bars returned yet for today's session.",
-        }
-
-    normalized_bars.sort(key=lambda b: b["dt_ast"])
-
-    target_date = now_ast.date()
-    today_matches = [b for b in normalized_bars if b["date_ast"] == target_date]
-    if not today_matches:
-        target_date = normalized_bars[-1]["date_ast"]
-        if not explicit_now:
-            now_ast = normalized_bars[-1]["dt_ast"]
-
-    session_bars = [
-        b
-        for b in normalized_bars
-        if b["date_ast"] == target_date
-        and MARKET_OPEN <= b["hm_ast"] < MARKET_CLOSE
-        and (
-            b["dt_ast"] <= now_ast
-            if b["date_ast"] == now_ast.date()
-            else b["hm_ast"] <= (now_ast.hour, now_ast.minute)
-        )
-    ]
-
-    if not session_bars:
-        return {
-            "status": "unavailable",
-            "detail": "No completed 5-minute Tadawul bars returned yet for today's session.",
-        }
-
-    opening_bars = [b for b in session_bars if MARKET_OPEN <= b["hm_ast"] < FIRST_BAR_END]
-    if len(opening_bars) < 3 or (now_ast.hour, now_ast.minute) < FIRST_BAR_END:
-        return {
-            "status": "waiting",
-            "detail": "Waiting for the first 15-minute opening range (10:00-10:15 AST) to complete.",
-        }
-
-    or_high = max(b["high"] for b in opening_bars)
-    or_low = min(b["low"] for b in opening_bars)
-    or_mid = (or_high + or_low) / 2.0
-    opening_range = {"high": round(or_high, 4), "low": round(or_low, 4)}
-
-    trigger_bar = None
-    for b in session_bars:
-        if b["hm_ast"] < FIRST_BAR_END:
-            continue
-        if b["hm_ast"] > LAST_ENTRY:
-            break
-        if b["close"] > or_high:
-            trigger_bar = b
-            break
-
-    if trigger_bar is None:
-        if (now_ast.hour, now_ast.minute) > LAST_ENTRY:
-            return {
-                "status": "expired",
-                "opening_range": opening_range,
-                "detail": "No 5-minute close above the opening-range high occurred before the 14:30 AST entry cutoff.",
-            }
-        return {
-            "status": "no_trigger",
-            "opening_range": opening_range,
-            "detail": "No completed 5-minute bar has closed above the opening-range high yet.",
-        }
-
-    entry = trigger_bar["close"]
-    stop = or_mid
-    risk = entry - stop
-    if risk <= 0:
-        return {
-            "status": "no_trigger",
-            "opening_range": opening_range,
-            "detail": "Breakout close is at or below the opening-range midpoint.",
-        }
-
-    target = entry + 2.0 * risk
-    reward_risk = (target - entry) / risk
-    age_minutes = max(0, int((now_ast - trigger_bar["dt_ast"]).total_seconds() // 60))
-
-    return {
-        "status": "triggered",
-        "entry": round(entry, 4),
-        "stop": round(stop, 4),
-        "target": round(target, 4),
-        "reward_risk": round(reward_risk, 2),
-        "opening_range": opening_range,
-        "entry_time_utc": to_utc_z(trigger_bar["dt_utc"]),
-        "entry_time_ast": trigger_bar["dt_ast"].strftime("%H:%M"),
-        "signal_age_minutes": age_minutes,
-        "late_trigger": age_minutes > 5,
-        "flat_by_ast": FLAT_TIME_STR,
-        "detail": "Long signal on first 5-minute close above opening-range high; stop at range midpoint, 2R target.",
-    }
-
-
-def fetch_yahoo_quote(yahoo_symbol, symbol=None, name=None, *, get=None, now=None):
-    now = _ensure_aware_utc(now) if now is not None else datetime.now(timezone.utc)
-
-    resolved_yahoo_symbol = str(yahoo_symbol).strip()
-    resolved_symbol = str(symbol or resolved_yahoo_symbol.removesuffix(".SR")).strip()
-
-    payload = fetch_chart_json(resolved_yahoo_symbol, interval="5m", range_str="1d", get=get)
-    bars, currency = parse_bars(payload)
-    result = ((payload.get("chart") or {}).get("result") or [None])[0] or {}
-    meta = result.get("meta") or {}
-
-    if not currency:
-        currency = meta.get("currency")
-
-    price = meta.get("regularMarketPrice")
-    market_time = meta.get("regularMarketTime")
-    if price is None and bars:
-        price = bars[-1]["close"]
-    if market_time is None and bars:
-        market_time = int(bars[-1]["dt_utc"].timestamp())
-
-    if price is None or market_time is None:
-        raise ValueError(f"no quote price or timestamp for {resolved_yahoo_symbol}")
-
-    price_float = float(price)
-    if price_float <= 0:
-        raise ValueError(f"no quote positive price for {resolved_yahoo_symbol}")
-
-    quote_dt = _coerce_datetime_utc(market_time)
-    if quote_dt is None:
-        raise ValueError(f"no quote valid timestamp for {resolved_yahoo_symbol}")
-
-    if not currency or str(currency).upper() != "SAR":
-        raise ValueError(f"expected SAR currency, got {currency!r} for {resolved_yahoo_symbol}")
-
-    exit_plan = calculate_exit_plan(bars, now=now)
-
-    quote = {
-        "symbol": resolved_symbol,
-        "yahoo_symbol": resolved_yahoo_symbol,
-        "price": round(price_float, 4),
-        "currency": "SAR",
-        "quote_time_utc": to_utc_z(quote_dt),
-        "exit_plan": exit_plan,
-    }
-    if name:
-        quote["name"] = str(name).strip()
-    return quote
-
-
-def main():
-    run_time = datetime.now(timezone.utc)
-    run_ast_str = run_time.astimezone(AST).strftime("%Y-%m-%d %H:%M:%S AST")
-    session_status = get_session_status(run_time)
-    off_hours = is_off_hours(session_status)
-
-    watchlist = load_watchlist()
-    quotes = []
-    errors = []
-
-    for item in watchlist:
-        symbol = item["symbol"]
-        yahoo_symbol = item["yahoo_symbol"]
-        name = item["name"]
-        try:
-            quote = fetch_yahoo_quote(yahoo_symbol, symbol, name, now=run_time)
-            quotes.append(quote)
-            plan_status = quote["exit_plan"].get("status", "unknown")
-            quote_ast = (
-                datetime.fromisoformat(quote["quote_time_utc"].replace("Z", "+00:00"))
-                .astimezone(AST)
-                .strftime("%m-%d %H:%M AST")
-            )
-            if off_hours:
-                print(
-                    f"OK {yahoo_symbol}: {quote['price']} {quote['currency']} "
-                    f"(close/last {quote_ast}, plan={plan_status})"
-                )
-            else:
-                print(
-                    f"OK {yahoo_symbol}: {quote['price']} {quote['currency']} "
-                    f"({quote_ast}, plan={plan_status})"
-                )
-        except (HTTPError, URLError, TimeoutError, ValueError, KeyError, json.JSONDecodeError) as exc:
-            msg = f"{yahoo_symbol}: {exc}"
-            errors.append(msg)
-            print(f"WARN Unavailable {msg}", file=sys.stderr)
-
-    if not quotes:
-        print("ERROR: No valid Tadawul quotes retrieved from Yahoo Finance.", file=sys.stderr)
-        sys.exit(1)
-
-    snapshot = {
-        "source": "Yahoo Finance",
-        "session_status": session_status,
-        "updated_at_utc": to_utc_z(run_time),
-        "quotes": quotes,
-    }
-    SNAPSHOT_PATH.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
-
-    mode_note = "off-hours last-close snapshot" if off_hours else "active session snapshot"
-    print(f"Saved {len(quotes)} quotes ({session_status}, {mode_note}) at {run_ast_str}; errors={len(errors)}")
-
-
-if __name__ == "__main__":
-    main()
+test_a_computer_that_dozes_off_catches_up_when_it_wakes (test_entry.Watch.test_a_computer_that_dozes_off_catches_up_when_it_wakes) ... ok
+test_closed_day_and_repeated_errors (test_entry.Watch.test_closed_day_and_repeated_errors) ... ok
+test_expires_and_until (test_entry.Watch.test_expires_and_until) ... ok
+test_fires_on_the_first_closed_bar_not_the_spike_in_progress (test_entry.Watch.test_fires_on_the_first_closed_bar_not_the_spike_in_progress) ... ok
+test_from_before_the_open_prints_the_range_bar_by_bar (test_entry.Watch.test_from_before_the_open_prints_the_range_bar_by_bar) ... ok
+test_waits_for_yahoo_to_catch_up (test_entry.Watch.test_waits_for_yahoo_to_catch_up) ... ok
+test_atr_stop_reads_bars (test_exit.Cli.test_atr_stop_reads_bars) ... ok
+test_entry_to_plan_end_to_end (test_exit.Cli.test_entry_to_plan_end_to_end) ... ok
+test_flat_by_config_half_day_and_late_entries (test_exit.Cli.test_flat_by_config_half_day_and_late_entries) ... ok
+test_manual_flags_and_json (test_exit.Cli.test_manual_flags_and_json) ... ok
+test_refusals_from_the_cli (test_exit.Cli.test_refusals_from_the_cli) ... ok
+test_show_without_a_plan (test_exit.Cli.test_show_without_a_plan) ... ok
+test_atr_on_the_session_bars (test_exit.Math.test_atr_on_the_session_bars) ... ok
+test_other_stops (test_exit.Math.test_other_stops) ... ok
+test_raw_yahoo_floats_give_the_same_cents (test_exit.Math.test_raw_yahoo_floats_give_the_same_cents) ... ok
+test_refusals_say_why (test_exit.Math.test_refusals_say_why) ... ok
+test_target_rounds_half_up_and_price_targets (test_exit.Math.test_target_rounds_half_up_and_price_targets) ... ok
+test_the_default_2r (test_exit.Math.test_the_default_2r) ... ok
+test_the_reel_or_mid_1r (test_exit.Math.test_the_reel_or_mid_1r) ... ok
+test_skill_md (test_exit.SkillDoc.test_skill_md) ... ok
+test_day_trading_tags (test_news.Check.test_day_trading_tags) ... ok
+test_filings_show_in_a_wider_window (test_news.Check.test_filings_show_in_a_wider_window) ... ok
+test_moves (test_news.Check.test_moves) ... ok
+test_new_items_once_newest_first (test_news.Check.test_new_items_once_newest_first) ... ok
+test_new_york_time_follows_daylight_saving (test_news.Check.test_new_york_time_follows_daylight_saving) ... ok
+test_no_tickers_is_an_error (test_news.Check.test_no_tickers_is_an_error) ... ok
+test_sec_needs_a_user_agent (test_news.Check.test_sec_needs_a_user_agent) ... ok
+test_state_forgets_after_30_days (test_news.Check.test_state_forgets_after_30_days) ... ok
+test_the_reel_tsla_morning (test_news.Check.test_the_reel_tsla_morning) ... ok
+test_tickers_from_watchlist_and_plan (test_news.Check.test_tickers_from_watchlist_and_plan) ... ok
+test_sec_atom_8k (test_news.Feeds.test_sec_atom_8k) ... ok
+test_times (test_news.Feeds.test_times) ... ok
+test_yahoo_rss (test_news.Feeds.test_yahoo_rss) ... ok
+test_yahoo_symbols (test_news.Feeds.test_yahoo_symbols) ... ok
+test_dedupe_merges_the_same_story (test_news.Tagging.test_dedupe_merges_the_same_story) ... ok
+test_earnings_filings_are_tagged (test_news.Tagging.test_earnings_filings_are_tagged) ... ok
+test_touches_and_tags (test_news.Tagging.test_touches_and_tags) ... ok
+test_finds_her_four_2026_ptrs (test_pelosi.Index.test_finds_her_four_2026_ptrs) ... ok
+test_member_names_in_any_order (test_pelosi.Index.test_member_names_in_any_order) ... ok
+test_only_ptrs_unless_asked (test_pelosi.Index.test_only_ptrs_unless_asked) ... ok
+test_reads_the_xml_inside_or_alone (test_pelosi.Index.test_reads_the_xml_inside_or_alone) ... ok
+test_since_and_newest_first (test_pelosi.Index.test_since_and_newest_first) ... ok
+test_a_new_doc_id_is_new (test_pelosi.NewSinceLastCheck.test_a_new_doc_id_is_new) ... ok
+test_alerts_once (test_pelosi.NewSinceLastCheck.test_alerts_once) ... ok
+test_dry_run_keeps_state (test_pelosi.NewSinceLastCheck.test_dry_run_keeps_state) ... ok
+test_dates (test_pelosi.ParseReport.test_dates) ... ok
+test_joint_owner_and_account (test_pelosi.ParseReport.test_joint_owner_and_account) ... ok
+test_late_filings_are_flagged (test_pelosi.ParseReport.test_late_filings_are_flagged) ... ok
+test_page_breaks_exercises_and_exchanges (test_pelosi.ParseReport.test_page_breaks_exercises_and_exchanges) ... ok
+test_parse_cli (test_pelosi.ParseReport.test_parse_cli) ... ok
+test_render_says_public_and_flags_your_stocks (test_pelosi.ParseReport.test_render_says_public_and_flags_your_stocks) ... ok
+test_self_owned_partial_sales_and_crowded_columns (test_pelosi.ParseReport.test_self_owned_partial_sales_and_crowded_columns) ... ok
+test_the_reel_alert_bloom_energy_calls (test_pelosi.ParseReport.test_the_reel_alert_bloom_energy_calls) ... ok
+test_day_trading_limits_ship_in_the_example_config (test_repo.Repo.test_day_trading_limits_ship_in_the_example_config) ... ok
+test_eleven_skill_folders_at_the_root (test_repo.Repo.test_eleven_skill_folders_at_the_root) ... ok
+test_every_tool_runs_on_python_3_8 (test_repo.Repo.test_every_tool_runs_on_python_3_8) ... ok
+test_frontmatter_name_and_description (test_repo.Repo.test_frontmatter_name_and_description) ... ok
+test_no_em_dashes_and_no_personal_email (test_repo.Repo.test_no_em_dashes_and_no_personal_email) ... ok
+test_no_v1_only_skill_is_left_behind (test_repo.Repo.test_no_v1_only_skill_is_left_behind) ... ok
+test_order_path_skills_carry_the_safety_rule (test_repo.Repo.test_order_path_skills_carry_the_safety_rule) ... ok
+test_paper_trading_is_the_default (test_repo.Repo.test_paper_trading_is_the_default) ... ok
+test_plugin_manifest_points_at_the_root_skills (test_repo.Repo.test_plugin_manifest_points_at_the_root_skills) ... ok
+test_readme_carries_the_reel_copy (test_repo.Repo.test_readme_carries_the_reel_copy) ... ok
+test_root_matches_the_reel (test_repo.Repo.test_root_matches_the_reel) ... ok
+test_errors_are_one_line (test_risk.Cli.test_errors_are_one_line) ... ok
+test_prices_file_freshness (test_risk.Cli.test_prices_file_freshness) ... ok
+test_v1_orders_with_a_v1_config_file (test_risk.Cli.test_v1_orders_with_a_v1_config_file) ... ok
+test_a_fresh_higher_price_is_the_entry (test_risk.DayTradeChecks.test_a_fresh_higher_price_is_the_entry) ... ok
+test_a_limit_order_uses_its_limit_price (test_risk.DayTradeChecks.test_a_limit_order_uses_its_limit_price) ... ok
+test_a_lower_price_does_not_shrink_the_risk (test_risk.DayTradeChecks.test_a_lower_price_does_not_shrink_the_risk) ... ok
+test_a_plan_stop_counts_but_warns (test_risk.DayTradeChecks.test_a_plan_stop_counts_but_warns) ... ok
+test_a_short_entry_when_allowed (test_risk.DayTradeChecks.test_a_short_entry_when_allowed) ... ok
+test_a_stale_or_future_price_is_not_used (test_risk.DayTradeChecks.test_a_stale_or_future_price_is_not_used) ... ok
+test_a_stop_is_required (test_risk.DayTradeChecks.test_a_stop_is_required) ... ok
+test_bracket_format (test_risk.DayTradeChecks.test_bracket_format) ... ok
+test_daily_loss_and_trades_per_day (test_risk.DayTradeChecks.test_daily_loss_and_trades_per_day) ... ok
+test_entry_window_new_york_time (test_risk.DayTradeChecks.test_entry_window_new_york_time) ... ok
+test_exits_and_declines_do_not_count_as_trades (test_risk.DayTradeChecks.test_exits_and_declines_do_not_count_as_trades) ... ok
+test_extended_hours (test_risk.DayTradeChecks.test_extended_hours) ... ok
+test_pdt_guard (test_risk.DayTradeChecks.test_pdt_guard) ... ok
+test_reward_risk (test_risk.DayTradeChecks.test_reward_risk) ... ok
+test_stop_and_target_on_the_right_side (test_risk.DayTradeChecks.test_stop_and_target_on_the_right_side) ... ok
+test_the_batch_counts_toward_the_daily_limits (test_risk.DayTradeChecks.test_the_batch_counts_toward_the_daily_limits) ... ok
+test_the_window_uses_new_york_time_not_the_machine (test_risk.DayTradeChecks.test_the_window_uses_new_york_time_not_the_machine) ... ok
+test_a_partial_exit_and_the_rest (test_risk.Exits.test_a_partial_exit_and_the_rest) ... ok
+test_buy_then_sell_in_one_batch (test_risk.Exits.test_buy_then_sell_in_one_batch) ... ok
+test_format_asset_and_short_still_apply_to_a_sell (test_risk.Exits.test_format_asset_and_short_still_apply_to_a_sell) ... ok
+test_getting_out_is_never_blocked_by_the_day_limits (test_risk.Exits.test_getting_out_is_never_blocked_by_the_day_limits) ... ok
+test_cli (test_risk.TheReel.test_cli) ... ok
+test_fingerprint_is_shared_with_the_broker (test_risk.TheReel.test_fingerprint_is_shared_with_the_broker) ... ok
+test_nine_shares_is_blocked_by_the_max_loss_only (test_risk.TheReel.test_nine_shares_is_blocked_by_the_max_loss_only) ... ok
+test_the_tsla_bracket_passes_every_check (test_risk.TheReel.test_the_tsla_bracket_passes_every_check) ... ok
+test_a_sell_frees_cash_for_a_later_buy (test_risk.V1Checks.test_a_sell_frees_cash_for_a_later_buy) ... ok
+test_a_sixth_buy_is_blocked_three_ways (test_risk.V1Checks.test_a_sixth_buy_is_blocked_three_ways) ... ok
+test_blocked_list (test_risk.V1Checks.test_blocked_list) ... ok
+test_crypto_and_junk_symbols (test_risk.V1Checks.test_crypto_and_junk_symbols) ... ok
+test_daily_limit_and_already_placed_today (test_risk.V1Checks.test_daily_limit_and_already_placed_today) ... ok
+test_format_rules (test_risk.V1Checks.test_format_rules) ... ok
+test_live_account_warns (test_risk.V1Checks.test_live_account_warns) ... ok
+test_margin (test_risk.V1Checks.test_margin) ... ok
+test_max_and_min_order (test_risk.V1Checks.test_max_and_min_order) ... ok
+test_numbers_should_be_strings (test_risk.V1Checks.test_numbers_should_be_strings) ... ok
+test_options_off_unless_allowed (test_risk.V1Checks.test_options_off_unless_allowed) ... ok
+test_share_orders_need_a_price (test_risk.V1Checks.test_share_orders_need_a_price) ... ok
+test_short_sales_are_blocked (test_risk.V1Checks.test_short_sales_are_blocked) ... ok
+test_the_five_buys_pass_on_a_fresh_5000_paper_account (test_risk.V1Checks.test_the_five_buys_pass_on_a_fresh_5000_paper_account) ... ok
+test_the_v2_config_blocks_buys_without_a_stop (test_risk.V1Checks.test_the_v2_config_blocks_buys_without_a_stop) ... ok
+test_daily_json (test_scanner.Cli.test_daily_json) ... ok
+test_offline_folder_of_v8_files (test_scanner.Cli.test_offline_folder_of_v8_files) ... ok
+test_partial_stage_two_is_said (test_scanner.Cli.test_partial_stage_two_is_said)
+The networked path with a fake Yahoo that answers from the Oct 19 bundle. ... ok
+test_plain_messages_and_exit_codes (test_scanner.Cli.test_plain_messages_and_exit_codes) ... ok
+test_symbol_lists (test_scanner.Cli.test_symbol_lists) ... ok
+test_universe_daily_orb_end_to_end (test_scanner.Cli.test_universe_daily_orb_end_to_end) ... ok
+test_half_day_bar_completes_at_one (test_scanner.Daily.test_half_day_bar_completes_at_one) ... ok
+test_liquidity_filter (test_scanner.Daily.test_liquidity_filter) ... ok
+test_rsi_matches_the_reel_math (test_scanner.Daily.test_rsi_matches_the_reel_math) ... ok
+test_setups_before_the_open (test_scanner.Daily.test_setups_before_the_open) ... ok
+test_short_and_empty_charts (test_scanner.Daily.test_short_and_empty_charts) ... ok
+test_the_in_progress_bar_is_dropped (test_scanner.Daily.test_the_in_progress_bar_is_dropped) ... ok
+test_in_progress_bar_and_live_tick_are_dropped (test_scanner.LiveFiveMinute.test_in_progress_bar_and_live_tick_are_dropped) ... ok
+test_stage_two_cap_takes_the_most_traded (test_scanner.LiveFiveMinute.test_stage_two_cap_takes_the_most_traded) ... ok
+test_tsla_broke_its_range_at_ten (test_scanner.LiveFiveMinute.test_tsla_broke_its_range_at_ten) ... ok
+test_429_falls_back_then_waits_once (test_scanner.Network.test_429_falls_back_then_waits_once) ... ok
+test_429_for_good_is_reported_as_partial (test_scanner.Network.test_429_for_good_is_reported_as_partial) ... ok
+test_5xx_goes_to_query1_without_waiting (test_scanner.Network.test_5xx_goes_to_query1_without_waiting) ... ok
+test_a_404_is_final (test_scanner.Network.test_a_404_is_final) ... ok
+test_a_missing_bar_makes_a_chart_unusable (test_scanner.Orb.test_a_missing_bar_makes_a_chart_unusable) ... ok
+test_confirm_uses_the_v8_highs (test_scanner.Orb.test_confirm_uses_the_v8_highs) ... ok
+test_in_progress_bar_and_no_breakout_yet (test_scanner.Orb.test_in_progress_bar_and_no_breakout_yet) ... ok
+test_price_floor (test_scanner.Orb.test_price_floor) ... ok
+test_stage_one_is_a_necessary_condition (test_scanner.Orb.test_stage_one_is_a_necessary_condition) ... ok
+test_the_live_tick_is_dropped (test_scanner.Orb.test_the_live_tick_is_dropped) ... ok
+test_the_reel_scan_at_1015 (test_scanner.Orb.test_the_reel_scan_at_1015) ... ok
+test_window_messages (test_scanner.Orb.test_window_messages) ... ok
+test_winter_time_half_day_and_a_30_minute_range (test_scanner.Orb.test_winter_time_half_day_and_a_30_minute_range) ... ok
+test_a_real_spark_answer (test_scanner.Spark.test_a_real_spark_answer) ... ok
+test_spark_errors (test_scanner.Spark.test_spark_errors) ... ok
+test_urls (test_scanner.Spark.test_urls) ... ok
+test_dst_and_clock (test_scanner.Time.test_dst_and_clock) ... ok
+test_nextshares_rule (test_scanner.Universe.test_nextshares_rule) ... ok
+test_not_a_symbol_file (test_scanner.Universe.test_not_a_symbol_file) ... ok
+test_one_case_per_rule (test_scanner.Universe.test_one_case_per_rule) ... ok
+test_the_kept_list (test_scanner.Universe.test_the_kept_list) ... ok
+test_confirmed_breakout_uses_midpoint_stop_and_two_r_target (test_tadawul.TadawulQuotes.test_confirmed_breakout_uses_midpoint_stop_and_two_r_target) ... FAIL
+test_entries_after_cutoff_and_weekends_do_not_create_plans (test_tadawul.TadawulQuotes.test_entries_after_cutoff_and_weekends_do_not_create_plans) ... FAIL
+test_in_progress_trigger_bar_does_not_count (test_tadawul.TadawulQuotes.test_in_progress_trigger_bar_does_not_count) ... FAIL
+test_late_signal_keeps_exit_levels_but_is_marked_stale (test_tadawul.TadawulQuotes.test_late_signal_keeps_exit_levels_but_is_marked_stale) ... FAIL
+test_no_breakout_and_missing_opening_range_do_not_make_a_plan (test_tadawul.TadawulQuotes.test_no_breakout_and_missing_opening_range_do_not_make_a_plan) ... FAIL
+test_no_yahoo_result_is_not_replaced_with_a_fallback_price (test_tadawul.TadawulQuotes.test_no_yahoo_result_is_not_replaced_with_a_fallback_price) ... ok
+test_quote_rejects_non_sar_and_missing_timestamp (test_tadawul.TadawulQuotes.test_quote_rejects_non_sar_and_missing_timestamp) ... ok
+test_quote_requires_sar_price_and_exchange_timestamp (test_tadawul.TadawulQuotes.test_quote_requires_sar_price_and_exchange_timestamp) ... FAIL
+test_watchlist_has_23_unique_yahoo_symbols (test_tadawul.TadawulQuotes.test_watchlist_has_23_unique_yahoo_symbols) ... ok
+test_a_half_day_is_left_out (test_timemachine.Bars.test_a_half_day_is_left_out) ... ok
+test_a_missing_price_is_dropped (test_timemachine.Bars.test_a_missing_price_is_dropped) ... ok
+test_an_early_close_day_ends_the_replay_at_1_pm (test_timemachine.Bars.test_an_early_close_day_ends_the_replay_at_1_pm) ... ok
+test_daylight_saving (test_timemachine.Bars.test_daylight_saving) ... ok
+test_empty_and_broken_data (test_timemachine.Bars.test_empty_and_broken_data) ... ok
+test_fewer_than_20_sessions_is_refused (test_timemachine.Bars.test_fewer_than_20_sessions_is_refused) ... ok
+test_now_pins_the_clock (test_timemachine.Bars.test_now_pins_the_clock) ... ok
+test_the_data_must_be_the_plans_ticker (test_timemachine.Bars.test_the_data_must_be_the_plans_ticker) ... ok
+test_the_in_progress_tick_is_dropped (test_timemachine.Bars.test_the_in_progress_tick_is_dropped) ... ok
+test_today_is_not_in_the_pool (test_timemachine.Bars.test_today_is_not_in_the_pool) ... ok
+test_chart (test_timemachine.Cli.test_chart) ... ok
+test_errors_are_one_plain_line (test_timemachine.Cli.test_errors_are_one_plain_line) ... ok
+test_json_output (test_timemachine.Cli.test_json_output) ... ok
+test_offline_folder_and_default_paths (test_timemachine.Cli.test_offline_folder_and_default_paths) ... ok
+test_run_with_the_plan_end_to_end (test_timemachine.Cli.test_run_with_the_plan_end_to_end) ... ok
+test_the_plan_as_flags_matches_the_file (test_timemachine.Cli.test_the_plan_as_flags_matches_the_file) ... ok
+test_404 (test_timemachine.Network.test_404) ... ok
+test_429_waits_retries_then_falls_back_to_query1 (test_timemachine.Network.test_429_waits_retries_then_falls_back_to_query1) ... ok
+test_5xx_falls_back (test_timemachine.Network.test_5xx_falls_back) ... ok
+test_one_429_then_ok (test_timemachine.Network.test_one_429_then_ok) ... ok
+test_rate_limited_everywhere_is_one_plain_line (test_timemachine.Network.test_rate_limited_everywhere_is_one_plain_line) ... ok
+test_run_over_the_network_path (test_timemachine.Network.test_run_over_the_network_path) ... ok
+test_url_and_user_agent (test_timemachine.Network.test_url_and_user_agent) ... ok
+test_2r_on_the_fixture_a_clear_lean (test_timemachine.Plans.test_2r_on_the_fixture_a_clear_lean) ... ok
+test_2r_on_the_fixture_near_break_even (test_timemachine.Plans.test_2r_on_the_fixture_near_break_even) ... ok
+test_a_2r_target_is_judged_against_its_break_even (test_timemachine.Plans.test_a_2r_target_is_judged_against_its_break_even) ... ok
+test_a_sell_plan_mirrors_the_rules (test_timemachine.Plans.test_a_sell_plan_mirrors_the_rules) ... ok
+test_a_setup_other_than_orb_skips_the_history (test_timemachine.Plans.test_a_setup_other_than_orb_skips_the_history) ... ok
+test_an_entry_not_in_the_data_is_refused (test_timemachine.Plans.test_an_entry_not_in_the_data_is_refused) ... ok
+test_an_entry_outside_its_bar_is_flagged (test_timemachine.Plans.test_an_entry_outside_its_bar_is_flagged) ... ok
+test_entry_bar_or_entry_time_alone (test_timemachine.Plans.test_entry_bar_or_entry_time_alone) ... ok
+test_plan_checks (test_timemachine.Plans.test_plan_checks) ... ok
+test_stop_rounds_away_from_the_entry (test_timemachine.Plans.test_stop_rounds_away_from_the_entry) ... ok
+test_the_stop_rule_is_worked_out_when_not_given (test_timemachine.Plans.test_the_stop_rule_is_worked_out_when_not_given) ... ok
+test_the_verdict_thresholds_at_1r (test_timemachine.Plans.test_the_verdict_thresholds_at_1r) ... ok
+test_until_cuts_the_replay (test_timemachine.Plans.test_until_cuts_the_replay) ... ok
+test_bands_start_at_the_entry (test_timemachine.Reel.test_bands_start_at_the_entry) ... ok
+test_bit_for_bit_with_the_reel_sim (test_timemachine.Reel.test_bit_for_bit_with_the_reel_sim) ... ok
+test_the_history_replay (test_timemachine.Reel.test_the_history_replay) ... ok
+test_the_plan_is_carried_through (test_timemachine.Reel.test_the_plan_is_carried_through) ... ok
+test_the_reel_odds (test_timemachine.Reel.test_the_reel_odds) ... ok
+test_the_text_report (test_timemachine.Reel.test_the_text_report) ... ok
+test_the_verdict_says_coin_flip (test_timemachine.Reel.test_the_verdict_says_coin_flip) ... ok
+test_another_seed_gives_other_numbers (test_timemachine.Seeds.test_another_seed_gives_other_numbers) ... ok
+test_same_seed_same_numbers (test_timemachine.Seeds.test_same_seed_same_numbers) ... ok
+test_the_draws_are_stable_across_pythons (test_timemachine.Seeds.test_the_draws_are_stable_across_pythons) ... ok
+test_window_and_replays (test_timemachine.Seeds.test_window_and_replays) ... ok
+
+======================================================================
+FAIL: test_confirmed_breakout_uses_midpoint_stop_and_two_r_target (test_tadawul.TadawulQuotes.test_confirmed_breakout_uses_midpoint_stop_and_two_r_target)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/day-trader-skill/day-trader-skill/tests/test_tadawul.py", line 103, in test_confirmed_breakout_uses_midpoint_stop_and_two_r_target
+    self.assertEqual(plan["status"], "triggered")
+AssertionError: 'unavailable' != 'triggered'
+- unavailable
++ triggered
+
+
+======================================================================
+FAIL: test_entries_after_cutoff_and_weekends_do_not_create_plans (test_tadawul.TadawulQuotes.test_entries_after_cutoff_and_weekends_do_not_create_plans)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/day-trader-skill/day-trader-skill/tests/test_tadawul.py", line 151, in test_entries_after_cutoff_and_weekends_do_not_create_plans
+    self.assertEqual(plan["status"], "expired")
+AssertionError: 'unavailable' != 'expired'
+- unavailable
++ expired
+
+
+======================================================================
+FAIL: test_in_progress_trigger_bar_does_not_count (test_tadawul.TadawulQuotes.test_in_progress_trigger_bar_does_not_count)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/day-trader-skill/day-trader-skill/tests/test_tadawul.py", line 118, in test_in_progress_trigger_bar_does_not_count
+    self.assertEqual(plan["status"], "waiting")
+AssertionError: 'unavailable' != 'waiting'
+- unavailable
++ waiting
+
+
+======================================================================
+FAIL: test_late_signal_keeps_exit_levels_but_is_marked_stale (test_tadawul.TadawulQuotes.test_late_signal_keeps_exit_levels_but_is_marked_stale)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/day-trader-skill/day-trader-skill/tests/test_tadawul.py", line 124, in test_late_signal_keeps_exit_levels_but_is_marked_stale
+    self.assertEqual(plan["status"], "triggered")
+AssertionError: 'unavailable' != 'triggered'
+- unavailable
++ triggered
+
+
+======================================================================
+FAIL: test_no_breakout_and_missing_opening_range_do_not_make_a_plan (test_tadawul.TadawulQuotes.test_no_breakout_and_missing_opening_range_do_not_make_a_plan)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/day-trader-skill/day-trader-skill/tests/test_tadawul.py", line 135, in test_no_breakout_and_missing_opening_range_do_not_make_a_plan
+    self.assertEqual(plan["status"], "waiting")
+AssertionError: 'unavailable' != 'waiting'
+- unavailable
++ waiting
+
+
+======================================================================
+FAIL: test_quote_requires_sar_price_and_exchange_timestamp (test_tadawul.TadawulQuotes.test_quote_requires_sar_price_and_exchange_timestamp)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/day-trader-skill/day-trader-skill/tests/test_tadawul.py", line 76, in test_quote_requires_sar_price_and_exchange_timestamp
+    self.assertEqual(quote["exit_plan"]["status"], "unavailable")
+AssertionError: 'waiting' != 'unavailable'
+- waiting
++ unavailable
+
+
+----------------------------------------------------------------------
+Ran 324 tests in 7.762s
+
+FAILED (failures=6)
+Error: Process completed with exit code 1.
