@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 import json
 import sys
@@ -91,33 +91,65 @@ def _parse_utc_now(now_utc: datetime | str) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
-def _parse_bar_time(bar: dict[str, Any], session_date_ast: Any) -> datetime | None:
-    for key in ("time_utc", "timestamp_utc", "utc_time"):
+def _parse_hhmm(raw_str: str) -> time | None:
+    s = raw_str.strip()
+    if ":" not in s or "T" in s or "-" in s or len(s) > 8:
+        return None
+    parts = s.split(":")
+    try:
+        hour = int(parts[0])
+        minute = int(parts[1])
+        second = int(parts[2]) if len(parts) > 2 else 0
+        return time(hour=hour, minute=minute, second=second)
+    except ValueError:
+        return None
+
+
+def _parse_bar_start_utc(bar: dict[str, Any], default_date_ast: date) -> datetime | None:
+    """Parse bar start timestamp into a timezone-aware UTC datetime."""
+    for key in ("time_utc", "timestamp_utc", "utc_time", "end_time_utc"):
         raw = bar.get(key)
         if raw:
-            return _parse_utc_now(raw)
+            dt = _parse_utc_now(raw)
+            if key == "end_time_utc":
+                return dt - timedelta(minutes=5)
+            return dt
 
-    for key in ("timestamp", "time", "ts"):
+    for key in ("time_ast", "ast", "bar_time_ast", "time", "timestamp", "ts", "t", "datetime"):
         raw = bar.get(key)
-        if raw is not None:
-            if isinstance(raw, (int, float)):
-                return datetime.fromtimestamp(raw, tz=timezone.utc)
-            return _parse_utc_now(str(raw))
+        if raw is None:
+            continue
 
-    ast_str = bar.get("time_ast") or bar.get("ast") or bar.get("bar_time_ast")
-    if ast_str:
-        parts = [int(p) for p in str(ast_str).strip().split(":")[:2]]
-        dt_ast = datetime(
-            session_date_ast.year,
-            session_date_ast.month,
-            session_date_ast.day,
-            parts[0],
-            parts[1],
-            tzinfo=AST,
-        )
-        return dt_ast.astimezone(timezone.utc)
+        if isinstance(raw, datetime):
+            if raw.tzinfo is None:
+                return raw.replace(tzinfo=AST).astimezone(timezone.utc)
+            return raw.astimezone(timezone.utc)
+
+        if isinstance(raw, (int, float)):
+            val = float(raw)
+            if val > 1e12:
+                val /= 1000.0
+            return datetime.fromtimestamp(val, tz=timezone.utc)
+
+        text = str(raw).strip()
+        hhmm = _parse_hhmm(text)
+        if hhmm is not None:
+            dt_ast = datetime.combine(default_date_ast, hhmm, tzinfo=AST)
+            return dt_ast.astimezone(timezone.utc)
+
+        if text.endswith("Z") or "T" in text or "-" in text:
+            return _parse_utc_now(text)
 
     return None
+
+
+def _extract_ohlc(bar: dict[str, Any]) -> tuple[Decimal, Decimal, Decimal] | None:
+    high_raw = bar.get("high", bar.get("h"))
+    low_raw = bar.get("low", bar.get("l"))
+    close_raw = bar.get("close", bar.get("c"))
+    if high_raw is None or low_raw is None or close_raw is None:
+        return None
+    return (_to_decimal(high_raw), _to_decimal(low_raw), _to_decimal(close_raw))
 
 
 def load_watchlist() -> list[dict[str, str]]:
@@ -140,7 +172,7 @@ def fetch_yahoo_quote(
     chart = payload.get("chart") or {}
     results = chart.get("result") or []
     if not results:
-        raise ValueError(f"No quote data returned for {yahoo_symbol} ({symbol})")
+        raise ValueError(f"no quote data returned for {yahoo_symbol} ({symbol})")
 
     first = results[0] or {}
     meta = first.get("meta") or {}
@@ -193,24 +225,33 @@ def calculate_exit_plan(
     if now_ast >= cutoff_ast:
         return {"status": "expired"}
 
-    bars = data.get("bars", []) if isinstance(data, dict) else list(data or [])
+    if isinstance(data, dict):
+        bars = data.get("bars")
+        if bars is None:
+            bars = data.get("candles") or data.get("quotes") or []
+    else:
+        bars = list(data or [])
+
     if not bars:
         return {"status": "unavailable"}
 
     parsed_bars: list[tuple[datetime, datetime, Decimal, Decimal, Decimal]] = []
     for bar in bars:
-        bar_time_utc = _parse_bar_time(bar, now_ast.date())
-        if bar_time_utc is None:
+        if not isinstance(bar, dict):
             continue
-        bar_time_ast = bar_time_utc.astimezone(AST)
-        # Keep only completed 5-minute bars relative to now_utc
-        bar_end_utc = bar_time_utc + timedelta(minutes=5)
+        ohlc = _extract_ohlc(bar)
+        if ohlc is None:
+            continue
+        bar_start_utc = _parse_bar_start_utc(bar, now_ast.date())
+        if bar_start_utc is None:
+            continue
+        bar_start_ast = bar_start_utc.astimezone(AST)
+        # Exclude in-progress bars whose 5-minute close has not occurred yet
+        bar_end_utc = bar_start_utc + timedelta(minutes=5)
         if bar_end_utc > now_dt:
             continue
-        high_val = _to_decimal(bar["high"])
-        low_val = _to_decimal(bar["low"])
-        close_val = _to_decimal(bar["close"])
-        parsed_bars.append((bar_time_utc, bar_time_ast, high_val, low_val, close_val))
+        high_val, low_val, close_val = ohlc
+        parsed_bars.append((bar_start_utc, bar_start_ast, high_val, low_val, close_val))
 
     parsed_bars.sort(key=lambda item: item[0])
 
@@ -251,7 +292,6 @@ def calculate_exit_plan(
         }
 
     trig_start_utc, trig_start_ast, _, _, trig_close = trigger_bar
-    # Bar starting at 10:15 AST closes at 10:20 AST
     entry_dt_utc = trig_start_utc + timedelta(minutes=5)
     entry_dt_ast = trig_start_ast + timedelta(minutes=5)
 
