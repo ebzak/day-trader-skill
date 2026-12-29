@@ -20,29 +20,17 @@ def _load_sibling_module(module_name: str, file_name: str) -> Any:
 _TADAWUL_FACTS = _load_sibling_module("tadawul_facts", "tadawul_facts.py")
 fetch_yahoo_fundamentals = _TADAWUL_FACTS.fetch_yahoo_fundamentals
 
-
-def _is_exit_plan_eligible(exit_plan: Any) -> bool:
-    """Return True only when calculate_exit_plan produced an actionable setup."""
-    if not isinstance(exit_plan, dict):
-        return False
-
-    status = str(exit_plan.get("status") or "").strip().lower()
-    if not status or status in {
-        "unavailable",
-        "no_data",
-        "insufficient_data",
-        "blocked",
-        "stale",
-        "expired",
-        "no_setup",
-        "invalid",
-    }:
-        return False
-
-    if exit_plan.get("eligible") is False or exit_plan.get("blocked") is True:
-        return False
-
-    return True
+_FETCH_TADAWUL_PATH = _HERE.parent / "fetch_tadawul.py"
+_FETCH_TADAWUL_SPEC = spec_from_file_location(
+    "fetch_tadawul", _FETCH_TADAWUL_PATH
+)
+if _FETCH_TADAWUL_SPEC is None or _FETCH_TADAWUL_SPEC.loader is None:
+    raise ImportError("Unable to load fetch_tadawul.py")
+_TADAWUL = module_from_spec(_FETCH_TADAWUL_SPEC)
+_FETCH_TADAWUL_SPEC.loader.exec_module(_TADAWUL)
+load_watchlist = _TADAWUL.load_watchlist
+fetch_yahoo_quote = _TADAWUL.fetch_yahoo_quote
+calculate_exit_plan = _TADAWUL.calculate_exit_plan
 
 
 def build_tadawul_snapshot(
@@ -102,22 +90,19 @@ def build_tadawul_snapshot(
         quote["exit_plan"] = exit_plan
 
         if include_fundamentals:
-            if not _is_exit_plan_eligible(exit_plan):
+            fund_kwargs = {
+                "symbol": symbol,
+                "name": name,
+            }  # type: Dict[str, Any]
+            if get_fundamentals is not None:
+                fund_kwargs["get"] = get_fundamentals
+            try:
+                quote["fundamentals"] = fetch_yahoo_fundamentals(
+                    yahoo_symbol, **fund_kwargs
+                )
+            except Exception as exc:
                 quote["fundamentals"] = None
-            else:
-                fund_kwargs = {
-                    "symbol": symbol,
-                    "name": name,
-                }  # type: Dict[str, Any]
-                if get_fundamentals is not None:
-                    fund_kwargs["get"] = get_fundamentals
-                try:
-                    quote["fundamentals"] = fetch_yahoo_fundamentals(
-                        yahoo_symbol, **fund_kwargs
-                    )
-                except Exception as exc:
-                    quote["fundamentals"] = None
-                    quote["fundamentals_error"] = str(exc)
+                quote["fundamentals_error"] = str(exc)
 
         entries.append(quote)
 
