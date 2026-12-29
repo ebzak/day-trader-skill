@@ -1,31 +1,25 @@
-from datetime import datetime, timezone
-from importlib.util import module_from_spec, spec_from_file_location
-import json
-from pathlib import Path
-import sys
-from typing import Any, Callable, Dict, List, Optional, Union
+def _is_exit_plan_eligible(exit_plan: Any) -> bool:
+    """Return True only when calculate_exit_plan produced an actionable setup."""
+    if not isinstance(exit_plan, dict):
+        return False
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+    status = str(exit_plan.get("status") or "").strip().lower()
+    if not status or status in {
+        "unavailable",
+        "no_data",
+        "insufficient_data",
+        "blocked",
+        "stale",
+        "expired",
+        "no_setup",
+        "invalid",
+    }:
+        return False
 
+    if exit_plan.get("eligible") is False or exit_plan.get("blocked") is True:
+        return False
 
-def _load_module(module_name: str, file_path: Path) -> Any:
-    spec = spec_from_file_location(module_name, file_path)
-    if spec is None or spec.loader is None:
-        raise ImportError("Could not load {0}".format(file_path))
-    module = module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-_fetch_tadawul = _load_module("fetch_tadawul", REPO_ROOT / "fetch_tadawul.py")
-_tadawul_facts = _load_module(
-    "tadawul_facts", Path(__file__).resolve().parent / "tadawul_facts.py"
-)
-
-calculate_exit_plan = _fetch_tadawul.calculate_exit_plan
-fetch_yahoo_quote = _fetch_tadawul.fetch_yahoo_quote
-load_watchlist = _fetch_tadawul.load_watchlist
-fetch_yahoo_fundamentals = _tadawul_facts.fetch_yahoo_fundamentals
+    return True
 
 
 def build_tadawul_snapshot(
@@ -81,22 +75,26 @@ def build_tadawul_snapshot(
             continue
 
         bar_data = bars_map.get(symbol) or bars_map.get(yahoo_symbol) or []
-        quote["exit_plan"] = calculate_exit_plan(bar_data, now_dt)
+        exit_plan = calculate_exit_plan(bar_data, now_dt)
+        quote["exit_plan"] = exit_plan
 
         if include_fundamentals:
-            fund_kwargs = {
-                "symbol": symbol,
-                "name": name,
-            }  # type: Dict[str, Any]
-            if get_fundamentals is not None:
-                fund_kwargs["get"] = get_fundamentals
-            try:
-                quote["fundamentals"] = fetch_yahoo_fundamentals(
-                    yahoo_symbol, **fund_kwargs
-                )
-            except Exception as exc:
+            if not _is_exit_plan_eligible(exit_plan):
                 quote["fundamentals"] = None
-                quote["fundamentals_error"] = str(exc)
+            else:
+                fund_kwargs = {
+                    "symbol": symbol,
+                    "name": name,
+                }  # type: Dict[str, Any]
+                if get_fundamentals is not None:
+                    fund_kwargs["get"] = get_fundamentals
+                try:
+                    quote["fundamentals"] = fetch_yahoo_fundamentals(
+                        yahoo_symbol, **fund_kwargs
+                    )
+                except Exception as exc:
+                    quote["fundamentals"] = None
+                    quote["fundamentals_error"] = str(exc)
 
         entries.append(quote)
 
@@ -106,29 +104,3 @@ def build_tadawul_snapshot(
         "includes_fundamentals": include_fundamentals,
         "items": entries,
     }
-
-
-def main(argv: Optional[List[str]] = None) -> int:
-    args = sys.argv[1:] if argv is None else argv
-    include_fundamentals = "--fundamentals" in args
-    out_path = None  # type: Optional[str]
-
-    for idx, arg in enumerate(args):
-        if arg == "--out" and idx + 1 < len(args):
-            out_path = args[idx + 1]
-        elif arg.startswith("--out="):
-            out_path = arg.split("=", 1)[1]
-
-    snapshot = build_tadawul_snapshot(include_fundamentals=include_fundamentals)
-    rendered = json.dumps(snapshot, indent=2)
-
-    if out_path:
-        with open(out_path, "w", encoding="utf-8") as fh:
-            fh.write(rendered + "\n")
-    else:
-        print(rendered)
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
