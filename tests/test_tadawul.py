@@ -112,6 +112,13 @@ class TadawulQuotes(unittest.TestCase):
         self.assertEqual(plan["signal_age_minutes"], 5)
         self.assertFalse(plan["late_trigger"])
 
+    def test_wrapped_yahoo_chart_payload_creates_exit_plan(self):
+        plan = fetch_tadawul.calculate_exit_plan(
+            {"chart": {"result": [orb_data()], "error": None}},
+            datetime(2026, 12, 28, 7, 25, tzinfo=timezone.utc),
+        )
+        self.assertEqual(plan["status"], "triggered")
+
     def test_in_progress_trigger_bar_does_not_count(self):
         plan = fetch_tadawul.calculate_exit_plan(
             orb_data(), datetime(2026, 12, 28, 7, 19, tzinfo=timezone.utc))

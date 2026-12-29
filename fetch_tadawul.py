@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_DOWN, ROUND_HALF_UP
 import json
 import sys
 from typing import Any, Callable
@@ -152,6 +152,32 @@ def _extract_ohlc(bar: dict[str, Any]) -> tuple[Decimal, Decimal, Decimal] | Non
     return (_to_decimal(high_raw), _to_decimal(low_raw), _to_decimal(close_raw))
 
 
+def _yahoo_chart_bars(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Convert Yahoo chart timestamp and quote arrays into individual bars."""
+    chart = data.get("chart")
+    if isinstance(chart, dict):
+        results = chart.get("result") or []
+        data = results[0] if results and isinstance(results[0], dict) else {}
+
+    timestamps = data.get("timestamp")
+    quote_sets = (data.get("indicators") or {}).get("quote")
+    if not isinstance(timestamps, list) or not quote_sets or not isinstance(quote_sets[0], dict):
+        return []
+
+    quote = quote_sets[0]
+    high = quote.get("high")
+    low = quote.get("low")
+    close = quote.get("close")
+    if not all(isinstance(values, list) for values in (high, low, close)):
+        return []
+
+    count = min(len(timestamps), len(high), len(low), len(close))
+    return [
+        {"timestamp": timestamps[i], "high": high[i], "low": low[i], "close": close[i]}
+        for i in range(count)
+    ]
+
+
 def load_watchlist() -> list[dict[str, str]]:
     """Return the 23 unique Tadawul watchlist symbols with .SR Yahoo tickers."""
     return [dict(item) for item in DEFAULT_TADAWUL_WATCHLIST]
@@ -228,7 +254,9 @@ def calculate_exit_plan(
     if isinstance(data, dict):
         bars = data.get("bars")
         if bars is None:
-            bars = data.get("candles") or data.get("quotes") or []
+            bars = data.get("candles") or data.get("quotes")
+        if bars is None:
+            bars = _yahoo_chart_bars(data)
     else:
         bars = list(data or [])
 
@@ -296,7 +324,9 @@ def calculate_exit_plan(
     entry_dt_ast = trig_start_ast + timedelta(minutes=5)
 
     entry = trig_close
-    stop = (or_high + or_low) / Decimal("2")
+    stop = ((or_high + or_low) / Decimal("2")).quantize(
+        Decimal("0.01"), rounding=ROUND_DOWN
+    )
     risk_per_share = entry - stop
     target = entry + (Decimal("2") * risk_per_share)
     age_minutes = max(0, int((now_dt - entry_dt_utc).total_seconds() // 60))
