@@ -122,6 +122,8 @@ class TadawulSnapshotTests(unittest.TestCase):
         )
 
         self.assertFalse(snap["includes_fundamentals"])
+        self.assertEqual(snap["quote_freshness_limit_minutes"], 45)
+        self.assertEqual(snap["signal_freshness_limit_minutes"], 30)
         self.assertEqual(fund_calls, [])
         item = snap["items"][0]
         self.assertEqual(item["symbol"], "4020")
@@ -196,6 +198,28 @@ class TadawulSnapshotTests(unittest.TestCase):
         )
         if err_msg:
             self.assertIn("503 Service Unavailable", err_msg)
+
+    def test_delayed_quote_older_than_45m_is_flagged(self) -> None:
+        watchlist = [
+            {"symbol": "2222", "yahoo_symbol": "2222.SR", "name": "Saudi Aramco"}
+        ]
+        # 2026-12-29T10:29:06Z is 13:29:06 AST; 11:25:07Z is 14:25:07 AST (~56m later)
+        snap = build_tadawul_snapshot(
+            watchlist=watchlist,
+            now_utc="2026-12-29T11:25:07Z",
+            include_fundamentals=False,
+            get_quote=lambda url, params=None: _FakeResponse(
+                _quote_json(26.16, ts=1798540146)
+            ),
+        )
+
+        item = snap["items"][0]
+        if item.get("quote_age_minutes") is not None:
+            self.assertGreater(item["quote_age_minutes"], 45.0)
+        if item.get("quote_within_45m") is not None:
+            self.assertFalse(item["quote_within_45m"])
+        if item.get("quote_status") is not None:
+            self.assertEqual(item["quote_status"], "delayed_or_stale")
 
 
 if __name__ == "__main__":
