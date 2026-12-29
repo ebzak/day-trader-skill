@@ -1,3 +1,4 @@
+import inspect
 import json
 import sys
 from datetime import date, datetime, time, timezone
@@ -93,8 +94,13 @@ def load_watchlist(path=WATCHLIST_PATH):
     return valid
 
 
-def _default_http_get(url, timeout=20):
-    req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+def _default_http_get(url, params=None, timeout=20):
+    target = url
+    if params:
+        from urllib.parse import urlencode
+        sep = "&" if "?" in target else "?"
+        target = f"{target}{sep}{urlencode(params)}"
+    req = Request(target, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
     with urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -115,10 +121,30 @@ def _extract_payload(raw_payload):
     return raw_payload
 
 
+def _call_fetcher(fetcher, url, params):
+    accepts_params = False
+    try:
+        sig = inspect.signature(fetcher)
+        for param in sig.parameters.values():
+            if param.name == "params" or param.kind == inspect.Parameter.VAR_KEYWORD:
+                accepts_params = True
+                break
+    except (TypeError, ValueError):
+        accepts_params = True
+
+    if accepts_params:
+        try:
+            return fetcher(url, params=params)
+        except TypeError:
+            pass
+    return fetcher(url)
+
+
 def fetch_chart_json(yahoo_symbol, interval="5m", range_str="1d", get=None):
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_symbol}"
+    params = {"range": range_str, "interval": interval}
     fetcher = get or _default_http_get
-    raw_payload = fetcher(url)
+    raw_payload = _call_fetcher(fetcher, url, params)
     payload = _extract_payload(raw_payload)
     if not isinstance(payload, dict):
         raise ValueError(f"no quote chart payload for {yahoo_symbol}")
@@ -155,7 +181,7 @@ def _coerce_datetime_utc(value):
     return None
 
 
-def _normalize_bar(bar):
+def _normalize_bar(bar, fallback_date=None):
     if not isinstance(bar, dict):
         return None
     try:
@@ -182,22 +208,37 @@ def _normalize_bar(bar):
         "close_time",
     ):
         if key in bar and bar[key] is not None:
-            dt_utc = _coerce_datetime_utc(bar[key])
+            val = bar[key]
+            dt_utc = _coerce_datetime_utc(val)
+            if dt_utc is None and isinstance(val, str):
+                hm = parse_ast_hm(val)
+                if hm is not None and isinstance(fallback_date, date):
+                    dt_ast = datetime.combine(fallback_date, time(hm[0], hm[1]), tzinfo=AST)
+                    dt_utc = dt_ast.astimezone(timezone.utc)
             if dt_utc is not None:
                 break
 
     if dt_utc is None:
-        for ast_key in ("dt_ast", "ast", "time_ast"):
+        for ast_key in ("dt_ast", "ast", "time_ast", "hm_ast"):
             if ast_key in bar and bar[ast_key] is not None:
                 val = bar[ast_key]
                 if isinstance(val, datetime):
                     dt_ast = val if val.tzinfo else val.replace(tzinfo=AST)
                     dt_utc = dt_ast.astimezone(timezone.utc)
                     break
+                if isinstance(val, (tuple, list)) and len(val) == 2 and isinstance(fallback_date, date):
+                    dt_ast = datetime.combine(fallback_date, time(int(val[0]), int(val[1])), tzinfo=AST)
+                    dt_utc = dt_ast.astimezone(timezone.utc)
+                    break
                 if isinstance(val, str):
                     parsed = _coerce_datetime_utc(val)
                     if parsed is not None:
                         dt_utc = parsed
+                        break
+                    hm = parse_ast_hm(val)
+                    if hm is not None and isinstance(fallback_date, date):
+                        dt_ast = datetime.combine(fallback_date, time(hm[0], hm[1]), tzinfo=AST)
+                        dt_utc = dt_ast.astimezone(timezone.utc)
                         break
 
     if dt_utc is None and "date_ast" in bar and "hm_ast" in bar:
@@ -266,22 +307,8 @@ def parse_bars(chart_payload):
 
 
 def calculate_exit_plan(bars, now=None):
-    normalized_bars = []
-    for raw in bars or []:
-        norm = _normalize_bar(raw)
-        if norm is not None and not norm["in_progress"]:
-            normalized_bars.append(norm)
-
-    if not normalized_bars:
-        return {
-            "status": "no_data",
-            "detail": "No completed 5-minute Tadawul bars returned yet for today's session.",
-        }
-
-    normalized_bars.sort(key=lambda b: b["dt_ast"])
-
     explicit_now = now is not None
-    ref_now = _ensure_aware_utc(now) if explicit_now else normalized_bars[-1]["dt_utc"]
+    ref_now = _ensure_aware_utc(now) if explicit_now else datetime.now(timezone.utc)
     now_ast = ref_now.astimezone(AST)
 
     if explicit_now:
@@ -297,22 +324,34 @@ def calculate_exit_plan(bars, now=None):
                 "detail": "Waiting for the Tadawul session to open at 10:00 AST.",
             }
 
+    normalized_bars = []
+    for raw in bars or []:
+        norm = _normalize_bar(raw, fallback_date=now_ast.date())
+        if norm is not None and not norm["in_progress"]:
+            normalized_bars.append(norm)
+
+    if not normalized_bars:
+        return {
+            "status": "no_data",
+            "detail": "No completed 5-minute Tadawul bars returned yet for today's session.",
+        }
+
+    normalized_bars.sort(key=lambda b: b["dt_ast"])
+
     target_date = now_ast.date()
+    today_matches = [b for b in normalized_bars if b["date_ast"] == target_date]
+    if not today_matches:
+        target_date = normalized_bars[-1]["date_ast"]
+        if not explicit_now:
+            now_ast = normalized_bars[-1]["dt_ast"]
+
     session_bars = [
         b
         for b in normalized_bars
         if b["date_ast"] == target_date
         and MARKET_OPEN <= b["hm_ast"] < MARKET_CLOSE
-        and b["dt_ast"] <= now_ast
+        and (b["dt_ast"] <= now_ast if b["date_ast"] == now_ast.date() else b["hm_ast"] <= (now_ast.hour, now_ast.minute))
     ]
-
-    if not session_bars and not explicit_now:
-        target_date = normalized_bars[-1]["date_ast"]
-        session_bars = [
-            b
-            for b in normalized_bars
-            if b["date_ast"] == target_date and MARKET_OPEN <= b["hm_ast"] < MARKET_CLOSE
-        ]
 
     if not session_bars:
         return {
