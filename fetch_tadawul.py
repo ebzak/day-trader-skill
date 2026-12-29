@@ -1,264 +1,314 @@
 import json
-import math
-import re
-import time
-from datetime import datetime, timedelta, timezone
-from decimal import Decimal, ROUND_FLOOR, ROUND_HALF_UP
+import sys
+from datetime import datetime, timezone
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+from zoneinfo import ZoneInfo
 
-import requests
-
-CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
-AST = timezone(timedelta(hours=3))
-CENT = Decimal("0.01")
-MARKET_OPEN = (10, 0)
-RANGE_END = (10, 15)
-ENTRY_CUTOFF = (14, 30)
-MARKET_CLOSE = (15, 0)
 ROOT = Path(__file__).resolve().parent
-WATCHLIST_FILE = ROOT / "tadawul_watchlist.json"
-OUTPUT_FILE = ROOT / "tadawul_snapshot.json"
+WATCHLIST_PATH = ROOT / "tadawul_watchlist.json"
+SNAPSHOT_PATH = ROOT / "tadawul_snapshot.json"
+AST = ZoneInfo("Asia/Riyadh")
 
-HEADERS = {
-    "User-Agent": "day-trader-skill Tadawul quote reader (public Yahoo Finance chart endpoint)",
-    "Accept": "application/json",
-}
+MARKET_OPEN = (10, 0)
+FIRST_BAR_END = (10, 15)
+LAST_ENTRY = (14, 30)
+MARKET_CLOSE = (15, 0)
+FLAT_TIME_STR = "14:55"
+TRADING_WEEKDAYS = {6, 0, 1, 2, 3}  # Sun, Mon, Tue, Wed, Thu
+
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+)
 
 
-def load_watchlist(path=WATCHLIST_FILE):
+def parse_ast_hm(value):
+    if not isinstance(value, str):
+        return None
+    parts = value.strip().split(":")
+    if len(parts) != 2:
+        return None
     try:
-        stocks = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        raise ValueError("could not load Tadawul watchlist: %s" % exc)
-    if not isinstance(stocks, list) or not stocks:
-        raise ValueError("Tadawul watchlist must be a non-empty JSON list")
-
-    seen = set()
-    result = []
-    for stock in stocks:
-        if not isinstance(stock, dict):
-            raise ValueError("each watchlist entry must be an object")
-        symbol = stock.get("symbol")
-        name = stock.get("name")
-        if not isinstance(symbol, str) or not re.fullmatch(r"\d{4}", symbol):
-            raise ValueError("invalid Tadawul symbol: %r" % symbol)
-        if not isinstance(name, str) or not name.strip():
-            raise ValueError("missing company name for %s" % symbol)
-        if symbol in seen:
-            raise ValueError("duplicate Tadawul symbol: %s" % symbol)
-        seen.add(symbol)
-        result.append({"symbol": symbol, "name": name.strip(), "yahoo_symbol": symbol + ".SR"})
-    return result
+        hour = int(parts[0])
+        minute = int(parts[1])
+    except ValueError:
+        return None
+    if not (0 <= hour <= 23 and 0 <= minute <= 59):
+        return None
+    return (hour, minute)
 
 
-def _quote_time(timestamp):
-    if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)) or timestamp <= 0:
-        raise ValueError("Yahoo response has no valid quote timestamp")
-    return datetime.fromtimestamp(timestamp, timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
-
-
-def _money(value, rounding=ROUND_HALF_UP):
-    return Decimal(str(value)).quantize(CENT, rounding=rounding)
-
-
-def _plan_error(reason):
-    return {"status": "blocked", "detail": reason}
-
-
-def calculate_exit_plan(chart_result, now=None):
-    """Apply trader-entry/exit ORB rules to today's closed Tadawul 5-minute bars."""
+def get_session_status(now=None):
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None:
         raise ValueError("now must be timezone-aware")
     now_ast = now.astimezone(AST)
-    local_day = now_ast.date()
-    if local_day.weekday() not in (6, 0, 1, 2, 3):
-        return {"status": "market_closed", "detail": "Tadawul is normally closed Friday and Saturday."}
+    hm = (now_ast.hour, now_ast.minute)
 
-    timestamps = chart_result.get("timestamp")
-    quote_groups = (chart_result.get("indicators") or {}).get("quote")
-    if not isinstance(timestamps, list) or not quote_groups or not isinstance(quote_groups[0], dict):
-        return {"status": "unavailable", "detail": "Yahoo returned no 5-minute intraday bars."}
-    series = quote_groups[0]
-    highs, lows, closes = series.get("high"), series.get("low"), series.get("close")
-    if not all(isinstance(values, list) for values in (highs, lows, closes)):
-        return {"status": "unavailable", "detail": "Yahoo intraday bars are missing high, low, or close data."}
+    if now_ast.weekday() not in TRADING_WEEKDAYS:
+        return "weekend_closed"
+    if hm < MARKET_OPEN:
+        return "pre_open"
+    if hm < MARKET_CLOSE:
+        return "open"
+    return "after_close"
+
+
+def is_off_hours(session_status):
+    return session_status in {"pre_open", "after_close", "weekend_closed"}
+
+
+def load_watchlist():
+    stocks = json.loads(WATCHLIST_PATH.read_text(encoding="utf-8"))
+    if not isinstance(stocks, list) or not stocks:
+        raise ValueError("tadawul_watchlist.json must be a non-empty list")
+    valid = []
+    for item in stocks:
+        if isinstance(item, dict) and item.get("symbol") and item.get("name"):
+            valid.append({"symbol": str(item["symbol"]).strip(), "name": str(item["name"]).strip()})
+    if not valid:
+        raise ValueError("tadawul_watchlist.json has no valid symbol/name entries")
+    return valid
+
+
+def fetch_chart_json(yahoo_symbol, interval="5m", range_str="1d"):
+    url = (
+        f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_symbol}"
+        f"?interval={interval}&range={range_str}&includePrePost=false"
+    )
+    req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+    with urlopen(req, timeout=20) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def parse_bars(chart_payload):
+    result = ((chart_payload.get("chart") or {}).get("result") or [None])[0]
+    if not isinstance(result, dict):
+        return [], None
+
+    meta = result.get("meta") or {}
+    currency = meta.get("currency")
+    timestamps = result.get("timestamp") or []
+    quote_block = (((result.get("indicators") or {}).get("quote")) or [None])[0] or {}
+    opens = quote_block.get("open") or []
+    highs = quote_block.get("high") or []
+    lows = quote_block.get("low") or []
+    closes = quote_block.get("close") or []
 
     bars = []
-    for index, timestamp in enumerate(timestamps):
-        if index >= len(highs) or index >= len(lows) or index >= len(closes):
+    count = min(len(timestamps), len(opens), len(highs), len(lows), len(closes))
+    for i in range(count):
+        ts = timestamps[i]
+        o = opens[i]
+        h = highs[i]
+        l = lows[i]
+        c = closes[i]
+        if ts is None or any(v is None for v in (o, h, l, c)):
             continue
-        if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)):
+        try:
+            o_f = float(o)
+            h_f = float(h)
+            l_f = float(l)
+            c_f = float(c)
+        except (TypeError, ValueError):
             continue
-        values = (highs[index], lows[index], closes[index])
-        if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)
-               for value in values):
+        if o_f <= 0 or h_f <= 0 or l_f <= 0 or c_f <= 0 or l_f > h_f:
             continue
-        start = datetime.fromtimestamp(timestamp, timezone.utc).astimezone(AST)
-        end = start + timedelta(minutes=5)
-        if start.date() == local_day and start.weekday() in (6, 0, 1, 2, 3) and end <= now_ast:
-            bars.append({"start": start, "end": end, "high": values[0], "low": values[1], "close": values[2]})
 
-    if now_ast.hour < MARKET_OPEN[0] or (now_ast.hour == MARKET_OPEN[0] and now_ast.minute < MARKET_OPEN[1]):
-        return {"status": "waiting", "detail": "Waiting for the Tadawul session to open at 10:00 AST."}
-    session_closed = now_ast.hour > MARKET_CLOSE[0] or (
-        now_ast.hour == MARKET_CLOSE[0] and now_ast.minute >= MARKET_CLOSE[1])
-    if session_closed:
-        if not bars:
-            return {"status": "unavailable", "detail": "No closed 5-minute bars were available for today's session."}
-    if len(bars) < 3:
-        if session_closed:
-            return {"status": "unavailable", "detail": "Today's opening-range bars are incomplete."}
-        return {"status": "waiting", "detail": "Waiting for the three completed opening-range bars (10:00-10:15 AST)."}
-
-    opening_bars = {
-        (bar["start"].hour, bar["start"].minute): bar
-        for bar in bars if (bar["start"].hour, bar["start"].minute) in ((10, 0), (10, 5), (10, 10))
-    }
-    if len(opening_bars) != 3:
-        return {"status": "unavailable", "detail": "Yahoo data is missing one or more opening-range bars."}
-
-    opening_high = _money(max(bar["high"] for bar in opening_bars.values()))
-    opening_low = _money(min(bar["low"] for bar in opening_bars.values()))
-    if opening_high <= opening_low:
-        return {"status": "unavailable", "detail": "Yahoo opening-range prices are invalid."}
-
-    later_bars = [
-        bar for bar in bars
-        if bar["start"].date() == local_day
-        and (bar["start"].hour, bar["start"].minute) >= RANGE_END
-        and (bar["end"].hour, bar["end"].minute) <= ENTRY_CUTOFF
-    ]
-    trigger = next((bar for bar in sorted(later_bars, key=lambda item: item["start"])
-                    if _money(bar["close"]) > opening_high), None)
-    if trigger is None:
-        if (now_ast.hour, now_ast.minute) > ENTRY_CUTOFF:
-            return {
-                "status": "expired",
-                "detail": "No completed 5-minute bar closed above the opening-range high before 14:30 AST.",
-                "opening_range": {"high": float(opening_high), "low": float(opening_low)},
+        dt_utc = datetime.fromtimestamp(int(ts), tz=timezone.utc)
+        dt_ast = dt_utc.astimezone(AST)
+        bars.append(
+            {
+                "dt_utc": dt_utc,
+                "dt_ast": dt_ast,
+                "date_ast": dt_ast.date(),
+                "hm_ast": (dt_ast.hour, dt_ast.minute),
+                "open": o_f,
+                "high": h_f,
+                "low": l_f,
+                "close": c_f,
             }
+        )
+
+    return bars, currency
+
+
+def calculate_exit_plan(bars, now=None):
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        raise ValueError("now must be timezone-aware")
+    now_ast = now.astimezone(AST)
+    today_ast = now_ast.date()
+    session_status = get_session_status(now)
+
+    if session_status == "weekend_closed":
         return {
-            "status": "waiting",
-            "detail": "Waiting for a completed 5-minute close above the opening-range high.",
-            "opening_range": {"high": float(opening_high), "low": float(opening_low)},
+            "status": "market_closed",
+            "detail": "Tadawul is closed on weekends (normal session is Sunday-Thursday, 10:00-15:00 AST).",
         }
 
-    entry = _money(trigger["close"])
-    stop = _money((opening_high + opening_low) / 2, ROUND_FLOOR)
-    if stop >= entry:
-        return _plan_error("Opening-range midpoint is at or above the triggered entry; no valid long exit plan.")
+    if session_status == "pre_open":
+        return {
+            "status": "waiting",
+            "detail": "Waiting for the Tadawul session to open at 10:00 AST.",
+        }
+
+    session_bars = [
+        b
+        for b in bars
+        if b["date_ast"] == today_ast
+        and MARKET_OPEN <= b["hm_ast"] < MARKET_CLOSE
+        and b["dt_ast"] <= now_ast
+    ]
+    session_bars.sort(key=lambda b: b["dt_ast"])
+
+    if not session_bars:
+        return {
+            "status": "no_data",
+            "detail": "No completed 5-minute Tadawul bars returned yet for today's session.",
+        }
+
+    opening_bars = [b for b in session_bars if MARKET_OPEN <= b["hm_ast"] < FIRST_BAR_END]
+    if (now_ast.hour, now_ast.minute) < FIRST_BAR_END or len(opening_bars) < 3:
+        return {
+            "status": "waiting",
+            "detail": "Waiting for the first 15-minute opening range (10:00-10:15 AST) to complete.",
+        }
+
+    or_high = max(b["high"] for b in opening_bars)
+    or_low = min(b["low"] for b in opening_bars)
+    or_mid = (or_high + or_low) / 2.0
+
+    trigger_bar = None
+    for b in session_bars:
+        if b["hm_ast"] < FIRST_BAR_END:
+            continue
+        if b["hm_ast"] > LAST_ENTRY:
+            break
+        if b["close"] > or_high:
+            trigger_bar = b
+            break
+
+    opening_range = {"high": round(or_high, 4), "low": round(or_low, 4)}
+
+    if trigger_bar is None:
+        if (now_ast.hour, now_ast.minute) > LAST_ENTRY:
+            detail = "No 5-minute close above the opening-range high occurred before the 14:30 AST entry cutoff."
+        else:
+            detail = "No completed 5-minute bar has closed above the opening-range high yet."
+        return {
+            "status": "no_trigger",
+            "opening_range": opening_range,
+            "detail": detail,
+        }
+
+    entry = trigger_bar["close"]
+    stop = or_mid
     risk = entry - stop
-    if risk < entry * Decimal("0.0005"):
-        return _plan_error("Opening-range midpoint stop is less than 0.05% below entry; no valid exit plan.")
-    target = _money(entry + 2 * risk)
-    reward_risk = _money((target - entry) / risk)
-    signal_age = now_ast - trigger["end"]
+    if risk <= 0:
+        return {
+            "status": "no_trigger",
+            "opening_range": opening_range,
+            "detail": "Breakout close is at or below the opening-range midpoint.",
+        }
+
+    target = entry + 2.0 * risk
+    reward_risk = (target - entry) / risk
+    age_minutes = max(0, int((now_ast - trigger_bar["dt_ast"]).total_seconds() // 60))
+
     return {
         "status": "triggered",
-        "detail": "Confirmed opening-range breakout; stop uses OR midpoint and target uses 2R.",
-        "entry": float(entry),
-        "entry_time_ast": trigger["end"].strftime("%H:%M"),
-        "entry_time_utc": trigger["end"].astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "entry_bar_start_ast": trigger["start"].strftime("%H:%M"),
-        "signal_age_minutes": max(0, int(math.ceil(signal_age.total_seconds() / 60))),
-        "late_trigger": signal_age > timedelta(minutes=5),
-        "opening_range": {"high": float(opening_high), "low": float(opening_low), "minutes": 15},
-        "stop": float(stop),
-        "stop_rule": "or_mid",
-        "target": float(target),
-        "target_r": 2.0,
-        "risk_per_share": float(risk),
-        "reward_risk": float(reward_risk),
-        "flat_by_ast": "14:55",
-        "source": "Yahoo Finance 5-minute bars",
+        "entry": round(entry, 4),
+        "stop": round(stop, 4),
+        "target": round(target, 4),
+        "reward_risk": round(reward_risk, 2),
+        "opening_range": opening_range,
+        "entry_time_utc": trigger_bar["dt_utc"].isoformat(),
+        "entry_time_ast": trigger_bar["dt_ast"].strftime("%H:%M"),
+        "signal_age_minutes": age_minutes,
+        "late_trigger": age_minutes > 5,
+        "flat_by_ast": FLAT_TIME_STR,
+        "detail": "Long signal on first 5-minute close above opening-range high; stop at range midpoint, 2R target.",
     }
 
 
-def fetch_yahoo_quote(yahoo_symbol, code, name, get=requests.get):
-    response = get(
-        CHART_URL.format(symbol=yahoo_symbol),
-        params={"range": "1d", "interval": "5m"},
-        headers=HEADERS,
-        timeout=20,
-    )
-    response.raise_for_status()
-    payload = response.json()
-    chart = payload.get("chart") if isinstance(payload, dict) else None
-    if not isinstance(chart, dict):
-        raise ValueError("Yahoo response has no chart data")
-    if chart.get("error"):
-        raise ValueError("Yahoo returned an error: %s" % chart["error"])
-    results = chart.get("result")
-    if not isinstance(results, list) or not results:
-        raise ValueError("Yahoo returned no quote for %s" % yahoo_symbol)
+def fetch_yahoo_quote(symbol, now=None):
+    now = now or datetime.now(timezone.utc)
+    yahoo_symbol = f"{symbol}.SR"
+    payload = fetch_chart_json(yahoo_symbol, interval="5m", range_str="1d")
+    bars, currency = parse_bars(payload)
+    result = ((payload.get("chart") or {}).get("result") or [None])[0] or {}
+    meta = result.get("meta") or {}
 
-    meta = results[0].get("meta") or {}
     price = meta.get("regularMarketPrice")
-    if isinstance(price, bool) or not isinstance(price, (int, float)) or price <= 0:
-        raise ValueError("Yahoo returned no valid market price for %s" % yahoo_symbol)
-    currency = meta.get("currency")
-    if currency != "SAR":
-        raise ValueError("expected SAR quote for %s, received %r" % (yahoo_symbol, currency))
+    market_time = meta.get("regularMarketTime")
+    if price is None and bars:
+        price = bars[-1]["close"]
+    if market_time is None and bars:
+        market_time = int(bars[-1]["dt_utc"].timestamp())
 
-    prev_close = meta.get("chartPreviousClose") or meta.get("previousClose")
-    change = None
-    change_percent = None
-    if isinstance(prev_close, (int, float)) and not isinstance(prev_close, bool) and prev_close > 0:
-        change = round(float(price) - float(prev_close), 4)
-        change_percent = round(change / float(prev_close) * 100, 2)
+    if price is None or market_time is None:
+        raise ValueError(f"missing price or timestamp for {yahoo_symbol}")
+
+    price_float = float(price)
+    if price_float <= 0:
+        raise ValueError(f"non-positive price for {yahoo_symbol}")
+
+    quote_dt = datetime.fromtimestamp(int(market_time), tz=timezone.utc)
+    exit_plan = calculate_exit_plan(bars, now=now)
 
     return {
-        "symbol": code,
+        "symbol": symbol,
         "yahoo_symbol": yahoo_symbol,
-        "name": meta.get("shortName") or meta.get("longName") or name,
-        "price": round(float(price), 2),
-        "quote_time_utc": _quote_time(meta.get("regularMarketTime")),
-        "prev_close": round(float(prev_close), 2) if isinstance(prev_close, (int, float)) else None,
-        "change": change,
-        "change_percent": change_percent,
-        "currency": currency,
-        "volume": meta.get("regularMarketVolume"),
-        "source": "Yahoo Finance chart",
-        "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
-        "exit_plan": calculate_exit_plan(results[0]),
+        "price": round(price_float, 4),
+        "currency": currency or "SAR",
+        "quote_time_utc": quote_dt.isoformat(),
+        "exit_plan": exit_plan,
     }
 
 
 def main():
-    stocks = load_watchlist()
+    run_time = datetime.now(timezone.utc)
+    run_ast_str = run_time.astimezone(AST).strftime("%Y-%m-%d %H:%M:%S AST")
+    session_status = get_session_status(run_time)
+    off_hours = is_off_hours(session_status)
+
+    watchlist = load_watchlist()
     quotes = []
-    for idx, stock in enumerate(stocks):
+    errors = []
+
+    for item in watchlist:
+        symbol = item["symbol"]
         try:
-            quote = fetch_yahoo_quote(
-                stock["yahoo_symbol"], stock["symbol"], stock["name"])
-            print("Fetched %s: %s SAR at %s" % (
-                stock["yahoo_symbol"], quote["price"], quote["quote_time_utc"]))
-        except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
-            quote = {
-                "symbol": stock["symbol"],
-                "yahoo_symbol": stock["yahoo_symbol"],
-                "name": stock["name"],
-                "price": None,
-                "quote_time_utc": None,
-                "currency": None,
-                "error": str(exc),
-                "source": "Yahoo Finance chart",
-            }
-            print("Unavailable %s: %s" % (stock["yahoo_symbol"], exc))
-        quotes.append(quote)
-        if idx < len(stocks) - 1:
-            time.sleep(0.5)
+            quote = fetch_yahoo_quote(symbol, now=run_time)
+            quotes.append(quote)
+            plan_status = quote["exit_plan"].get("status", "unknown")
+            quote_ast = datetime.fromisoformat(quote["quote_time_utc"]).astimezone(AST).strftime("%m-%d %H:%M AST")
+            if off_hours:
+                print(f"OK {symbol}.SR: {quote['price']} {quote['currency']} (close/last {quote_ast}, plan={plan_status})")
+            else:
+                print(f"OK {symbol}.SR: {quote['price']} {quote['currency']} ({quote_ast}, plan={plan_status})")
+        except (HTTPError, URLError, TimeoutError, ValueError, KeyError, json.JSONDecodeError) as exc:
+            msg = f"{symbol}.SR: {exc}"
+            errors.append(msg)
+            print(f"WARN Unavailable {msg}", file=sys.stderr)
+
+    if not quotes:
+        print("ERROR: No valid Tadawul quotes retrieved from Yahoo Finance.", file=sys.stderr)
+        sys.exit(1)
 
     snapshot = {
-        "updated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
-        "source": "Yahoo Finance chart endpoint",
-        "quote_delay_note": "Yahoo Finance quote delays vary; check each quote timestamp.",
+        "source": "Yahoo Finance",
+        "session_status": session_status,
+        "updated_at_utc": run_time.isoformat(),
         "quotes": quotes,
     }
-    OUTPUT_FILE.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
-    print("Saved %d quote rows (%d valid) to %s" % (
-        len(quotes), sum(q.get("price") is not None for q in quotes), OUTPUT_FILE))
+    SNAPSHOT_PATH.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+
+    mode_note = "off-hours last-close snapshot" if off_hours else "active session snapshot"
+    print(f"Saved {len(quotes)} quotes ({session_status}, {mode_note}) at {run_ast_str}; errors={len(errors)}")
 
 
 if __name__ == "__main__":
