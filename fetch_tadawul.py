@@ -1,6 +1,6 @@
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -43,7 +43,7 @@ def parse_ast_hm(value):
 def get_session_status(now=None):
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None:
-        raise ValueError("now must be timezone-aware")
+        now = now.replace(tzinfo=timezone.utc)
     now_ast = now.astimezone(AST)
     hm = (now_ast.hour, now_ast.minute)
 
@@ -60,27 +60,106 @@ def is_off_hours(session_status):
     return session_status in {"pre_open", "after_close", "weekend_closed"}
 
 
-def load_watchlist():
-    stocks = json.loads(WATCHLIST_PATH.read_text(encoding="utf-8"))
+def load_watchlist(path=WATCHLIST_PATH):
+    stocks = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(stocks, list) or not stocks:
         raise ValueError("tadawul_watchlist.json must be a non-empty list")
     valid = []
     for item in stocks:
         if isinstance(item, dict) and item.get("symbol") and item.get("name"):
-            valid.append({"symbol": str(item["symbol"]).strip(), "name": str(item["name"]).strip()})
+            sym = str(item["symbol"]).strip()
+            yahoo_sym = str(item.get("yahoo_symbol") or f"{sym}.SR").strip()
+            entry = dict(item)
+            entry["symbol"] = sym
+            entry["name"] = str(item["name"]).strip()
+            entry["yahoo_symbol"] = yahoo_sym
+            valid.append(entry)
     if not valid:
         raise ValueError("tadawul_watchlist.json has no valid symbol/name entries")
     return valid
 
 
-def fetch_chart_json(yahoo_symbol, interval="5m", range_str="1d"):
+def _default_http_get(url, timeout=20):
+    req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+    with urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def fetch_chart_json(yahoo_symbol, interval="5m", range_str="1d", get=None):
     url = (
         f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_symbol}"
         f"?interval={interval}&range={range_str}&includePrePost=false"
     )
-    req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
-    with urlopen(req, timeout=20) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    fetcher = get or _default_http_get
+    payload = fetcher(url)
+    if isinstance(payload, (bytes, str)):
+        return json.loads(payload)
+    return payload
+
+
+def _coerce_datetime_utc(value):
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    if isinstance(value, (int, float)):
+        return datetime.fromtimestamp(float(value), tz=timezone.utc)
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        if text.isdigit():
+            return datetime.fromtimestamp(int(text), tz=timezone.utc)
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        return dt.astimezone(timezone.utc) if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return None
+
+
+def _normalize_bar(bar):
+    if not isinstance(bar, dict):
+        return None
+    try:
+        o_f = float(bar["open"])
+        h_f = float(bar["high"])
+        l_f = float(bar["low"])
+        c_f = float(bar["close"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if o_f <= 0 or h_f <= 0 or l_f <= 0 or c_f <= 0 or l_f > h_f:
+        return None
+
+    dt_utc = None
+    for key in ("dt_utc", "timestamp_utc", "time_utc", "timestamp", "time", "datetime"):
+        if key in bar and bar[key] is not None:
+            dt_utc = _coerce_datetime_utc(bar[key])
+            if dt_utc is not None:
+                break
+
+    if dt_utc is None and "dt_ast" in bar and isinstance(bar["dt_ast"], datetime):
+        dt_ast = bar["dt_ast"]
+        dt_utc = (dt_ast if dt_ast.tzinfo else dt_ast.replace(tzinfo=AST)).astimezone(timezone.utc)
+
+    if dt_utc is None and "date_ast" in bar and "hm_ast" in bar:
+        d = bar["date_ast"]
+        hm = bar["hm_ast"]
+        if isinstance(d, date) and isinstance(hm, (tuple, list)) and len(hm) == 2:
+            dt_ast = datetime.combine(d, time(int(hm[0]), int(hm[1])), tzinfo=AST)
+            dt_utc = dt_ast.astimezone(timezone.utc)
+
+    if dt_utc is None:
+        return None
+
+    dt_ast = dt_utc.astimezone(AST)
+    return {
+        "dt_utc": dt_utc,
+        "dt_ast": dt_ast,
+        "date_ast": dt_ast.date(),
+        "hm_ast": (dt_ast.hour, dt_ast.minute),
+        "open": o_f,
+        "high": h_f,
+        "low": l_f,
+        "close": c_f,
+    }
 
 
 def parse_bars(chart_payload):
@@ -107,30 +186,9 @@ def parse_bars(chart_payload):
         c = closes[i]
         if ts is None or any(v is None for v in (o, h, l, c)):
             continue
-        try:
-            o_f = float(o)
-            h_f = float(h)
-            l_f = float(l)
-            c_f = float(c)
-        except (TypeError, ValueError):
-            continue
-        if o_f <= 0 or h_f <= 0 or l_f <= 0 or c_f <= 0 or l_f > h_f:
-            continue
-
-        dt_utc = datetime.fromtimestamp(int(ts), tz=timezone.utc)
-        dt_ast = dt_utc.astimezone(AST)
-        bars.append(
-            {
-                "dt_utc": dt_utc,
-                "dt_ast": dt_ast,
-                "date_ast": dt_ast.date(),
-                "hm_ast": (dt_ast.hour, dt_ast.minute),
-                "open": o_f,
-                "high": h_f,
-                "low": l_f,
-                "close": c_f,
-            }
-        )
+        normalized = _normalize_bar({"timestamp": ts, "open": o, "high": h, "low": l, "close": c})
+        if normalized is not None:
+            bars.append(normalized)
 
     return bars, currency
 
@@ -138,7 +196,7 @@ def parse_bars(chart_payload):
 def calculate_exit_plan(bars, now=None):
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None:
-        raise ValueError("now must be timezone-aware")
+        now = now.replace(tzinfo=timezone.utc)
     now_ast = now.astimezone(AST)
     today_ast = now_ast.date()
     session_status = get_session_status(now)
@@ -155,9 +213,15 @@ def calculate_exit_plan(bars, now=None):
             "detail": "Waiting for the Tadawul session to open at 10:00 AST.",
         }
 
+    normalized_bars = []
+    for raw in bars or []:
+        norm = _normalize_bar(raw)
+        if norm is not None:
+            normalized_bars.append(norm)
+
     session_bars = [
         b
-        for b in bars
+        for b in normalized_bars
         if b["date_ast"] == today_ast
         and MARKET_OPEN <= b["hm_ast"] < MARKET_CLOSE
         and b["dt_ast"] <= now_ast
@@ -234,13 +298,23 @@ def calculate_exit_plan(bars, now=None):
     }
 
 
-def fetch_yahoo_quote(symbol, now=None):
+def fetch_yahoo_quote(yahoo_symbol, symbol=None, name=None, *, get=None, now=None):
     now = now or datetime.now(timezone.utc)
-    yahoo_symbol = f"{symbol}.SR"
-    payload = fetch_chart_json(yahoo_symbol, interval="5m", range_str="1d")
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+
+    resolved_yahoo_symbol = str(yahoo_symbol).strip()
+    resolved_symbol = str(symbol or resolved_yahoo_symbol.removesuffix(".SR")).strip()
+
+    payload = fetch_chart_json(resolved_yahoo_symbol, interval="5m", range_str="1d", get=get)
     bars, currency = parse_bars(payload)
     result = ((payload.get("chart") or {}).get("result") or [None])[0] or {}
     meta = result.get("meta") or {}
+
+    if not currency:
+        currency = meta.get("currency")
+    if currency and str(currency).upper() != "SAR":
+        raise ValueError(f"unsupported currency {currency} for {resolved_yahoo_symbol}")
 
     price = meta.get("regularMarketPrice")
     market_time = meta.get("regularMarketTime")
@@ -250,23 +324,29 @@ def fetch_yahoo_quote(symbol, now=None):
         market_time = int(bars[-1]["dt_utc"].timestamp())
 
     if price is None or market_time is None:
-        raise ValueError(f"missing price or timestamp for {yahoo_symbol}")
+        raise ValueError(f"missing price or timestamp for {resolved_yahoo_symbol}")
 
     price_float = float(price)
     if price_float <= 0:
-        raise ValueError(f"non-positive price for {yahoo_symbol}")
+        raise ValueError(f"non-positive price for {resolved_yahoo_symbol}")
 
-    quote_dt = datetime.fromtimestamp(int(market_time), tz=timezone.utc)
+    quote_dt = _coerce_datetime_utc(market_time)
+    if quote_dt is None:
+        raise ValueError(f"invalid timestamp for {resolved_yahoo_symbol}")
+
     exit_plan = calculate_exit_plan(bars, now=now)
 
-    return {
-        "symbol": symbol,
-        "yahoo_symbol": yahoo_symbol,
+    quote = {
+        "symbol": resolved_symbol,
+        "yahoo_symbol": resolved_yahoo_symbol,
         "price": round(price_float, 4),
         "currency": currency or "SAR",
         "quote_time_utc": quote_dt.isoformat(),
         "exit_plan": exit_plan,
     }
+    if name:
+        quote["name"] = str(name).strip()
+    return quote
 
 
 def main():
@@ -281,17 +361,19 @@ def main():
 
     for item in watchlist:
         symbol = item["symbol"]
+        yahoo_symbol = item["yahoo_symbol"]
+        name = item["name"]
         try:
-            quote = fetch_yahoo_quote(symbol, now=run_time)
+            quote = fetch_yahoo_quote(yahoo_symbol, symbol, name, now=run_time)
             quotes.append(quote)
             plan_status = quote["exit_plan"].get("status", "unknown")
             quote_ast = datetime.fromisoformat(quote["quote_time_utc"]).astimezone(AST).strftime("%m-%d %H:%M AST")
             if off_hours:
-                print(f"OK {symbol}.SR: {quote['price']} {quote['currency']} (close/last {quote_ast}, plan={plan_status})")
+                print(f"OK {yahoo_symbol}: {quote['price']} {quote['currency']} (close/last {quote_ast}, plan={plan_status})")
             else:
-                print(f"OK {symbol}.SR: {quote['price']} {quote['currency']} ({quote_ast}, plan={plan_status})")
+                print(f"OK {yahoo_symbol}: {quote['price']} {quote['currency']} ({quote_ast}, plan={plan_status})")
         except (HTTPError, URLError, TimeoutError, ValueError, KeyError, json.JSONDecodeError) as exc:
-            msg = f"{symbol}.SR: {exc}"
+            msg = f"{yahoo_symbol}: {exc}"
             errors.append(msg)
             print(f"WARN Unavailable {msg}", file=sys.stderr)
 
