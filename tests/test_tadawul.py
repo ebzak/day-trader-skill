@@ -1,5 +1,8 @@
 import importlib.util
+import json
 import os
+from pathlib import Path
+import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -95,6 +98,44 @@ class TadawulQuotes(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "no quote"):
             fetch_tadawul.fetch_yahoo_quote("4020.SR", "4020", "Company", get=get_empty)
+
+    def test_main_fetches_quotes_and_writes_snapshot(self):
+        meta = {
+            "regularMarketPrice": 13.82,
+            "regularMarketTime": 1798452000,
+            "currency": "SAR",
+            "chartPreviousClose": 13.7,
+            "regularMarketVolume": 12345,
+        }
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output_file = Path(temp_dir) / "snapshot.json"
+            result = fetch_tadawul.main(
+                [],
+                get=lambda url, **kwargs: Response(chart_payload(meta)),
+                output_file=output_file,
+                now_utc=datetime(2026, 12, 29, 8, 0, tzinfo=timezone.utc),
+            )
+
+            self.assertEqual(result, 0)
+            snapshot = json.loads(output_file.read_text(encoding="utf-8"))
+            self.assertEqual(snapshot["updated_at_utc"], "2026-12-29T08:00:00Z")
+            self.assertEqual(len(snapshot["quotes"]), 23)
+            self.assertEqual(snapshot["quotes"][0]["price"], 13.82)
+            self.assertEqual(snapshot["quotes"][0]["prev_close"], 13.7)
+
+    def test_main_preserves_snapshot_when_all_fetches_fail(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output_file = Path(temp_dir) / "snapshot.json"
+            output_file.write_text("previous snapshot\n", encoding="utf-8")
+
+            def fail_request(url, **kwargs):
+                raise OSError("Yahoo unavailable")
+
+            result = fetch_tadawul.main([], get=fail_request, output_file=output_file)
+
+            self.assertEqual(result, 1)
+            self.assertEqual(output_file.read_text(encoding="utf-8"), "previous snapshot\n")
 
     def test_confirmed_breakout_uses_midpoint_stop_and_two_r_target(self):
         data = orb_data()

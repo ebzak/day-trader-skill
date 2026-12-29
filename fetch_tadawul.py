@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, ROUND_DOWN, ROUND_HALF_UP
 import json
+from pathlib import Path
 import sys
 from typing import Any, Callable
 import unittest
@@ -11,6 +12,8 @@ import urllib.request
 
 AST = timezone(timedelta(hours=3))
 YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
+OUTPUT_FILE = Path("tadawul_snapshot.json")
+SNAPSHOT_SOURCE = "Yahoo Finance chart endpoint"
 
 # 23 unique Tadawul watchlist entries with .SR Yahoo Finance symbols
 DEFAULT_TADAWUL_WATCHLIST: list[dict[str, str]] = [
@@ -188,6 +191,7 @@ def fetch_yahoo_quote(
     symbol: str,
     name: str,
     get: Callable[..., Any] = _default_http_get,
+    now_utc: datetime | str | None = None,
 ) -> dict[str, Any]:
     """Fetch a single Tadawul quote from Yahoo chart v8 and enforce SAR + timestamp."""
     url = YAHOO_CHART_URL.format(symbol=yahoo_symbol)
@@ -223,14 +227,27 @@ def fetch_yahoo_quote(
         quote_dt = _parse_utc_now(str(regular_time))
 
     price = float(_to_decimal(price_raw))
+    previous_close = meta.get("chartPreviousClose") or meta.get("previousClose")
+    change = None
+    change_percent = None
+    if isinstance(previous_close, (int, float)) and previous_close:
+        change = round(price - previous_close, 2)
+        change_percent = round(change / previous_close * 100, 2)
+
     return {
         "symbol": symbol,
         "yahoo_symbol": yahoo_symbol,
-        "name": name,
+        "name": meta.get("shortName") or meta.get("longName") or name,
         "price": price,
+        "prev_close": previous_close,
+        "change": change,
+        "change_percent": change_percent,
         "currency": "SAR",
         "quote_time_utc": _format_utc_z(quote_dt),
-        "exit_plan": {"status": "unavailable"},
+        "volume": meta.get("regularMarketVolume"),
+        "source": "Yahoo Finance chart",
+        "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
+        "exit_plan": calculate_exit_plan(first, now_utc or datetime.now(timezone.utc)),
     }
 
 
@@ -346,7 +363,12 @@ def calculate_exit_plan(
     }
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(
+    argv: list[str] | None = None,
+    get: Callable[..., Any] = _default_http_get,
+    output_file: Path = OUTPUT_FILE,
+    now_utc: datetime | str | None = None,
+) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args and args[0] == "test":
         suite = unittest.defaultTestLoader.discover("tests")
@@ -356,6 +378,49 @@ def main(argv: list[str] | None = None) -> int:
 
     watchlist = load_watchlist()
     print(f"Loaded {len(watchlist)} Tadawul symbols.")
+    snapshot_time = _parse_utc_now(now_utc or datetime.now(timezone.utc))
+    quotes: list[dict[str, Any]] = []
+    failures = 0
+
+    for stock in watchlist:
+        try:
+            quote = fetch_yahoo_quote(
+                stock["yahoo_symbol"],
+                stock["symbol"],
+                stock["name"],
+                get=get,
+                now_utc=snapshot_time,
+            )
+            quotes.append(quote)
+            print(
+                f"Fetched {quote['yahoo_symbol']}: "
+                f"{quote['price']} {quote['currency']}"
+            )
+        except (ArithmeticError, OSError, RuntimeError, TypeError, ValueError) as exc:
+            failures += 1
+            quotes.append({
+                "symbol": stock["symbol"],
+                "yahoo_symbol": stock["yahoo_symbol"],
+                "name": stock["name"],
+                "price": None,
+                "currency": "SAR",
+                "error": str(exc),
+                "exit_plan": {"status": "unavailable"},
+            })
+            print(f"Error fetching {stock['yahoo_symbol']}: {exc}", file=sys.stderr)
+
+    if failures == len(watchlist):
+        print("No Yahoo quotes were fetched; leaving the existing snapshot unchanged.", file=sys.stderr)
+        return 1
+
+    snapshot = {
+        "updated_at_utc": _format_utc_z(snapshot_time),
+        "source": SNAPSHOT_SOURCE,
+        "quote_delay_note": "Yahoo Finance quote delays vary; check each quote timestamp.",
+        "quotes": quotes,
+    }
+    output_file.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+    print(f"Saved {len(quotes) - failures} quotes to {output_file}.")
     return 0
 
 
