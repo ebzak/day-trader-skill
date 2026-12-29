@@ -398,4 +398,155 @@ def scan_tadawul(
         name = item["name"]
 
         quote_record: Dict[str, Any] = {}
-        fetch_error: Optional[str
+        fetch_error: Optional[str] = None
+
+        if symbol in snapshot_map:
+            quote_record = dict(snapshot_map[symbol])
+        elif _TADAWUL_FETCH_MOD is not None and hasattr(_TADAWUL_FETCH_MOD, "fetch_yahoo_quote"):
+            kwargs: Dict[str, Any] = {}
+            if get_quote is not None:
+                kwargs["get"] = get_quote
+            try:
+                fetched = _TADAWUL_FETCH_MOD.fetch_yahoo_quote(yahoo_symbol, symbol, name, **kwargs)
+                if isinstance(fetched, dict):
+                    quote_record = dict(fetched)
+            except Exception as exc:
+                fetch_error = str(exc)
+
+        price, currency, quote_dt = _extract_tadawul_quote(quote_record)
+        freshness = _check_tadawul_quote_freshness(price, currency, quote_dt, now_dt, now_ast)
+
+        symbol_bars = bars_map.get(symbol) or bars_map.get(yahoo_symbol) or []
+        orb_plan = _evaluate_tadawul_orb(symbol_bars, now_ast)
+
+        is_eligible = (
+            fetch_error is None
+            and freshness["gate_status"] == "PASS"
+            and orb_plan.get("setup_status") == "TRIGGERED"
+            and orb_plan.get("actionability") == "ELIGIBLE"
+        )
+        if is_eligible:
+            eligible_symbols.append(symbol)
+
+        results.append(
+            {
+                "symbol": symbol,
+                "yahoo_symbol": yahoo_symbol,
+                "name": name,
+                "price": price,
+                "currency": currency,
+                "quote_time_utc": quote_dt.isoformat() if quote_dt else None,
+                "quote_time_ast": quote_dt.astimezone(TADAWUL_AST).strftime("%Y-%m-%d %H:%M:%S AST")
+                if quote_dt
+                else None,
+                "error": fetch_error,
+                "freshness": freshness,
+                "orb_1000_1015_ast": orb_plan,
+                "eligible": is_eligible,
+            }
+        )
+
+    return {
+        "scan_type": "tadawul",
+        "checked_at_utc": now_dt.replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "checked_at_ast": now_ast.strftime("%Y-%m-%d %H:%M:%S AST"),
+        "session_window_ast": "Sun-Thu 10:00-15:00 AST",
+        "market_open": market_open,
+        "past_entry_cutoff_1430_ast": past_entry_cutoff,
+        "flat_by_guidance_ast": "14:55 AST",
+        "quote_freshness_limit_minutes": TADAWUL_QUOTE_FRESHNESS_LIMIT_MINUTES,
+        "signal_freshness_limit_minutes": TADAWUL_SIGNAL_FRESHNESS_LIMIT_MINUTES,
+        "watchlist_count": len(results),
+        "eligible_count": len(eligible_symbols),
+        "eligible_symbols": eligible_symbols,
+        "items": results,
+    }
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description="Chart Scanner for trader-scanner.")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    for legacy_cmd in ("universe", "daily", "orb"):
+        lp = subparsers.add_parser(legacy_cmd, help=f"Scanner {legacy_cmd} command.")
+        lp.add_argument("--at", type=str, default=None, help="Evaluation timestamp.")
+        lp.add_argument("--symbols", type=str, default=None, help="Comma-separated symbols.")
+        lp.add_argument("--watchlist", type=Path, default=None, help="Watchlist path.")
+        lp.add_argument("--limit", type=int, default=None, help="Max symbols to scan.")
+        lp.add_argument("--or-minutes", type=int, default=15, help="Opening range minutes.")
+        lp.add_argument("--offline", type=Path, default=None, help="Offline fixture path.")
+        lp.add_argument("--now", type=str, default=None, help="Reference clock.")
+        lp.add_argument("--min-price", type=float, default=None, help="Minimum price filter.")
+        lp.add_argument("--json", action="store_true", help="Output JSON.")
+
+    tp = subparsers.add_parser(
+        "tadawul",
+        help="Scan Tadawul watchlist with 45m quote freshness and 10:00-10:15 AST ORB checks.",
+    )
+    tp.add_argument(
+        "--at",
+        type=str,
+        default=None,
+        help="Evaluation timestamp (ISO-8601 UTC/offset or HH:MM AST).",
+    )
+    tp.add_argument(
+        "--watchlist",
+        type=Path,
+        default=None,
+        help="Path to tadawul_watchlist.json.",
+    )
+    tp.add_argument(
+        "--snapshot",
+        type=Path,
+        default=None,
+        help="Optional existing tadawul_snapshot.json to read quotes from.",
+    )
+    tp.add_argument(
+        "--json",
+        action="store_true",
+        help="Output full JSON payload.",
+    )
+
+    args = parser.parse_args(argv)
+
+    if args.command == "tadawul":
+        report = scan_tadawul(
+            now_utc=args.at,
+            watchlist_path=args.watchlist,
+            snapshot_path=args.snapshot,
+        )
+        if args.json:
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+        else:
+            print(
+                f"Tadawul Scan @ {report['checked_at_ast']} | "
+                f"Market Open: {report['market_open']} | "
+                f"Eligible ({report['eligible_count']}/{report['watchlist_count']}): "
+                f"{', '.join(report['eligible_symbols']) or 'None'}"
+            )
+            for row in report["items"]:
+                f_info = row["freshness"]
+                o_info = row["orb_1000_1015_ast"]
+                print(
+                    f"  {row['symbol']} ({row['yahoo_symbol']}): "
+                    f"price={row['price']} {row['currency'] or ''} | "
+                    f"quote={f_info['gate_status']} ({f_info['quote_age_minutes']}m) | "
+                    f"orb={o_info.get('setup_status')} ({o_info.get('actionability', o_info.get('reason'))})"
+                )
+        return 0
+
+    print(
+        json.dumps(
+            {
+                "command": args.command,
+                "at": args.at,
+                "status": "ok",
+            },
+            indent=2,
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
