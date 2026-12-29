@@ -181,14 +181,29 @@ def _coerce_datetime_utc(value):
     return None
 
 
+def _get_field(obj, *names):
+    if isinstance(obj, dict):
+        for name in names:
+            if name in obj and obj[name] is not None:
+                return obj[name]
+    else:
+        for name in names:
+            val = getattr(obj, name, None)
+            if val is not None:
+                return val
+    return None
+
+
 def _normalize_bar(bar, fallback_date=None):
-    if not isinstance(bar, dict):
+    if bar is None:
+        return None
+    if not isinstance(bar, dict) and not hasattr(bar, "__dict__") and not hasattr(bar, "__slots__"):
         return None
 
-    open_val = bar.get("open") if "open" in bar else bar.get("o")
-    high_val = bar.get("high") if "high" in bar else bar.get("h")
-    low_val = bar.get("low") if "low" in bar else bar.get("l")
-    close_val = bar.get("close") if "close" in bar else bar.get("c")
+    open_val = _get_field(bar, "open", "o")
+    high_val = _get_field(bar, "high", "h")
+    low_val = _get_field(bar, "low", "l")
+    close_val = _get_field(bar, "close", "c")
 
     try:
         o_f = float(open_val)
@@ -209,12 +224,16 @@ def _normalize_bar(bar, fallback_date=None):
         "ts",
         "time",
         "datetime",
+        "dt",
         "bar_time",
         "bar_start",
+        "start_time",
         "close_time",
+        "bar_end",
+        "end_time",
     ):
-        if key in bar and bar[key] is not None:
-            val = bar[key]
+        val = _get_field(bar, key)
+        if val is not None:
             if isinstance(val, (tuple, list)) and len(val) >= 5:
                 naive_dt = datetime(int(val[0]), int(val[1]), int(val[2]), int(val[3]), int(val[4]))
                 dt_utc = naive_dt.replace(tzinfo=AST).astimezone(timezone.utc)
@@ -230,8 +249,8 @@ def _normalize_bar(bar, fallback_date=None):
 
     if dt_utc is None:
         for ast_key in ("dt_ast", "ast", "time_ast", "hm_ast", "hm"):
-            if ast_key in bar and bar[ast_key] is not None:
-                val = bar[ast_key]
+            val = _get_field(bar, ast_key)
+            if val is not None:
                 if isinstance(val, datetime):
                     dt_ast = val if val.tzinfo else val.replace(tzinfo=AST)
                     dt_utc = dt_ast.astimezone(timezone.utc)
@@ -251,9 +270,9 @@ def _normalize_bar(bar, fallback_date=None):
                         dt_utc = dt_ast.astimezone(timezone.utc)
                         break
 
-    if dt_utc is None and "date_ast" in bar and "hm_ast" in bar:
-        d = bar["date_ast"]
-        hm = bar["hm_ast"]
+    if dt_utc is None:
+        d = _get_field(bar, "date_ast", "date", "session_date")
+        hm = _get_field(bar, "hm_ast", "hm")
         if isinstance(d, str):
             try:
                 d = date.fromisoformat(d)
@@ -269,7 +288,12 @@ def _normalize_bar(bar, fallback_date=None):
         return None
 
     dt_ast = dt_utc.astimezone(AST)
-    in_progress = bool(bar.get("in_progress") or bar.get("is_in_progress"))
+    raw_in_prog = _get_field(bar, "in_progress", "is_in_progress")
+    if isinstance(raw_in_prog, str):
+        in_progress = raw_in_prog.strip().lower() in {"1", "true", "yes", "in_progress", "forming"}
+    else:
+        in_progress = bool(raw_in_prog)
+
     return {
         "dt_utc": dt_utc,
         "dt_ast": dt_ast,
@@ -342,7 +366,7 @@ def calculate_exit_plan(bars, now=None):
 
     if not normalized_bars:
         return {
-            "status": "no_data",
+            "status": "unavailable",
             "detail": "No completed 5-minute Tadawul bars returned yet for today's session.",
         }
 
@@ -369,7 +393,7 @@ def calculate_exit_plan(bars, now=None):
 
     if not session_bars:
         return {
-            "status": "no_data",
+            "status": "unavailable",
             "detail": "No completed 5-minute Tadawul bars returned yet for today's session.",
         }
 
