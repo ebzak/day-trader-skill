@@ -355,12 +355,25 @@
         }
         const snapshotAge = checkedAt.getTime() - new Date(data.updated_at_utc).getTime();
         const snapshotFresh = snapshotAge >= 0 && snapshotAge <= MAX_DATA_AGE_MS;
-        snapshotStatusEl.textContent = snapshotFresh
-          ? `Snapshot loaded: ${data.quotes.length} watchlist rows from ${data.source || "Yahoo Finance"}.`
-          : "BLOCK: Yahoo snapshot is stale or has an invalid timestamp; sizing is unavailable.";
-        snapshotStatusEl.className = snapshotFresh ? "result pass" : "result block";
+        const usableQuoteCount = data.quotes.filter((quote) => {
+          if (!quote || typeof quote.price !== "number" || !Number.isFinite(quote.price) || quote.price <= 0 ||
+              quote.currency !== "SAR" || !quote.quote_time_utc) return false;
+          const quoteAge = checkedAt.getTime() - new Date(quote.quote_time_utc).getTime();
+          return quoteAge >= 0 && quoteAge <= MAX_DATA_AGE_MS;
+        }).length;
+        const hasUsableQuoteData = usableQuoteCount > 0;
+        if (!hasUsableQuoteData) {
+          snapshotStatusEl.textContent = "BLOCK: No usable Tadawul quote data loaded from Yahoo Finance; sizing is unavailable.";
+        } else if (!snapshotFresh) {
+          snapshotStatusEl.textContent = "BLOCK: Yahoo snapshot is stale or has an invalid timestamp; sizing is unavailable.";
+        } else if (usableQuoteCount < data.quotes.length) {
+          snapshotStatusEl.textContent = `Snapshot loaded: ${usableQuoteCount} of ${data.quotes.length} quotes are usable; unavailable symbols are blocked.`;
+        } else {
+          snapshotStatusEl.textContent = `Snapshot loaded: ${data.quotes.length} watchlist rows from ${data.source || "Yahoo Finance"}.`;
+        }
+        snapshotStatusEl.className = snapshotFresh && hasUsableQuoteData ? "result pass" : "result block";
         snapshotUpdatedEl.textContent = `Snapshot generated: ${formatTimestamp(data.updated_at_utc)} · checked ${formatTimestamp(checkedAt.toISOString())}`;
-        if (!snapshotFresh) {
+        if (!snapshotFresh || !hasUsableQuoteData) {
           quotesBySymbol = {};
           quoteTimestamps = {};
         }

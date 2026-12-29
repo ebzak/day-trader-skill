@@ -15,6 +15,31 @@ HEADERS = {
     "User-Agent": "day-trader-skill Tadawul quote reader (public Yahoo Finance chart endpoint)",
     "Accept": "application/json",
 }
+REQUEST_DELAY_SECONDS = 2
+BATCH_SIZE = 5
+BATCH_DELAY_SECONDS = 15
+MAX_RATE_LIMIT_RETRIES = 2
+
+
+def _retry_delay(response, attempt):
+    retry_after = (getattr(response, "headers", None) or {}).get("Retry-After")
+    try:
+        return min(max(float(retry_after), 1), 120)
+    except (TypeError, ValueError):
+        return 10 * (2 ** attempt)
+
+
+def _unavailable_quote(stock, error):
+    return {
+        "symbol": stock["symbol"],
+        "yahoo_symbol": stock["yahoo_symbol"],
+        "name": stock["name"],
+        "price": None,
+        "quote_time_utc": None,
+        "currency": None,
+        "error": error,
+        "source": "Yahoo Finance chart",
+    }
 
 
 def load_watchlist(path=WATCHLIST_FILE):
@@ -49,14 +74,22 @@ def _quote_time(timestamp):
     return datetime.fromtimestamp(timestamp, timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def fetch_yahoo_quote(yahoo_symbol, code, name, get=requests.get):
-    response = get(
-        CHART_URL.format(symbol=yahoo_symbol),
-        params={"range": "5d", "interval": "1d"},
-        headers=HEADERS,
-        timeout=20,
-    )
-    response.raise_for_status()
+def fetch_yahoo_quote(yahoo_symbol, code, name, get=requests.get, sleep=time.sleep):
+    for attempt in range(MAX_RATE_LIMIT_RETRIES + 1):
+        response = get(
+            CHART_URL.format(symbol=yahoo_symbol),
+            params={"range": "5d", "interval": "1d"},
+            headers=HEADERS,
+            timeout=20,
+        )
+        if response.status_code == 429 and attempt < MAX_RATE_LIMIT_RETRIES:
+            delay = _retry_delay(response, attempt)
+            print("Yahoo rate limited %s; retrying in %s seconds." % (yahoo_symbol, delay))
+            sleep(delay)
+            continue
+        response.raise_for_status()
+        break
+
     payload = response.json()
     chart = payload.get("chart") if isinstance(payload, dict) else None
     if not isinstance(chart, dict):
@@ -101,6 +134,7 @@ def fetch_yahoo_quote(yahoo_symbol, code, name, get=requests.get):
 def main():
     stocks = load_watchlist()
     quotes = []
+    rate_limited = False
     for idx, stock in enumerate(stocks):
         try:
             quote = fetch_yahoo_quote(
@@ -108,20 +142,29 @@ def main():
             print("Fetched %s: %s SAR at %s" % (
                 stock["yahoo_symbol"], quote["price"], quote["quote_time_utc"]))
         except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
-            quote = {
-                "symbol": stock["symbol"],
-                "yahoo_symbol": stock["yahoo_symbol"],
-                "name": stock["name"],
-                "price": None,
-                "quote_time_utc": None,
-                "currency": None,
-                "error": str(exc),
-                "source": "Yahoo Finance chart",
-            }
+            quote = _unavailable_quote(stock, str(exc))
             print("Unavailable %s: %s" % (stock["yahoo_symbol"], exc))
+            rate_limited = getattr(getattr(exc, "response", None), "status_code", None) == 429
         quotes.append(quote)
+        if rate_limited:
+            remaining = stocks[idx + 1:]
+            print("Yahoo rate limit persisted; skipping %d remaining symbols." % len(remaining))
+            quotes.extend(
+                _unavailable_quote(item, "Skipped after Yahoo Finance rate limit")
+                for item in remaining
+            )
+            break
         if idx < len(stocks) - 1:
-            time.sleep(0.5)
+            if (idx + 1) % BATCH_SIZE == 0:
+                time.sleep(BATCH_DELAY_SECONDS)
+            else:
+                time.sleep(REQUEST_DELAY_SECONDS)
+
+    valid_quotes = sum(q.get("price") is not None for q in quotes)
+    if not valid_quotes:
+        raise SystemExit(
+            "ERROR: Yahoo Finance returned no valid Tadawul quotes; existing snapshot was not overwritten."
+        )
 
     snapshot = {
         "updated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
@@ -131,7 +174,7 @@ def main():
     }
     OUTPUT_FILE.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
     print("Saved %d quote rows (%d valid) to %s" % (
-        len(quotes), sum(q.get("price") is not None for q in quotes), OUTPUT_FILE))
+        len(quotes), valid_quotes, OUTPUT_FILE))
 
 
 if __name__ == "__main__":
