@@ -324,4 +324,4 @@ def _evaluate_tadawul_orb(
         entry_price = float(close_val)
         if entry_price > orb_high:
             risk_per_share = entry_price - stop_price
-            if risk_per_share <=
+            if risk_per_share <=0:
