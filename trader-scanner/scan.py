@@ -1,9 +1,30 @@
-from datetime import time, timedelta, timezone
+#!/usr/bin/env python3
+"""Chart Scanner for trader-scanner: scan thousands of charts for setups. Standard library only.
+
+python3 scan.py universe                          # Nasdaq Trader lists -> trader/universe.txt
+python3 scan.py daily                             # before the open: daily setups -> trader/watchlist.json
+python3 scan.py daily --symbols TSLA,NVDA,AMD     # or --watchlist FILE, or --limit 200
+python3 scan.py orb                               # after 9:50 AM ET: opening-range breakouts so far
+python3 scan.py orb --at 10:15 --or-minutes 15    # cut the clock at 10:15 AM ET
+python3 scan.py orb --offline wall5m.json.gz --now "2026-10-19 10:15" --min-price 0
+python3 scan.py tadawul                           # Tadawul watchlist with 45m quote gate & 10:00-10:15 AST ORB
+"""
+
+import argparse
+from datetime import datetime, time, timedelta, timezone
+import gzip
 from importlib.util import module_from_spec, spec_from_file_location
+import json
 import math
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 _SCANNER_DIR = Path(__file__).resolve().parent
 _SCANNER_REPO_ROOT = _SCANNER_DIR.parent
+
+SLEEP: Callable[[float], None] = lambda seconds: None
 
 TADAWUL_AST = timezone(timedelta(hours=3))
 TADAWUL_QUOTE_FRESHNESS_LIMIT_MINUTES = 45
@@ -14,6 +35,65 @@ TADAWUL_ORB_END_AST = time(10, 15)
 TADAWUL_ENTRY_CUTOFF_AST = time(14, 30)
 TADAWUL_FLAT_BY_AST = time(14, 55)
 TADAWUL_MARKET_CLOSE_AST = time(15, 0)
+
+
+def to_yahoo(symbol: str) -> str:
+    s = str(symbol or "").strip().upper()
+    if s.endswith(".SR"):
+        return s
+    return s.replace(".", "-")
+
+
+def http_get(
+    url: str,
+    headers: Optional[Dict[str, str]] = None,
+    timeout: float = 15.0,
+) -> Tuple[int, bytes]:
+    req_headers = {
+        "User-Agent": "Mozilla/5.0 (compatible; day-trader-skill/1.0)",
+        "Accept": "application/json,text/plain,*/*",
+    }
+    if headers:
+        req_headers.update(headers)
+    req = Request(url, headers=req_headers)
+    try:
+        with urlopen(req, timeout=timeout) as resp:
+            status = getattr(resp, "status", 200) or 200
+            return int(status), resp.read()
+    except HTTPError as exc:
+        body = exc.read() if hasattr(exc, "read") else b""
+        return int(exc.code), body
+    except URLError as exc:
+        raise RuntimeError(f"Network error fetching {url}: {exc.reason}") from exc
+
+
+def parse_spark(raw_text: Union[str, bytes]) -> Dict[str, Any]:
+    if isinstance(raw_text, bytes):
+        text = raw_text.decode("utf-8")
+    else:
+        text = raw_text
+    payload = json.loads(text)
+    if not isinstance(payload, dict):
+        raise ValueError("Spark payload must be a JSON object.")
+    return payload
+
+
+def load_offline(path: Union[str, Path]) -> Tuple[Dict[str, Any], List[str]]:
+    target = Path(path)
+    errors: List[str] = []
+    if not target.exists():
+        return {}, [f"Offline file not found: {target}"]
+    try:
+        if target.suffix == ".gz":
+            with gzip.open(target, "rt", encoding="utf-8") as fh:
+                data = json.load(fh)
+        else:
+            data = json.loads(target.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            return {}, [f"Offline file did not contain a JSON object: {target}"]
+        return data, errors
+    except Exception as exc:
+        return {}, [f"Failed to load offline file {target}: {exc}"]
 
 
 def _load_tadawul_helper_module() -> Optional[Any]:
@@ -74,7 +154,7 @@ def _parse_tadawul_ts_utc(value: Any) -> Optional[datetime]:
 
 
 def _is_tadawul_session_open(now_ast: datetime) -> bool:
-    # Sunday (6) through Thursday (3)
+    # Tadawul normal trading days: Sunday (6) through Thursday (3)
     if now_ast.weekday() not in (6, 0, 1, 2, 3):
         return False
     return TADAWUL_MARKET_OPEN_AST <= now_ast.time() <= TADAWUL_MARKET_CLOSE_AST
@@ -244,140 +324,4 @@ def _evaluate_tadawul_orb(
         entry_price = float(close_val)
         if entry_price > orb_high:
             risk_per_share = entry_price - stop_price
-            if risk_per_share <= 0:
-                return {
-                    "setup_status": "NO_SETUP",
-                    "reason": "Invalid risk per share (entry <= stop).",
-                }
-            target_2r = round(entry_price + 2.0 * risk_per_share, 4)
-            signal_age_minutes = round((now_ast - trigger_end_ast).total_seconds() / 60.0, 2)
-            signal_fresh_30m = signal_age_minutes <= TADAWUL_SIGNAL_FRESHNESS_LIMIT_MINUTES
-            past_entry_cutoff = now_ast.time() > TADAWUL_ENTRY_CUTOFF_AST
-
-            if past_entry_cutoff:
-                actionability = "CUTOFF_1430_AST"
-            elif not signal_fresh_30m:
-                actionability = "LATE_SIGNAL"
-            else:
-                actionability = "ELIGIBLE"
-
-            return {
-                "setup_status": "TRIGGERED",
-                "actionability": actionability,
-                "orb_high": round(orb_high, 4),
-                "orb_low": round(orb_low, 4),
-                "orb_midpoint": round(orb_mid, 4),
-                "entry_price": round(entry_price, 4),
-                "stop_price": stop_price,
-                "target_2r": target_2r,
-                "risk_per_share": round(risk_per_share, 4),
-                "signal_time_ast": trigger_end_ast.strftime("%H:%M AST"),
-                "signal_age_minutes": signal_age_minutes,
-                "signal_within_30m": signal_fresh_30m,
-                "entry_cutoff_ast": "14:30 AST",
-                "flat_by_ast": "14:55 AST",
-            }
-
-    return {
-        "setup_status": "NO_BREAKOUT",
-        "orb_high": round(orb_high, 4),
-        "orb_low": round(orb_low, 4),
-        "orb_midpoint": round(orb_mid, 4),
-        "reason": "No completed 5m bar closed above 10:00-10:15 AST opening-range high.",
-    }
-
-
-def scan_tadawul(
-    now_utc: Optional[Union[datetime, str]] = None,
-    watchlist_path: Optional[Path] = None,
-    snapshot_path: Optional[Path] = None,
-    bars_by_symbol: Optional[Dict[str, List[Dict[str, Any]]]] = None,
-    get_quote: Optional[Callable[..., Any]] = None,
-) -> Dict[str, Any]:
-    now_dt = _parse_tadawul_now_utc(now_utc)
-    now_ast = now_dt.astimezone(TADAWUL_AST)
-    market_open = _is_tadawul_session_open(now_ast)
-    past_entry_cutoff = now_ast.time() > TADAWUL_ENTRY_CUTOFF_AST
-
-    snapshot_map: Dict[str, Dict[str, Any]] = {}
-    if snapshot_path is not None and snapshot_path.exists():
-        snap_data = json.loads(snapshot_path.read_text(encoding="utf-8"))
-        for row in snap_data.get("items") or []:
-            sym = str(row.get("symbol") or "").replace(".SR", "").strip()
-            if sym:
-                snapshot_map[sym] = row
-
-    watchlist = _read_tadawul_watchlist(watchlist_path)
-    bars_map = bars_by_symbol or {}
-    results: List[Dict[str, Any]] = []
-    eligible_symbols: List[str] = []
-
-    for item in watchlist:
-        symbol = item["symbol"]
-        yahoo_symbol = item["yahoo_symbol"]
-        name = item["name"]
-
-        quote_record: Dict[str, Any] = {}
-        fetch_error: Optional[str] = None
-
-        if symbol in snapshot_map:
-            quote_record = dict(snapshot_map[symbol])
-        elif _TADAWUL_FETCH_MOD is not None and hasattr(_TADAWUL_FETCH_MOD, "fetch_yahoo_quote"):
-            kwargs: Dict[str, Any] = {}
-            if get_quote is not None:
-                kwargs["get"] = get_quote
-            try:
-                fetched = _TADAWUL_FETCH_MOD.fetch_yahoo_quote(yahoo_symbol, symbol, name, **kwargs)
-                if isinstance(fetched, dict):
-                    quote_record = dict(fetched)
-            except Exception as exc:
-                fetch_error = str(exc)
-
-        price, currency, quote_dt = _extract_tadawul_quote(quote_record)
-        freshness = _check_tadawul_quote_freshness(price, currency, quote_dt, now_dt, now_ast)
-
-        symbol_bars = bars_map.get(symbol) or bars_map.get(yahoo_symbol) or []
-        orb_plan = _evaluate_tadawul_orb(symbol_bars, now_ast)
-
-        is_eligible = (
-            fetch_error is None
-            and freshness["gate_status"] == "PASS"
-            and orb_plan.get("setup_status") == "TRIGGERED"
-            and orb_plan.get("actionability") == "ELIGIBLE"
-        )
-        if is_eligible:
-            eligible_symbols.append(symbol)
-
-        results.append(
-            {
-                "symbol": symbol,
-                "yahoo_symbol": yahoo_symbol,
-                "name": name,
-                "price": price,
-                "currency": currency,
-                "quote_time_utc": quote_dt.isoformat() if quote_dt else None,
-                "quote_time_ast": quote_dt.astimezone(TADAWUL_AST).strftime("%Y-%m-%d %H:%M:%S AST")
-                if quote_dt
-                else None,
-                "error": fetch_error,
-                "freshness": freshness,
-                "orb_1000_1015_ast": orb_plan,
-                "eligible": is_eligible,
-            }
-        )
-
-    return {
-        "scan_type": "tadawul",
-        "checked_at_utc": now_dt.replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "checked_at_ast": now_ast.strftime("%Y-%m-%d %H:%M:%S AST"),
-        "session_window_ast": "Sun-Thu 10:00-15:00 AST",
-        "market_open": market_open,
-        "past_entry_cutoff_1430_ast": past_entry_cutoff,
-        "flat_by_guidance_ast": "14:55 AST",
-        "quote_freshness_limit_minutes": TADAWUL_QUOTE_FRESHNESS_LIMIT_MINUTES,
-        "signal_freshness_limit_minutes": TADAWUL_SIGNAL_FRESHNESS_LIMIT_MINUTES,
-        "watchlist_count": len(results),
-        "eligible_count": len(eligible_symbols),
-        "eligible_symbols": eligible_symbols,
-        "items": results,
-    }
+            if risk_per_share <=
