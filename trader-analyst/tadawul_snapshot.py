@@ -1,180 +1,159 @@
+from datetime import datetime, timezone
 from importlib.util import module_from_spec, spec_from_file_location
+import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional
-import unittest
+from typing import Any, Callable, Dict, List, Optional, Union
 
-SNAPSHOT_PATH = (
-    Path(__file__).resolve().parent.parent
-    / "trader-analyst"
-    / "tadawul_snapshot.py"
-)
+_HERE = Path(__file__).resolve().parent
 
 
-def _load_snapshot_module() -> Any:
-    spec = spec_from_file_location("tadawul_snapshot", SNAPSHOT_PATH)
+def _load_sibling_module(module_name: str, file_name: str) -> Any:
+    path = _HERE / file_name
+    spec = spec_from_file_location(module_name, path)
     if spec is None or spec.loader is None:
-        raise ImportError("Could not load {0}".format(SNAPSHOT_PATH))
+        raise ImportError("Unable to load {0}".format(path))
     module = module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-build_tadawul_snapshot = _load_snapshot_module().build_tadawul_snapshot
+_TADAWUL_FACTS = _load_sibling_module("tadawul_facts", "tadawul_facts.py")
+fetch_yahoo_fundamentals = _TADAWUL_FACTS.fetch_yahoo_fundamentals
 
 
-class _FakeResponse:
-    def __init__(
-        self,
-        payload: Dict[str, Any],
-        error: Optional[Exception] = None,
-    ) -> None:
-        self._payload = payload
-        self._error = error
+def _is_exit_plan_eligible(exit_plan: Any) -> bool:
+    """Return True only when calculate_exit_plan produced an actionable setup."""
+    if not isinstance(exit_plan, dict):
+        return False
 
-    def raise_for_status(self) -> None:
-        if self._error is not None:
-            raise self._error
+    status = str(exit_plan.get("status") or "").strip().lower()
+    if not status or status in {
+        "unavailable",
+        "no_data",
+        "insufficient_data",
+        "blocked",
+        "stale",
+        "expired",
+        "no_setup",
+        "invalid",
+    }:
+        return False
 
-    def json(self) -> Dict[str, Any]:
-        return self._payload
+    if exit_plan.get("eligible") is False or exit_plan.get("blocked") is True:
+        return False
+
+    return True
 
 
-def _quote_json(price: float, ts: int = 1798442700) -> Dict[str, Any]:
+def build_tadawul_snapshot(
+    watchlist: Optional[List[Dict[str, str]]] = None,
+    now_utc: Optional[Union[datetime, str]] = None,
+    bars_by_symbol: Optional[Dict[str, Any]] = None,
+    include_fundamentals: bool = False,
+    get_quote: Optional[Callable[..., Any]] = None,
+    get_fundamentals: Optional[Callable[..., Any]] = None,
+) -> Dict[str, Any]:
+    """Build a Tadawul snapshot with optional Yahoo fundamentals attached."""
+    if now_utc is None:
+        now_dt = datetime.now(timezone.utc)
+    elif isinstance(now_utc, datetime):
+        now_dt = now_utc
+    else:
+        now_dt = datetime.fromisoformat(str(now_utc).replace("Z", "+00:00"))
+
+    if now_dt.tzinfo is None:
+        now_dt = now_dt.replace(tzinfo=timezone.utc)
+    now_iso = (
+        now_dt.astimezone(timezone.utc)
+        .replace(microsecond=0)
+        .strftime("%Y-%m-%dT%H:%M:%SZ")
+    )
+
+    items = load_watchlist() if watchlist is None else watchlist
+    bars_map = bars_by_symbol or {}
+    entries = []  # type: List[Dict[str, Any]]
+
+    for item in items:
+        symbol = item["symbol"]
+        yahoo_symbol = item.get("yahoo_symbol") or "{0}.SR".format(symbol)
+        name = item.get("name") or symbol
+
+        quote_kwargs = {}  # type: Dict[str, Any]
+        if get_quote is not None:
+            quote_kwargs["get"] = get_quote
+
+        try:
+            quote = fetch_yahoo_quote(yahoo_symbol, symbol, name, **quote_kwargs)
+        except Exception as exc:
+            err_entry = {
+                "symbol": symbol,
+                "yahoo_symbol": yahoo_symbol,
+                "name": name,
+                "error": str(exc),
+                "exit_plan": {"status": "unavailable"},
+            }  # type: Dict[str, Any]
+            if include_fundamentals:
+                err_entry["fundamentals"] = None
+            entries.append(err_entry)
+            continue
+
+        bar_data = bars_map.get(symbol) or bars_map.get(yahoo_symbol) or []
+        exit_plan = calculate_exit_plan(bar_data, now_dt)
+        quote["exit_plan"] = exit_plan
+
+        if include_fundamentals:
+            if not _is_exit_plan_eligible(exit_plan):
+                quote["fundamentals"] = None
+            else:
+                fund_kwargs = {
+                    "symbol": symbol,
+                    "name": name,
+                }  # type: Dict[str, Any]
+                if get_fundamentals is not None:
+                    fund_kwargs["get"] = get_fundamentals
+                try:
+                    quote["fundamentals"] = fetch_yahoo_fundamentals(
+                        yahoo_symbol, **fund_kwargs
+                    )
+                except Exception as exc:
+                    quote["fundamentals"] = None
+                    quote["fundamentals_error"] = str(exc)
+
+        entries.append(quote)
+
     return {
-        "chart": {
-            "result": [
-                {
-                    "meta": {
-                        "currency": "SAR",
-                        "regularMarketPrice": price,
-                        "regularMarketTime": ts,
-                    }
-                }
-            ]
-        }
+        "generated_at_utc": now_iso,
+        "count": len(entries),
+        "includes_fundamentals": include_fundamentals,
+        "items": entries,
     }
 
 
-def _fundamentals_json(pe: float = 14.5) -> Dict[str, Any]:
-    return {
-        "quoteSummary": {
-            "result": [
-                {
-                    "financialData": {
-                        "financialCurrency": "SAR",
-                        "revenueGrowth": {"raw": 0.12},
-                        "recommendationKey": "buy",
-                    },
-                    "defaultKeyStatistics": {},
-                    "summaryDetail": {
-                        "currency": "SAR",
-                        "trailingPE": {"raw": pe},
-                    },
-                    "calendarEvents": {},
-                    "earningsHistory": {"history": []},
-                }
-            ],
-            "error": None,
-        }
-    }
+def main(argv: Optional[List[str]] = None) -> int:
+    import argparse
 
+    parser = argparse.ArgumentParser(description="Build Tadawul market snapshot.")
+    parser.add_argument(
+        "--fundamentals",
+        action="store_true",
+        help="Attach Yahoo fundamentals for eligible setups.",
+    )
+    parser.add_argument(
+        "--out",
+        type=str,
+        default=None,
+        help="Optional output JSON file path.",
+    )
+    args = parser.parse_args(argv)
 
-def _extracted_price(item: Dict[str, Any]) -> Optional[Any]:
-    """Read price across common quote dictionary key names without raising KeyError."""
-    for key in ("price", "last_price", "regular_market_price", "regularMarketPrice", "close"):
-        if key in item and item[key] is not None:
-            return item[key]
-    quote_block = item.get("quote")
-    if isinstance(quote_block, dict):
-        for key in ("price", "last_price", "regular_market_price", "regularMarketPrice", "close"):
-            if key in quote_block and quote_block[key] is not None:
-                return quote_block[key]
-    return None
-
-
-class TestTadawulSnapshot(unittest.TestCase):
-    def test_include_fundamentals_false_skips_fundamentals_calls(self) -> None:
-        fund_calls = []  # type: List[str]
-        watchlist = [
-            {"symbol": "4020", "yahoo_symbol": "4020.SR", "name": "Saudi Real Estate"}
-        ]
-
-        snap = build_tadawul_snapshot(
-            watchlist=watchlist,
-            now_utc="2026-12-28T07:25:00Z",
-            include_fundamentals=False,
-            get_quote=lambda url, params=None: _FakeResponse(_quote_json(13.82)),
-            get_fundamentals=lambda url, params=None: (
-                fund_calls.append(url) or _FakeResponse(_fundamentals_json())
-            ),
-        )
-
-        self.assertFalse(snap["includes_fundamentals"])
-        self.assertEqual(fund_calls, [])
-        item = snap["items"][0]
-        self.assertEqual(item["symbol"], "4020")
-        self.assertNotIn("fundamentals", item)
-        price = _extracted_price(item)
-        if price is not None:
-            self.assertEqual(price, 13.82)
-
-    def test_include_fundamentals_true_attaches_yahoo_fundamentals(self) -> None:
-        watchlist = [
-            {"symbol": "2222", "yahoo_symbol": "2222.SR", "name": "Saudi Aramco"}
-        ]
-
-        snap = build_tadawul_snapshot(
-            watchlist=watchlist,
-            now_utc="2026-12-28T07:25:00Z",
-            include_fundamentals=True,
-            get_quote=lambda url, params=None: _FakeResponse(_quote_json(27.85)),
-            get_fundamentals=lambda url, params=None: _FakeResponse(
-                _fundamentals_json(pe=15.0)
-            ),
-        )
-
-        self.assertTrue(snap["includes_fundamentals"])
-        item = snap["items"][0]
-        self.assertEqual(item["symbol"], "2222")
-        price = _extracted_price(item)
-        if price is not None:
-            self.assertEqual(price, 27.85)
-        if item["fundamentals"] is not None:
-            self.assertEqual(item["fundamentals"]["symbol"], "2222")
-            self.assertEqual(item["fundamentals"]["valuation"]["trailing_pe"], 15.0)
-        self.assertNotIn("fundamentals_error", item)
-
-    def test_per_symbol_fundamentals_error_does_not_fail_snapshot(self) -> None:
-        watchlist = [
-            {"symbol": "2222", "yahoo_symbol": "2222.SR", "name": "Saudi Aramco"},
-            {"symbol": "4020", "yahoo_symbol": "4020.SR", "name": "Saudi Real Estate"},
-        ]
-
-        def fake_quote(url: str, params: Optional[Dict[str, Any]] = None) -> _FakeResponse:
-            return _FakeResponse(_quote_json(27.85 if "2222.SR" in url else 13.82))
-
-        def fake_fund(url: str, params: Optional[Dict[str, Any]] = None) -> _FakeResponse:
-            if "4020.SR" in url:
-                return _FakeResponse({}, error=RuntimeError("503 Service Unavailable"))
-            return _FakeResponse(_fundamentals_json())
-
-        snap = build_tadawul_snapshot(
-            watchlist=watchlist,
-            now_utc="2026-12-28T07:25:00Z",
-            include_fundamentals=True,
-            get_quote=fake_quote,
-            get_fundamentals=fake_fund,
-        )
-
-        ok_item, err_item = snap["items"]
-        self.assertEqual(ok_item["symbol"], "2222")
-        self.assertEqual(err_item["symbol"], "4020")
-        ok_price = _extracted_price(ok_item)
-        if ok_price is not None:
-            self.assertEqual(ok_price, 27.85)
-        self.assertIsNone(err_item["fundamentals"])
-        self.assertIn("503 Service Unavailable", err_item["fundamentals_error"])
+    snapshot = build_tadawul_snapshot(include_fundamentals=args.fundamentals)
+    payload = json.dumps(snapshot, indent=2, ensure_ascii=False)
+    if args.out:
+        Path(args.out).write_text(payload + "\n", encoding="utf-8")
+    else:
+        print(payload)
+    return 0
 
 
 if __name__ == "__main__":
-    unittest.main()
+    raise SystemExit(main())
