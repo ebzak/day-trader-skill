@@ -85,15 +85,32 @@ def _default_http_get(url, timeout=20):
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _extract_payload(raw_payload):
+    if hasattr(raw_payload, "json") and callable(raw_payload.json):
+        return raw_payload.json()
+    if hasattr(raw_payload, "text"):
+        text = raw_payload.text() if callable(raw_payload.text) else raw_payload.text
+        return json.loads(text)
+    if hasattr(raw_payload, "read") and callable(raw_payload.read):
+        data = raw_payload.read()
+        if isinstance(data, bytes):
+            data = data.decode("utf-8")
+        return json.loads(data) if isinstance(data, str) else data
+    if isinstance(raw_payload, (bytes, str)):
+        return json.loads(raw_payload)
+    return raw_payload
+
+
 def fetch_chart_json(yahoo_symbol, interval="5m", range_str="1d", get=None):
     url = (
         f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_symbol}"
         f"?interval={interval}&range={range_str}&includePrePost=false"
     )
     fetcher = get or _default_http_get
-    payload = fetcher(url)
-    if isinstance(payload, (bytes, str)):
-        return json.loads(payload)
+    raw_payload = fetcher(url)
+    payload = _extract_payload(raw_payload)
+    if not isinstance(payload, dict):
+        raise ValueError(f"unexpected chart payload type for {yahoo_symbol}: {type(payload).__name__}")
     return payload
 
 
@@ -163,6 +180,8 @@ def _normalize_bar(bar):
 
 
 def parse_bars(chart_payload):
+    if not isinstance(chart_payload, dict):
+        return [], None
     result = ((chart_payload.get("chart") or {}).get("result") or [None])[0]
     if not isinstance(result, dict):
         return [], None
@@ -194,39 +213,53 @@ def parse_bars(chart_payload):
 
 
 def calculate_exit_plan(bars, now=None):
-    now = now or datetime.now(timezone.utc)
-    if now.tzinfo is None:
-        now = now.replace(tzinfo=timezone.utc)
-    now_ast = now.astimezone(AST)
-    today_ast = now_ast.date()
-    session_status = get_session_status(now)
-
-    if session_status == "weekend_closed":
-        return {
-            "status": "market_closed",
-            "detail": "Tadawul is closed on weekends (normal session is Sunday-Thursday, 10:00-15:00 AST).",
-        }
-
-    if session_status == "pre_open":
-        return {
-            "status": "waiting",
-            "detail": "Waiting for the Tadawul session to open at 10:00 AST.",
-        }
-
     normalized_bars = []
     for raw in bars or []:
         norm = _normalize_bar(raw)
         if norm is not None:
             normalized_bars.append(norm)
 
+    if not normalized_bars:
+        return {
+            "status": "no_data",
+            "detail": "No completed 5-minute Tadawul bars returned yet for today's session.",
+        }
+
+    normalized_bars.sort(key=lambda b: b["dt_ast"])
+
+    explicit_now = now is not None
+    ref_now = now or datetime.now(timezone.utc)
+    if ref_now.tzinfo is None:
+        ref_now = ref_now.replace(tzinfo=timezone.utc)
+    now_ast = ref_now.astimezone(AST)
+
+    if explicit_now:
+        session_status = get_session_status(ref_now)
+        if session_status == "weekend_closed":
+            return {
+                "status": "market_closed",
+                "detail": "Tadawul is closed on weekends (normal session is Sunday-Thursday, 10:00-15:00 AST).",
+            }
+        if session_status == "pre_open":
+            return {
+                "status": "waiting",
+                "detail": "Waiting for the Tadawul session to open at 10:00 AST.",
+            }
+
+    target_date = now_ast.date()
+    today_matches = [b for b in normalized_bars if b["date_ast"] == target_date]
+    if not today_matches and not explicit_now:
+        target_date = normalized_bars[-1]["date_ast"]
+        now_ast = normalized_bars[-1]["dt_ast"]
+
+    # Exclude bars starting at or after now_ast so an in-progress bar does not count as closed
     session_bars = [
         b
         for b in normalized_bars
-        if b["date_ast"] == today_ast
+        if b["date_ast"] == target_date
         and MARKET_OPEN <= b["hm_ast"] < MARKET_CLOSE
-        and b["dt_ast"] <= now_ast
+        and b["dt_ast"] < now_ast
     ]
-    session_bars.sort(key=lambda b: b["dt_ast"])
 
     if not session_bars:
         return {
@@ -235,7 +268,7 @@ def calculate_exit_plan(bars, now=None):
         }
 
     opening_bars = [b for b in session_bars if MARKET_OPEN <= b["hm_ast"] < FIRST_BAR_END]
-    if (now_ast.hour, now_ast.minute) < FIRST_BAR_END or len(opening_bars) < 3:
+    if len(opening_bars) < 3 or (now_ast.hour, now_ast.minute) < FIRST_BAR_END:
         return {
             "status": "waiting",
             "detail": "Waiting for the first 15-minute opening range (10:00-10:15 AST) to complete.",
@@ -244,6 +277,7 @@ def calculate_exit_plan(bars, now=None):
     or_high = max(b["high"] for b in opening_bars)
     or_low = min(b["low"] for b in opening_bars)
     or_mid = (or_high + or_low) / 2.0
+    opening_range = {"high": round(or_high, 4), "low": round(or_low, 4)}
 
     trigger_bar = None
     for b in session_bars:
@@ -255,17 +289,17 @@ def calculate_exit_plan(bars, now=None):
             trigger_bar = b
             break
 
-    opening_range = {"high": round(or_high, 4), "low": round(or_low, 4)}
-
     if trigger_bar is None:
         if (now_ast.hour, now_ast.minute) > LAST_ENTRY:
-            detail = "No 5-minute close above the opening-range high occurred before the 14:30 AST entry cutoff."
-        else:
-            detail = "No completed 5-minute bar has closed above the opening-range high yet."
+            return {
+                "status": "expired",
+                "opening_range": opening_range,
+                "detail": "No 5-minute close above the opening-range high occurred before the 14:30 AST entry cutoff.",
+            }
         return {
             "status": "no_trigger",
             "opening_range": opening_range,
-            "detail": detail,
+            "detail": "No completed 5-minute bar has closed above the opening-range high yet.",
         }
 
     entry = trigger_bar["close"]
