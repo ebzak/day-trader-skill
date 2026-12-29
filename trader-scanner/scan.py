@@ -325,3 +325,8 @@ def _evaluate_tadawul_orb(
         if entry_price > orb_high:
             risk_per_share = entry_price - stop_price
             if risk_per_share <=0:
+return {
+                    "setup_status": "NO_SETUP",
+                    "reason": "Invalid risk per share (entry <= stop).",
+                }
+            target_2r = round(entry_price + 2.0 * risk_per_share, 4)
