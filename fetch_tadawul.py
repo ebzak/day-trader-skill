@@ -360,7 +360,11 @@ def calculate_exit_plan(bars, now=None):
         for b in normalized_bars
         if b["date_ast"] == target_date
         and MARKET_OPEN <= b["hm_ast"] < MARKET_CLOSE
-        and (b["dt_ast"] <= now_ast if b["date_ast"] == now_ast.date() else b["hm_ast"] <= (now_ast.hour, now_ast.minute))
+        and (
+            b["dt_ast"] <= now_ast
+            if b["date_ast"] == now_ast.date()
+            else b["hm_ast"] <= (now_ast.hour, now_ast.minute)
+        )
     ]
 
     if not session_bars:
@@ -502,6 +506,41 @@ def main():
             quote = fetch_yahoo_quote(yahoo_symbol, symbol, name, now=run_time)
             quotes.append(quote)
             plan_status = quote["exit_plan"].get("status", "unknown")
-            quote_ast = datetime.fromisoformat(quote["quote_time_utc"].replace("Z", "+00:00")).astimezone(AST).strftime("%m-%d %H:%M AST")
+            quote_ast = (
+                datetime.fromisoformat(quote["quote_time_utc"].replace("Z", "+00:00"))
+                .astimezone(AST)
+                .strftime("%m-%d %H:%M AST")
+            )
             if off_hours:
-                print(f"OK {yahoo_symbol}: {quote
+                print(
+                    f"OK {yahoo_symbol}: {quote['price']} {quote['currency']} "
+                    f"(close/last {quote_ast}, plan={plan_status})"
+                )
+            else:
+                print(
+                    f"OK {yahoo_symbol}: {quote['price']} {quote['currency']} "
+                    f"({quote_ast}, plan={plan_status})"
+                )
+        except (HTTPError, URLError, TimeoutError, ValueError, KeyError, json.JSONDecodeError) as exc:
+            msg = f"{yahoo_symbol}: {exc}"
+            errors.append(msg)
+            print(f"WARN Unavailable {msg}", file=sys.stderr)
+
+    if not quotes:
+        print("ERROR: No valid Tadawul quotes retrieved from Yahoo Finance.", file=sys.stderr)
+        sys.exit(1)
+
+    snapshot = {
+        "source": "Yahoo Finance",
+        "session_status": session_status,
+        "updated_at_utc": to_utc_z(run_time),
+        "quotes": quotes,
+    }
+    SNAPSHOT_PATH.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+
+    mode_note = "off-hours last-close snapshot" if off_hours else "active session snapshot"
+    print(f"Saved {len(quotes)} quotes ({session_status}, {mode_note}) at {run_ast_str}; errors={len(errors)}")
+
+
+if __name__ == "__main__":
+    main()
