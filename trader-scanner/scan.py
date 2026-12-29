@@ -4,9 +4,8 @@ import json
 import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
-from zoneinfo import ZoneInfo
-
-TADAWUL_AST = ZoneInfo("Asia/Riyadh")
+from datetime import timezone, timedelta
+TADAWUL_AST = timezone(timedelta(hours=3))
 TADAWUL_QUOTE_FRESHNESS_LIMIT_MINUTES = 45
 TADAWUL_SIGNAL_FRESHNESS_LIMIT_MINUTES = 30
 TADAWUL_MARKET_OPEN = dt.time(10, 0)
