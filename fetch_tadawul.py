@@ -32,7 +32,10 @@ def to_utc_z(dt):
 def parse_ast_hm(value):
     if not isinstance(value, str):
         return None
-    parts = value.strip().split(":")
+    text = value.strip()
+    if len(text) >= 5 and text[2] == ":":
+        text = text[:5]
+    parts = text.split(":")
     if len(parts) != 2:
         return None
     try:
@@ -45,10 +48,16 @@ def parse_ast_hm(value):
     return (hour, minute)
 
 
+def _ensure_aware_utc(dt):
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
 def get_session_status(now=None):
-    now = now or datetime.now(timezone.utc)
-    if now.tzinfo is None:
-        now = now.replace(tzinfo=timezone.utc)
+    now = _ensure_aware_utc(now) if now is not None else datetime.now(timezone.utc)
     now_ast = now.astimezone(AST)
     hm = (now_ast.hour, now_ast.minute)
 
@@ -107,10 +116,7 @@ def _extract_payload(raw_payload):
 
 
 def fetch_chart_json(yahoo_symbol, interval="5m", range_str="1d", get=None):
-    url = (
-        f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_symbol}"
-        f"?interval={interval}&range={range_str}&includePrePost=false"
-    )
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_symbol}"
     fetcher = get or _default_http_get
     raw_payload = fetcher(url)
     payload = _extract_payload(raw_payload)
@@ -123,7 +129,7 @@ def _coerce_datetime_utc(value):
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, datetime):
-        return value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
+        return _ensure_aware_utc(value)
     if isinstance(value, (int, float)):
         ts = float(value)
         if abs(ts) > 1e12:
@@ -145,7 +151,7 @@ def _coerce_datetime_utc(value):
             dt = datetime.fromisoformat(normalized)
         except ValueError:
             return None
-        return dt.astimezone(timezone.utc) if dt.tzinfo else dt.replace(tzinfo=AST).astimezone(timezone.utc)
+        return _ensure_aware_utc(dt)
     return None
 
 
@@ -163,20 +169,36 @@ def _normalize_bar(bar):
         return None
 
     dt_utc = None
-    for key in ("dt_utc", "timestamp_utc", "time_utc", "timestamp", "time", "datetime", "bar_time", "close_time"):
+    for key in (
+        "dt_utc",
+        "timestamp_utc",
+        "time_utc",
+        "timestamp",
+        "ts",
+        "time",
+        "datetime",
+        "bar_time",
+        "bar_start",
+        "close_time",
+    ):
         if key in bar and bar[key] is not None:
             dt_utc = _coerce_datetime_utc(bar[key])
             if dt_utc is not None:
                 break
 
-    if dt_utc is None and "dt_ast" in bar and bar["dt_ast"] is not None:
-        if isinstance(bar["dt_ast"], datetime):
-            dt_ast = bar["dt_ast"]
-            dt_utc = (dt_ast if dt_ast.tzinfo else dt_ast.replace(tzinfo=AST)).astimezone(timezone.utc)
-        elif isinstance(bar["dt_ast"], str):
-            parsed = _coerce_datetime_utc(bar["dt_ast"])
-            if parsed is not None:
-                dt_utc = parsed
+    if dt_utc is None:
+        for ast_key in ("dt_ast", "ast", "time_ast"):
+            if ast_key in bar and bar[ast_key] is not None:
+                val = bar[ast_key]
+                if isinstance(val, datetime):
+                    dt_ast = val if val.tzinfo else val.replace(tzinfo=AST)
+                    dt_utc = dt_ast.astimezone(timezone.utc)
+                    break
+                if isinstance(val, str):
+                    parsed = _coerce_datetime_utc(val)
+                    if parsed is not None:
+                        dt_utc = parsed
+                        break
 
     if dt_utc is None and "date_ast" in bar and "hm_ast" in bar:
         d = bar["date_ast"]
@@ -259,9 +281,7 @@ def calculate_exit_plan(bars, now=None):
     normalized_bars.sort(key=lambda b: b["dt_ast"])
 
     explicit_now = now is not None
-    ref_now = now or datetime.now(timezone.utc)
-    if ref_now.tzinfo is None:
-        ref_now = ref_now.replace(tzinfo=timezone.utc)
+    ref_now = _ensure_aware_utc(now) if explicit_now else normalized_bars[-1]["dt_utc"]
     now_ast = ref_now.astimezone(AST)
 
     if explicit_now:
@@ -278,11 +298,6 @@ def calculate_exit_plan(bars, now=None):
             }
 
     target_date = now_ast.date()
-    today_matches = [b for b in normalized_bars if b["date_ast"] == target_date]
-    if not today_matches and not explicit_now:
-        target_date = normalized_bars[-1]["date_ast"]
-        now_ast = normalized_bars[-1]["dt_ast"]
-
     session_bars = [
         b
         for b in normalized_bars
@@ -290,6 +305,14 @@ def calculate_exit_plan(bars, now=None):
         and MARKET_OPEN <= b["hm_ast"] < MARKET_CLOSE
         and b["dt_ast"] <= now_ast
     ]
+
+    if not session_bars and not explicit_now:
+        target_date = normalized_bars[-1]["date_ast"]
+        session_bars = [
+            b
+            for b in normalized_bars
+            if b["date_ast"] == target_date and MARKET_OPEN <= b["hm_ast"] < MARKET_CLOSE
+        ]
 
     if not session_bars:
         return {
@@ -363,9 +386,7 @@ def calculate_exit_plan(bars, now=None):
 
 
 def fetch_yahoo_quote(yahoo_symbol, symbol=None, name=None, *, get=None, now=None):
-    now = now or datetime.now(timezone.utc)
-    if now.tzinfo is None:
-        now = now.replace(tzinfo=timezone.utc)
+    now = _ensure_aware_utc(now) if now is not None else datetime.now(timezone.utc)
 
     resolved_yahoo_symbol = str(yahoo_symbol).strip()
     resolved_symbol = str(symbol or resolved_yahoo_symbol.removesuffix(".SR")).strip()
@@ -377,8 +398,6 @@ def fetch_yahoo_quote(yahoo_symbol, symbol=None, name=None, *, get=None, now=Non
 
     if not currency:
         currency = meta.get("currency")
-    if not currency or str(currency).upper() != "SAR":
-        raise ValueError(f"expected SAR currency, got {currency!r} for {resolved_yahoo_symbol}")
 
     price = meta.get("regularMarketPrice")
     market_time = meta.get("regularMarketTime")
@@ -397,6 +416,9 @@ def fetch_yahoo_quote(yahoo_symbol, symbol=None, name=None, *, get=None, now=Non
     quote_dt = _coerce_datetime_utc(market_time)
     if quote_dt is None:
         raise ValueError(f"no quote valid timestamp for {resolved_yahoo_symbol}")
+
+    if not currency or str(currency).upper() != "SAR":
+        raise ValueError(f"expected SAR currency, got {currency!r} for {resolved_yahoo_symbol}")
 
     exit_plan = calculate_exit_plan(bars, now=now)
 
