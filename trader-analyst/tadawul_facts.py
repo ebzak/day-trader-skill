@@ -1,9 +1,7 @@
-from __future__ import annotations
-
 from datetime import datetime, timezone
 import json
 import sys
-from typing import Any, Callable
+from typing import Any, Callable, Dict, List, Optional, Tuple
 import urllib.parse
 import urllib.request
 
@@ -17,13 +15,13 @@ DEFAULT_MODULES = (
     "earningsHistory",
     "calendarEvents",
     "summaryDetail",
-)
+)  # type: Tuple[str, ...]
 
 
-def _default_http_get(url: str, params: dict[str, Any] | None = None) -> Any:
+def _default_http_get(url: str, params: Optional[Dict[str, Any]] = None) -> Any:
     if params:
         sep = "&" if "?" in url else "?"
-        url = f"{url}{sep}{urllib.parse.urlencode(params)}"
+        url = "{0}{1}{2}".format(url, sep, urllib.parse.urlencode(params))
     req = urllib.request.Request(
         url,
         headers={
@@ -34,7 +32,7 @@ def _default_http_get(url: str, params: dict[str, Any] | None = None) -> Any:
     with urllib.request.urlopen(req, timeout=15) as resp:
         status = getattr(resp, "status", 200)
         if status and status >= 400:
-            raise RuntimeError(f"HTTP {status} for {url}")
+            raise RuntimeError("HTTP {0} for {1}".format(status, url))
         raw = resp.read().decode("utf-8")
 
     class _JsonResponse:
@@ -47,7 +45,7 @@ def _default_http_get(url: str, params: dict[str, Any] | None = None) -> Any:
     return _JsonResponse()
 
 
-def _unwrap_num(value: Any) -> float | None:
+def _unwrap_num(value: Any) -> Optional[float]:
     """Extract numeric value from Yahoo's {'raw': 12.3, 'fmt': ...} or plain number."""
     if value is None:
         return None
@@ -63,7 +61,7 @@ def _unwrap_num(value: Any) -> float | None:
         return None
 
 
-def _unwrap_iso_date(value: Any) -> str | None:
+def _unwrap_iso_date(value: Any) -> Optional[str]:
     if value is None:
         return None
     if isinstance(value, dict):
@@ -77,7 +75,7 @@ def _unwrap_iso_date(value: Any) -> str | None:
     return str(value)
 
 
-def _format_pct(ratio: float | None) -> float | None:
+def _format_pct(ratio: Optional[float]) -> Optional[float]:
     if ratio is None:
         return None
     return round(ratio * 100.0, 2)
@@ -85,11 +83,11 @@ def _format_pct(ratio: float | None) -> float | None:
 
 def fetch_yahoo_fundamentals(
     yahoo_symbol: str,
-    symbol: str | None = None,
-    name: str | None = None,
+    symbol: Optional[str] = None,
+    name: Optional[str] = None,
     get: Callable[..., Any] = _default_http_get,
-    modules: tuple[str, ...] = DEFAULT_MODULES,
-) -> dict[str, Any]:
+    modules: Tuple[str, ...] = DEFAULT_MODULES,
+) -> Dict[str, Any]:
     """Fetch Tadawul earnings, valuation, and analyst data from Yahoo Finance."""
     resolved_symbol = symbol or yahoo_symbol.replace(".SR", "")
     url = YAHOO_QUOTE_SUMMARY_URL.format(symbol=yahoo_symbol)
@@ -108,11 +106,11 @@ def fetch_yahoo_fundamentals(
     if quote_summary.get("error"):
         err = quote_summary["error"]
         msg = err.get("description") if isinstance(err, dict) else str(err)
-        raise ValueError(f"yahoo fundamentals error for {yahoo_symbol}: {msg}")
+        raise ValueError("yahoo fundamentals error for {0}: {1}".format(yahoo_symbol, msg))
 
     results = quote_summary.get("result") or []
     if not results:
-        raise ValueError(f"no fundamentals data returned for {yahoo_symbol}")
+        raise ValueError("no fundamentals data returned for {0}".format(yahoo_symbol))
 
     data = results[0] or {}
     fin = data.get("financialData") or {}
@@ -123,7 +121,7 @@ def fetch_yahoo_fundamentals(
 
     currency = fin.get("financialCurrency") or summary.get("currency") or "SAR"
 
-    quarters: list[dict[str, Any]] = []
+    quarters = []  # type: List[Dict[str, Any]]
     for item in earnings_hist_raw:
         if not isinstance(item, dict):
             continue
@@ -188,45 +186,45 @@ def fetch_yahoo_fundamentals(
     }
 
 
-def summarize_tadawul_analyst(report: dict[str, Any]) -> str:
+def summarize_tadawul_analyst(report: Dict[str, Any]) -> str:
     """Render a concise earnings/analyst summary for a Tadawul ticker."""
-    ticker = f"{report.get('symbol')} ({report.get('yahoo_symbol')})"
+    ticker = "{0} ({1})".format(report.get("symbol"), report.get("yahoo_symbol"))
     name = report.get("name") or ""
     ccy = report.get("currency") or "SAR"
     prof = report.get("profitability") or {}
     val = report.get("valuation") or {}
     analyst = report.get("analyst_view") or {}
 
-    lines = [f"Tadawul Analyst Summary: {ticker} - {name}".rstrip(" -")]
+    lines = ["Tadawul Analyst Summary: {0} - {1}".format(ticker, name).rstrip(" -")]
 
-    growth_parts = []
+    growth_parts = []  # type: List[str]
     if prof.get("revenue_growth_pct") is not None:
-        growth_parts.append(f"Rev growth: {prof['revenue_growth_pct']:+.2f}%")
+        growth_parts.append("Rev growth: {0:+.2f}%".format(prof["revenue_growth_pct"]))
     if prof.get("earnings_growth_pct") is not None:
-        growth_parts.append(f"Earnings growth: {prof['earnings_growth_pct']:+.2f}%")
+        growth_parts.append("Earnings growth: {0:+.2f}%".format(prof["earnings_growth_pct"]))
     if prof.get("profit_margin_pct") is not None:
-        growth_parts.append(f"Net margin: {prof['profit_margin_pct']:.2f}%")
+        growth_parts.append("Net margin: {0:.2f}%".format(prof["profit_margin_pct"]))
     if growth_parts:
         lines.append("Growth & Margins: " + " | ".join(growth_parts))
 
-    val_parts = []
+    val_parts = []  # type: List[str]
     if val.get("current_price") is not None:
-        val_parts.append(f"Price: {val['current_price']:.2f} {ccy}")
+        val_parts.append("Price: {0:.2f} {1}".format(val["current_price"], ccy))
     if val.get("trailing_pe") is not None:
-        val_parts.append(f"Trailing P/E: {val['trailing_pe']:.2f}")
+        val_parts.append("Trailing P/E: {0:.2f}".format(val["trailing_pe"]))
     if val.get("forward_pe") is not None:
-        val_parts.append(f"Forward P/E: {val['forward_pe']:.2f}")
+        val_parts.append("Forward P/E: {0:.2f}".format(val["forward_pe"]))
     if val_parts:
         lines.append("Valuation: " + " | ".join(val_parts))
 
-    target_parts = []
+    target_parts = []  # type: List[str]
     if analyst.get("recommendation_key"):
-        target_parts.append(f"Consensus: {analyst['recommendation_key']}")
+        target_parts.append("Consensus: {0}".format(analyst["recommendation_key"]))
     if analyst.get("target_mean") is not None:
-        target_parts.append(f"Target mean: {analyst['target_mean']:.2f} {ccy}")
+        target_parts.append("Target mean: {0:.2f} {1}".format(analyst["target_mean"], ccy))
     if analyst.get("next_earnings_dates"):
         target_parts.append(
-            f"Next earnings: {', '.join(analyst['next_earnings_dates'])}"
+            "Next earnings: {0}".format(", ".join(analyst["next_earnings_dates"]))
         )
     if target_parts:
         lines.append("Street & Calendar: " + " | ".join(target_parts))
@@ -236,14 +234,17 @@ def summarize_tadawul_analyst(report: dict[str, Any]) -> str:
         latest = quarters[-1]
         if latest.get("eps_actual") is not None or latest.get("eps_estimate") is not None:
             lines.append(
-                f"Latest EPS ({latest.get('quarter') or 'quarter'}): "
-                f"actual={latest.get('eps_actual')} vs est={latest.get('eps_estimate')}"
+                "Latest EPS ({0}): actual={1} vs est={2}".format(
+                    latest.get("quarter") or "quarter",
+                    latest.get("eps_actual"),
+                    latest.get("eps_estimate"),
+                )
             )
 
     return "\n".join(lines)
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: Optional[List[str]] = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if not args:
         print("Usage: python trader-analyst/tadawul_facts.py <SYMBOL.SR> [--json]")
@@ -257,7 +258,7 @@ def main(argv: list[str] | None = None) -> int:
 
     yahoo_symbol = positional[0].upper()
     if not yahoo_symbol.endswith(".SR"):
-        yahoo_symbol = f"{yahoo_symbol}.SR"
+        yahoo_symbol = "{0}.SR".format(yahoo_symbol)
 
     report = fetch_yahoo_fundamentals(yahoo_symbol)
     if as_json:
