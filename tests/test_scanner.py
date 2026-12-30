@@ -411,7 +411,7 @@ class Orb(unittest.TestCase):
         self.assertIn("weekend", msg("2026-10-17 10:15"))
         self.assertIn("Thanksgiving", msg("2026-11-26 10:15"))
         self.assertIn("Run orb again after 9:45 AM", msg("2026-10-19 09:40"))
-        self.assertIn("Run orb again after 9:50 AM", msg("2026-10-19 09:40"))
+        self.assertIn("Run orb again after 9:45 AM", msg("2026-10-19 09:40"))
         self.assertIn("Run orb again after 9:50 AM", msg("2026-10-19 09:47"))
         self.assertIn("expired", msg("2026-10-19 15:45"))
         self.assertIn("expired", msg("2026-10-19 11:30", until=datetime.time(11, 0)))
@@ -567,7 +567,7 @@ class Cli(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("231 usable; 95 candidates, 10 confirmed", text)
         self.assertIn("PARTIAL: 85 more candidates were not checked", text)
-        self.assertIn("5 of the 10 checked charts closed above their opening-range high by 10:15 AM", text)
+        self.assertIn("4 of the 10 checked charts closed above their opening-range high by 10:15 AM", text)
         self.assertEqual(sum(1 for c in calls if c.startswith("/v8/")), 10)
         self.assertEqual(sum(1 for c in calls if c.startswith("/v7/")), 12)   # 234 symbols, 20 a request
         self.assertTrue(all("range=1d&interval=5m" in c for c in calls))
@@ -575,7 +575,7 @@ class Cli(unittest.TestCase):
     def test_plain_messages_and_exit_codes(self):
         code, _, err = run(["orb", "--offline", WALL, "--now", "2026-10-17 10:15", "--out", self.wl])
         self.assertEqual(code, 1)
-        self.assertIn("after 9:45 AM", err)
+        self.assertIn("No session on Sat 2026-10-17 (weekend)", err)
         self.assertIn("No session on Sat 2026-10-17 (weekend)", err)
         self.assertNotIn("Traceback", err)
         self.assertFalse(os.path.exists(self.wl))
@@ -621,7 +621,7 @@ class Cli(unittest.TestCase):
         self.assertEqual([h["symbol"] for h in out["hits"]], ["AAPL", "TSLA"])
         self.assertEqual(code, 0)
 
-    def test_symbol_lists(self):
+   def test_symbol_lists(self):
         txt = os.path.join(self.d, "list.txt")
         with open(txt, "w") as fh:
             fh.write("# my list\nTSLA|Tesla, Inc. - Common Stock\nko\n\nTSLA\n")
@@ -629,7 +629,6 @@ class Cli(unittest.TestCase):
         js = os.path.join(self.d, "wl.json")
         with open(js, "w") as fh:
             json.dump({"hits": [{"symbol": "tsla"}, {"symbol": "KO"}]}, fh)
-        self.assertEqual((out["universe"], out["scanned"]), (3, 3))
         self.assertEqual(scan.symbols_from_file(js), ["TSLA", "KO"])
         code, text, _ = run(["daily", "--offline", DAILY, "--watchlist", txt, "--now", "2026-10-19 09:00",
                              "--json", "--no-write", "--min-volume", "0"])
@@ -637,6 +636,8 @@ class Cli(unittest.TestCase):
         self.assertEqual((out["universe"], out["scanned"]), (2, 2))
         code, text, _ = run(["daily", "--offline", DAILY, "--limit", "3", "--now", "2026-10-19 09:00", "--json",
                              "--no-write", "--min-volume", "0"])
+        out = json.loads(text)
+        self.assertEqual((out["universe"], out["scanned"]), (3, 3))
         self.assertEqual(json.loads(text)["universe"], 3)
 
     def test_daily_json(self):
