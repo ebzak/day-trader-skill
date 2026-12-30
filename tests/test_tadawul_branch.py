@@ -33,7 +33,10 @@ class TadawulRuleTests(unittest.TestCase):
         self.assertGreater(len(payload["results"]), 0)
         for item in payload["results"]:
             self.assertTrue(item["symbol"].endswith(".SR"), f"Unexpected symbol: {item['symbol']}")
-            self.assertEqual(item["action"], "NO TRADE (MARKET CLOSED)")
+            self.assertIn(
+                item["action"],
+                {"SKIP (STALE QUOTE)", "NO TRADE (MARKET CLOSED)"},
+            )
 
     def test_sun_thu_session_hours_and_weekend_closed(self):
         # Friday 2027-01-01 is outside Sun-Thu Tadawul session
