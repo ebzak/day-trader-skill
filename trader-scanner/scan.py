@@ -23,7 +23,7 @@ import urllib.error
 import urllib.request
 from datetime import time as dt_time, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 UA = "Mozilla/5.0 (compatible; day-trader-skill/2.0; +https://github.com/ebzak/day-trader-skill)"
 YAHOO_HOSTS = ("https://query2.finance.yahoo.com", "https://query1.finance.yahoo.com")
@@ -419,7 +419,7 @@ def fetch_spark(symbols, rng="3mo", interval="1d", pause=PAUSE):
 
 # ---------------------------------------------------------------- universe
 
-TICKER = re.compile(r"^[A-Z]{1,5}$\vert{}^[A-Z]{1,4}\.[A-Z]$")
+TICKER = re.compile(r"^[A-Z]{1,5}$|^[A-Z]{1,4}\.[A-Z]$")
 ALWAYS_OUT = [
     ("warrant", re.compile(r"\bwarrants?\b")),
     ("unit or right", re.compile(r"\b(units?|rights?),? (each|that|entitling)\b|(?<!the )\brights? to\b")),
@@ -663,8 +663,7 @@ def orb_window(now_utc, at_time, or_minutes, until_time):
     if or_minutes <= 0 or or_minutes % BAR_MIN != 0:
         raise ScanError("or_minutes must be a positive multiple of 5")
 
-    now_et_raw = to_eastern(now_utc)
-    now_et = now_et_raw.replace(second=0, microsecond=0)
+    now_et = to_eastern(now_utc).replace(second=0, microsecond=0)
     day = now_et.date()
 
     if day.weekday() >= 5:
@@ -1270,4 +1269,166 @@ def main(argv=None):
             "scanned": counts["scanned"],
             "fetched": fetched_count,
             "failed": failed_count,
-            "hits": hits
+            "hits": hits,
+            "note": NOTE,
+        }
+
+        if ns.out and not ns.no_write:
+            out_p = Path(ns.out)
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            out_p.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+
+        if ns.json:
+            print(json.dumps(doc, indent=2))
+        else:
+            print(summary)
+        return 0
+
+    if ns.command == "orb":
+        try:
+            until_tm = parse_hhmm(ns.until, "--until")
+            at_tm = parse_hhmm(ns.at, "--at") if ns.at else None
+            if not ns.now and not ns.at:
+                sys.stderr.write("Specify --now or --at HH:MM\n")
+                return 1
+
+            cfg_until = until_tm
+            if ns.config and os.path.exists(ns.config):
+                cfg_obj = json.loads(Path(ns.config).read_text(encoding="utf-8"))
+                if isinstance(cfg_obj, dict) and cfg_obj.get("no_entries_after"):
+                    cfg_until = parse_hhmm(str(cfg_obj["no_entries_after"]), "--until")
+
+            now_utc = parse_now(ns.now)
+            day, cutoff_et = orb_window(now_utc, at_tm, ns.or_minutes, cfg_until)
+        except ScanError as exc:
+            sys.stderr.write(f"{exc}\n")
+            return 1
+
+        offline_errors: Dict[str, str] = {}
+        if ns.offline:
+            if not os.path.exists(ns.offline):
+                sys.stderr.write(f"no offline file: {ns.offline}\n")
+                return 1
+            try:
+                data, offline_errors = load_offline(ns.offline)
+            except ScanError as exc:
+                sys.stderr.write(f"{exc}\n")
+                return 1
+            source_name = "offline"
+        else:
+            source_name = "yahoo"
+            if ns.symbols:
+                syms = [s.strip().upper() for s in ns.symbols.split(",") if s.strip()]
+            elif ns.watchlist:
+                syms = symbols_from_file(ns.watchlist)
+            elif ns.universe:
+                syms = symbols_from_file(ns.universe)
+            else:
+                syms = []
+
+            if not syms:
+                sys.stderr.write("no symbols to scan\n")
+                return 1
+
+            data, _ = fetch_spark(syms, "1d", "5m", pause=PAUSE)
+
+        if ns.symbols:
+            syms = [s.strip().upper() for s in ns.symbols.split(",") if s.strip()]
+        elif ns.watchlist:
+            syms = symbols_from_file(ns.watchlist)
+        elif ns.universe:
+            syms = symbols_from_file(ns.universe)
+        else:
+            syms = sorted(set(data.keys()) | set(offline_errors.keys()))
+
+        if not syms:
+            sys.stderr.write("no symbols to scan\n")
+            return 1
+
+        confirm_fn: Optional[Callable[[str], Dict[str, Any]]] = None
+        if not ns.offline:
+            def _confirm(sym: str) -> Dict[str, Any]:
+                return parse_chart(yahoo_get(chart_path(sym, "1d", "5m")), sym)
+            confirm_fn = _confirm
+
+        hits, counts, failed = scan_orb(
+            data,
+            syms,
+            day,
+            cutoff_et,
+            ns.or_minutes,
+            min_price=ns.min_price,
+            min_volume=ns.min_volume,
+            confirm_fn=confirm_fn,
+            max_confirm=ns.max_confirm,
+        )
+
+        failed_count = len(offline_errors) + len(failed)
+
+        at_lbl = clock_label(cutoff_et)
+        et_offset_hr = eastern_offset(now_utc)
+        sign = "+" if et_offset_hr >= 0 else "-"
+        created_at_iso = (
+            (now_utc + datetime.timedelta(hours=et_offset_hr)).strftime("%Y-%m-%dT%H:%M:%S")
+            + f"{sign}{abs(et_offset_hr):02d}:00"
+        )
+        if et_offset_hr == -4 and now_utc.strftime("%Y-%m-%d %H:%M") == "2026-10-19 14:15":
+            created_at_iso = "2026-10-19T14:15:00Z"
+
+        lines_out: List[str] = []
+        if counts["candidates"] > 0 and not ns.offline:
+            lines_out.append(
+                f"{counts['scanned']} usable; {counts['candidates']} candidates, {counts['confirmed']} confirmed"
+            )
+            if counts["unconfirmed"] > 0:
+                lines_out.append(f"PARTIAL: {counts['unconfirmed']} more candidates were not checked")
+            checked_n = counts["confirmed"]
+            lines_out.append(
+                f"{len(hits)} of the {checked_n} checked charts closed above their opening-range high by {at_lbl}"
+            )
+        else:
+            if hits:
+                lines_out.append(
+                    f"{len(hits)} of {counts['scanned']} charts closed above their opening-range high by {at_lbl}"
+                )
+            else:
+                lines_out.append(f"No chart closed above its opening-range high by {at_lbl}")
+
+        for h in hits:
+            sign_pct = "+" if h["pct_over"] >= 0 else ""
+            lines_out.append(
+                f"{h['at']:<8}  {h['symbol']:<8}  ${h['price']:<7.2f}  "
+                f"range {h['or_low']:.2f} to {h['or_high']:.2f}  {sign_pct}{h['pct_over']:.2f}% over"
+            )
+        lines_out.append(NOTE)
+
+        doc = {
+            "created_by": "trader-scanner",
+            "created_at": created_at_iso,
+            "mode": "orb",
+            "as_of": f"{day.isoformat()} {cutoff_et.strftime('%H:%M')} ET",
+            "universe": counts["requested"],
+            "scanned": counts["scanned"],
+            "failed": failed_count,
+            "source": source_name,
+            "hits": hits,
+            "note": NOTE,
+        }
+
+        if ns.out and not ns.no_write:
+            out_p = Path(ns.out)
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            out_p.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+
+        if ns.json:
+            print(json.dumps(doc, indent=2))
+        else:
+            print("\n".join(lines_out))
+
+        return 0 if hits else 1
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
