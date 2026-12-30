@@ -238,6 +238,8 @@ def add_tadawul_subparser(subparsers: argparse._SubParsersAction) -> None:
 # Compatibility layer for legacy tests/test_scanner.py assertions
 # ---------------------------------------------------------------------------
 
+NASDAQ_FILES: Tuple[str, ...] = ("nasdaqlisted.txt", "otherlisted.txt")
+
 
 class ScanError(RuntimeError):
     """Raised when a scanner fetch, parse, or validation step fails."""
@@ -273,22 +275,40 @@ def to_yahoo(symbol: str) -> str:
 
 def spark_path(
     symbols: List[str],
-    interval: str = "5m",
     range_str: str = "1d",
+    interval: str = "5m",
 ) -> str:
     """Build Yahoo Finance spark endpoint path."""
     encoded = ",".join(to_yahoo(s) for s in symbols)
     return f"/v7/finance/spark?symbols={encoded}&range={range_str}&interval={interval}"
 
 
-def eastern_offset(day: dt.date) -> int:
+def eastern_offset(when: dt.date | dt.datetime) -> int:
     """Return US/Eastern UTC offset in hours (-4 during DST, -5 standard time)."""
-    # US DST starts on the second Sunday of March and ends on the first Sunday of November.
-    march_first = dt.date(day.year, 3, 1)
+    if isinstance(when, dt.datetime):
+        # Convert tz-aware datetimes to naive UTC; assume naive datetimes are UTC.
+        if when.tzinfo is not None:
+            when_utc = when.astimezone(timezone.utc).replace(tzinfo=None)
+        else:
+            when_utc = when
+        year = when_utc.year
+        march_first = dt.date(year, 3, 1)
+        dst_start_date = march_first + dt.timedelta(
+            days=(6 - march_first.weekday()) % 7 + 7
+        )
+        nov_first = dt.date(year, 11, 1)
+        dst_end_date = nov_first + dt.timedelta(
+            days=(6 - nov_first.weekday()) % 7
+        )
+        dst_start = dt.datetime.combine(dst_start_date, dt.time(7, 0))
+        dst_end = dt.datetime.combine(dst_end_date, dt.time(6, 0))
+        return -4 if dst_start <= when_utc < dst_end else -5
+
+    march_first = dt.date(when.year, 3, 1)
     dst_start = march_first + dt.timedelta(days=(6 - march_first.weekday()) % 7 + 7)
-    nov_first = dt.date(day.year, 11, 1)
+    nov_first = dt.date(when.year, 11, 1)
     dst_end = nov_first + dt.timedelta(days=(6 - nov_first.weekday()) % 7)
-    return -4 if dst_start <= day < dst_end else -5
+    return -4 if dst_start <= when < dst_end else -5
 
 
 def load_offline(path: str | Path) -> Any:
