@@ -621,7 +621,7 @@ class Cli(unittest.TestCase):
         self.assertEqual([h["symbol"] for h in out["hits"]], ["AAPL", "TSLA"])
         self.assertEqual(code, 0)
 
-   def test_symbol_lists(self):
+    def test_symbol_lists(self):
         txt = os.path.join(self.d, "list.txt")
         with open(txt, "w") as fh:
             fh.write("# my list\nTSLA|Tesla, Inc. - Common Stock\nko\n\nTSLA\n")
