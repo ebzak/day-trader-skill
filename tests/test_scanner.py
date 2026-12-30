@@ -629,7 +629,7 @@ class Cli(unittest.TestCase):
         js = os.path.join(self.d, "wl.json")
         with open(js, "w") as fh:
             json.dump({"hits": [{"symbol": "tsla"}, {"symbol": "KO"}]}, fh)
-       self.assertEqual((out["universe"], out["scanned"]), (3, 3))
+        self.assertEqual((out["universe"], out["scanned"]), (3, 3))
         self.assertEqual(scan.symbols_from_file(js), ["TSLA", "KO"])
         code, text, _ = run(["daily", "--offline", DAILY, "--watchlist", txt, "--now", "2026-10-19 09:00",
                              "--json", "--no-write", "--min-volume", "0"])
