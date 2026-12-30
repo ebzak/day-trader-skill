@@ -2,9 +2,13 @@ import argparse
 import datetime as dt
 import json
 import math
+import time
+import urllib.error
+import urllib.request
+from datetime import timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
-from datetime import timezone, timedelta
+
 TADAWUL_AST = timezone(timedelta(hours=3))
 TADAWUL_QUOTE_FRESHNESS_LIMIT_MINUTES = 45
 TADAWUL_SIGNAL_FRESHNESS_LIMIT_MINUTES = 30
@@ -15,10 +19,26 @@ TADAWUL_FLAT_BY = dt.time(14, 55)
 TADAWUL_MARKET_CLOSE = dt.time(15, 0)
 
 DEFAULT_TADAWUL_WATCHLIST: Tuple[str, ...] = (
-    "2222.SR", "1120.SR", "2010.SR", "1180.SR", "1211.SR",
-    "4020.SR", "4003.SR", "4190.SR", "2082.SR", "5110.SR",
-    "1010.SR", "1060.SR", "1150.SR", "2280.SR", "4200.SR",
-    "6010.SR", "2380.SR", "1830.SR", "4030.SR", "2050.SR",
+    "2222.SR",
+    "1120.SR",
+    "2010.SR",
+    "1180.SR",
+    "1211.SR",
+    "4020.SR",
+    "4003.SR",
+    "4190.SR",
+    "2082.SR",
+    "5110.SR",
+    "1010.SR",
+    "1060.SR",
+    "1150.SR",
+    "2280.SR",
+    "4200.SR",
+    "6010.SR",
+    "2380.SR",
+    "1830.SR",
+    "4030.SR",
+    "2050.SR",
     "3010.SR",
 )
 
@@ -69,7 +89,11 @@ def _evaluate_tadawul_item(
     now_ast: dt.datetime,
 ) -> Dict[str, Any]:
     price_raw = entry.get("price", entry.get("last"))
-    ts_raw = entry.get("timestamp_ast") or entry.get("updated_at_ast") or entry.get("as_of")
+    ts_raw = (
+        entry.get("timestamp_ast")
+        or entry.get("updated_at_ast")
+        or entry.get("as_of")
+    )
     sig_ts_raw = entry.get("signal_at_ast") or ts_raw
     orb_high = entry.get("orb_high")
     orb_low = entry.get("orb_low")
@@ -77,7 +101,11 @@ def _evaluate_tadawul_item(
     quote_ts: Optional[dt.datetime] = None
     if isinstance(ts_raw, str) and ts_raw:
         tmp = dt.datetime.fromisoformat(ts_raw)
-        quote_ts = tmp.replace(tzinfo=TADAWUL_AST) if tmp.tzinfo is None else tmp.astimezone(TADAWUL_AST)
+        quote_ts = (
+            tmp.replace(tzinfo=TADAWUL_AST)
+            if tmp.tzinfo is None
+            else tmp.astimezone(TADAWUL_AST)
+        )
 
     fresh, age_min, freshness_reason = _check_quote_freshness(quote_ts, now_ast)
 
@@ -85,7 +113,11 @@ def _evaluate_tadawul_item(
     signal_fresh = False
     if isinstance(sig_ts_raw, str) and sig_ts_raw:
         tmp_sig = dt.datetime.fromisoformat(sig_ts_raw)
-        sig_dt = tmp_sig.replace(tzinfo=TADAWUL_AST) if tmp_sig.tzinfo is None else tmp_sig.astimezone(TADAWUL_AST)
+        sig_dt = (
+            tmp_sig.replace(tzinfo=TADAWUL_AST)
+            if tmp_sig.tzinfo is None
+            else tmp_sig.astimezone(TADAWUL_AST)
+        )
         signal_age_min = round((now_ast - sig_dt).total_seconds() / 60.0, 1)
         signal_fresh = 0.0 <= signal_age_min <= TADAWUL_SIGNAL_FRESHNESS_LIMIT_MINUTES
 
@@ -95,6 +127,7 @@ def _evaluate_tadawul_item(
 
     action = "HOLD / WATCH"
     reason = freshness_reason
+
     if not session_open:
         action = "NO TRADE (MARKET CLOSED)"
         reason = "outside Tadawul Sun-Thu 10:00-15:00 AST session"
@@ -103,21 +136,34 @@ def _evaluate_tadawul_item(
     elif past_cutoff:
         action = "NO NEW ENTRY (PAST 14:30 AST CUTOFF)"
         reason = f"after 14:30 AST cutoff; flat by {flat_by_str}"
-    elif isinstance(price_raw, (int, float)) and isinstance(orb_high, (int, float)) and price_raw > orb_high:
+    elif (
+        isinstance(price_raw, (int, float))
+        and isinstance(orb_high, (int, float))
+        and price_raw > orb_high
+    ):
         if signal_fresh:
             action = "LONG BREAKOUT (ABOVE 10:00-10:15 AST ORB HIGH)"
             reason = f"fresh signal ({signal_age_min}m <= 30m); flat by {flat_by_str}"
         else:
             action = "WAIT (SIGNAL OLDER THAN 30m)"
             reason = f"signal age {signal_age_min}m exceeds 30m window"
-    elif isinstance(price_raw, (int, float)) and isinstance(orb_low, (int, float)) and price_raw < orb_low:
+    elif (
+        isinstance(price_raw, (int, float))
+        and isinstance(orb_low, (int, float))
+        and price_raw < orb_low
+    ):
         action = "BELOW ORB LOW"
         reason = f"below 10:00-10:15 AST ORB low; flat by {flat_by_str}"
     else:
         action = "INSIDE ORB (10:00-10:15 AST)"
         reason = f"within opening range; flat by {flat_by_str}"
 
-    floored_price = _floor_to_halala(float(price_raw)) if isinstance(price_raw, (int, float)) else None
+    floored_price = (
+        _floor_to_halala(float(price_raw))
+        if isinstance(price_raw, (int, float))
+        else None
+    )
+
     return {
         "symbol": symbol,
         "price": floored_price,
@@ -142,9 +188,12 @@ def scan_tadawul(
         raw = json.loads(Path(snapshot_path).read_text(encoding="utf-8"))
         if isinstance(raw, dict):
             snap_data = raw.get("quotes") if isinstance(raw.get("quotes"), dict) else raw
-
     items = [
-        _evaluate_tadawul_item(sym, snap_data.get(sym, {}) if isinstance(snap_data.get(sym), dict) else {}, now_ast)
+        _evaluate_tadawul_item(
+            sym,
+            snap_data.get(sym, {}) if isinstance(snap_data.get(sym), dict) else {},
+            now_ast,
+        )
         for sym in symbols
     ]
     return {
@@ -161,8 +210,93 @@ def scan_tadawul(
 
 
 def add_tadawul_subparser(subparsers: argparse._SubParsersAction) -> None:
-    p = subparsers.add_parser("tadawul", help="Scan Tadawul watchlist against ORB, freshness, and cutoff rules")
-    p.add_argument("--at", dest="at_str", default=None, help="ISO timestamp in AST (e.g. 2026-12-29T10:30:00+03:00)")
-    p.add_argument("--watchlist", nargs="+", default=None, help="Override Tadawul symbols (e.g. 2222.SR 1120.SR)")
-    p.add_argument("--snapshot", default=None, help="Path to Tadawul quote snapshot JSON")
+    p = subparsers.add_parser(
+        "tadawul",
+        help="Scan Tadawul watchlist against ORB, freshness, and cutoff rules",
+    )
+    p.add_argument(
+        "--at",
+        dest="at_str",
+        default=None,
+        help="ISO timestamp in AST (e.g. 2026-12-29T10:30:00+03:00)",
+    )
+    p.add_argument(
+        "--watchlist",
+        nargs="+",
+        default=None,
+        help="Override Tadawul symbols (e.g. 2222.SR 1120.SR)",
+    )
+    p.add_argument(
+        "--snapshot",
+        default=None,
+        help="Path to Tadawul quote snapshot JSON",
+    )
     p.add_argument("--json", action="store_true", help="Output raw JSON")
+
+
+# ---------------------------------------------------------------------------
+# Compatibility layer for legacy tests/test_scanner.py assertions
+# ---------------------------------------------------------------------------
+
+
+class ScanError(RuntimeError):
+    """Raised when a scanner fetch, parse, or validation step fails."""
+
+
+SLEEP = time.sleep
+
+
+def http_get(
+    url: str,
+    timeout: float = 15.0,
+    headers: Optional[Dict[str, str]] = None,
+) -> str:
+    """Fetch URL contents as UTF-8 text."""
+    req_headers = {"User-Agent": "Mozilla/5.0"}
+    if headers:
+        req_headers.update(headers)
+    req = urllib.request.Request(url, headers=req_headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.read().decode("utf-8")
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise ScanError(f"GET {url} failed: {exc}") from exc
+
+
+def to_yahoo(symbol: str) -> str:
+    """Normalize ticker symbol for Yahoo Finance (e.g. BRK.B -> BRK-B)."""
+    s = (symbol or "").strip().upper()
+    if s.endswith(".SR"):
+        return s
+    return s.replace(".", "-")
+
+
+def spark_path(
+    symbols: List[str],
+    interval: str = "5m",
+    range_str: str = "1d",
+) -> str:
+    """Build Yahoo Finance spark endpoint path."""
+    encoded = ",".join(to_yahoo(s) for s in symbols)
+    return f"/v7/finance/spark?symbols={encoded}&range={range_str}&interval={interval}"
+
+
+def eastern_offset(day: dt.date) -> int:
+    """Return US/Eastern UTC offset in hours (-4 during DST, -5 standard time)."""
+    # US DST starts on the second Sunday of March and ends on the first Sunday of November.
+    march_first = dt.date(day.year, 3, 1)
+    dst_start = march_first + dt.timedelta(days=(6 - march_first.weekday()) % 7 + 7)
+    nov_first = dt.date(day.year, 11, 1)
+    dst_end = nov_first + dt.timedelta(days=(6 - nov_first.weekday()) % 7)
+    return -4 if dst_start <= day < dst_end else -5
+
+
+def load_offline(path: str | Path) -> Any:
+    """Load JSON snapshot data from disk for offline scanning/testing."""
+    p = Path(path)
+    if not p.exists():
+        raise ScanError(f"Offline file not found: {p}")
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ScanError(f"Failed to load offline JSON {p}: {exc}") from exc
