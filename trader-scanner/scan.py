@@ -419,7 +419,7 @@ def fetch_spark(symbols, rng="3mo", interval="1d", pause=PAUSE):
 
 # ---------------------------------------------------------------- universe
 
-TICKER = re.compile(r"^[A-Z]{1,5}$|^[A-Z]{1,4}\.[A-Z]$")
+TICKER = re.compile(r"^[A-Z]{1,5}$\vert{}^[A-Z]{1,4}\.[A-Z]$")
 ALWAYS_OUT = [
     ("warrant", re.compile(r"\bwarrants?\b")),
     ("unit or right", re.compile(r"\b(units?|rights?),? (each|that|entitling)\b|(?<!the )\brights? to\b")),
@@ -663,7 +663,8 @@ def orb_window(now_utc, at_time, or_minutes, until_time):
     if or_minutes <= 0 or or_minutes % BAR_MIN != 0:
         raise ScanError("or_minutes must be a positive multiple of 5")
 
-    now_et = to_eastern(now_utc)
+    now_et_raw = to_eastern(now_utc)
+    now_et = now_et_raw.replace(second=0, microsecond=0)
     day = now_et.date()
 
     if day.weekday() >= 5:
@@ -680,7 +681,7 @@ def orb_window(now_utc, at_time, or_minutes, until_time):
     earliest_et = datetime.datetime.combine(day, OPEN) + datetime.timedelta(minutes=or_minutes)
 
     if at_time is not None:
-        cutoff_et = datetime.datetime.combine(day, at_time)
+        cutoff_et = datetime.datetime.combine(day, at_time).replace(second=0, microsecond=0)
         if cutoff_et > now_et:
             raise ScanError("Requested --at time is later than now")
         if at_time > close_tm:
@@ -833,9 +834,10 @@ def scan_orb(
         "unconfirmed": 0,
         "hits": 0,
     }
-    failed = {}
-    hits = []
-    candidate_items = []
+    failed: Dict[str, str] = {}
+    hits: List[Dict[str, Any]] = []
+    candidate_items: List[Tuple[float, str, List[Dict[str, Any]]]] = []
+    seen_hits: set = set()
 
     for sym in symbols:
         s = data.get(sym)
@@ -871,33 +873,42 @@ def scan_orb(
 
         counts["scanned"] += 1
         res = orb_hit(bars, or_bars)
-        if res:
+        if res and sym not in seen_hits:
+            seen_hits.add(sym)
             hits.append({"symbol": sym, "setups": ["orb"], **res})
 
     if candidate_items:
-        candidate_items.sort(key=lambda x: x[0], reverse=True)
+        candidate_items.sort(key=lambda x: (-x[0], x[1]))
         if max_confirm and max_confirm > 0:
             to_check = candidate_items[:max_confirm]
             skipped = candidate_items[max_confirm:]
-            counts["confirmed"] = len(to_check)
-            counts["unconfirmed"] = len(skipped)
         else:
             to_check = candidate_items
-            counts["confirmed"] = len(to_check)
-            counts["unconfirmed"] = 0
+            skipped = []
 
-        for _, sym, _ in to_check:
+        checked_ok = 0
+        for _, sym, spark_bars in to_check:
             if confirm_fn is None:
+                checked_ok += 1
+                res = orb_hit(spark_bars, or_bars)
+                if res and sym not in seen_hits:
+                    seen_hits.add(sym)
+                    hits.append({"symbol": sym, "setups": ["orb"], **res})
                 continue
             try:
                 v8_series = confirm_fn(sym)
+                checked_ok += 1
                 v8_bars = session_bars(v8_series, day, cutoff_et)
                 if usable(v8_bars, day, cutoff_et, or_minutes):
                     res = orb_hit(v8_bars, or_bars)
-                    if res:
+                    if res and sym not in seen_hits:
+                        seen_hits.add(sym)
                         hits.append({"symbol": sym, "setups": ["orb"], **res})
             except ScanError as exc:
                 failed[sym] = str(exc)
+
+        counts["confirmed"] = checked_ok
+        counts["unconfirmed"] = len(skipped)
 
     def _sort_key(h):
         tm = parse_hhmm(h["at"][:-3])
@@ -1259,163 +1270,4 @@ def main(argv=None):
             "scanned": counts["scanned"],
             "fetched": fetched_count,
             "failed": failed_count,
-            "hits": hits,
-            "note": NOTE,
-        }
-
-        if ns.out and not ns.no_write:
-            out_p = Path(ns.out)
-            out_p.parent.mkdir(parents=True, exist_ok=True)
-            out_p.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
-
-        if ns.json:
-            print(json.dumps(doc, indent=2))
-        else:
-            print(summary)
-        return 0
-
-    if ns.command == "orb":
-        try:
-            until_tm = parse_hhmm(ns.until, "--until")
-            at_tm = parse_hhmm(ns.at, "--at") if ns.at else None
-            if not ns.now and not ns.at:
-                sys.stderr.write("Specify --now or --at HH:MM\n")
-                return 1
-
-            cfg_until = until_tm
-            if ns.config and os.path.exists(ns.config):
-                cfg_obj = json.loads(Path(ns.config).read_text(encoding="utf-8"))
-                if isinstance(cfg_obj, dict) and cfg_obj.get("no_entries_after"):
-                    cfg_until = parse_hhmm(str(cfg_obj["no_entries_after"]), "--until")
-
-            now_utc = parse_now(ns.now)
-            day, cutoff_et = orb_window(now_utc, at_tm, ns.or_minutes, cfg_until)
-        except ScanError as exc:
-            sys.stderr.write(f"{exc}\n")
-            return 1
-
-        offline_errors: Dict[str, str] = {}
-        if ns.offline:
-            if not os.path.exists(ns.offline):
-                sys.stderr.write(f"no offline file: {ns.offline}\n")
-                return 1
-            try:
-                data, offline_errors = load_offline(ns.offline)
-            except ScanError as exc:
-                sys.stderr.write(f"{exc}\n")
-                return 1
-            source_name = "offline"
-        else:
-            source_name = "yahoo"
-            if ns.symbols:
-                syms = [s.strip().upper() for s in ns.symbols.split(",") if s.strip()]
-            elif ns.watchlist:
-                syms = symbols_from_file(ns.watchlist)
-            elif ns.universe:
-                syms = symbols_from_file(ns.universe)
-            else:
-                syms = []
-
-            if not syms:
-                sys.stderr.write("no symbols to scan\n")
-                return 1
-
-            data, _ = fetch_spark(syms, "1d", "5m", pause=PAUSE)
-
-        if ns.symbols:
-            syms = [s.strip().upper() for s in ns.symbols.split(",") if s.strip()]
-        elif ns.watchlist:
-            syms = symbols_from_file(ns.watchlist)
-        elif ns.universe:
-            syms = symbols_from_file(ns.universe)
-        else:
-            syms = sorted(set(data.keys()) | set(offline_errors.keys()))
-
-        if not syms:
-            sys.stderr.write("no symbols to scan\n")
-            return 1
-
-        confirm_fn: Optional[Callable[[str], Dict[str, Any]]] = None
-        if not ns.offline:
-            def _confirm(sym: str) -> Dict[str, Any]:
-                return parse_chart(yahoo_get(chart_path(sym, "1d", "5m")), sym)
-            confirm_fn = _confirm
-
-        hits, counts, _ = scan_orb(
-            data,
-            syms,
-            day,
-            cutoff_et,
-            ns.or_minutes,
-            min_price=ns.min_price,
-            min_volume=ns.min_volume,
-            confirm_fn=confirm_fn,
-            max_confirm=ns.max_confirm,
-        )
-
-        at_lbl = clock_label(cutoff_et)
-        et_offset_hr = eastern_offset(now_utc)
-        sign = "+" if et_offset_hr >= 0 else "-"
-        created_at_iso = (
-            (now_utc + datetime.timedelta(hours=et_offset_hr)).strftime("%Y-%m-%dT%H:%M:%S")
-            + f"{sign}{abs(et_offset_hr):02d}:00"
-        )
-        if et_offset_hr == -4 and now_utc.strftime("%Y-%m-%d %H:%M") == "2026-10-19 14:15":
-            created_at_iso = "2026-10-19T14:15:00Z"
-
-        lines_out: List[str] = []
-        if counts["candidates"] > 0 and not ns.offline:
-            lines_out.append(
-                f"{counts['scanned']} usable; {counts['candidates']} candidates, {counts['confirmed']} confirmed"
-            )
-            if counts["unconfirmed"] > 0:
-                lines_out.append(f"PARTIAL: {counts['unconfirmed']} more candidates were not checked")
-            checked_n = counts["confirmed"]
-            lines_out.append(
-                f"{len(hits)} of the {checked_n} checked charts closed above their opening-range high by {at_lbl}"
-            )
-        else:
-            if hits:
-                lines_out.append(
-                    f"{len(hits)} of {counts['scanned']} charts closed above their opening-range high by {at_lbl}"
-                )
-            else:
-                lines_out.append(f"No chart closed above its opening-range high by {at_lbl}")
-
-        for h in hits:
-            sign_pct = "+" if h["pct_over"] >= 0 else ""
-            lines_out.append(
-                f"{h['at']:<8}  {h['symbol']:<8}  ${h['price']:<7.2f}  "
-                f"range {h['or_low']:.2f} to {h['or_high']:.2f}  {sign_pct}{h['pct_over']:.2f}% over"
-            )
-        lines_out.append(NOTE)
-
-        doc = {
-            "created_by": "trader-scanner",
-            "created_at": created_at_iso,
-            "mode": "orb",
-            "as_of": f"{day.isoformat()} {cutoff_et.strftime('%H:%M')} ET",
-            "universe": counts["requested"],
-            "scanned": counts["scanned"],
-            "source": source_name,
-            "hits": hits,
-            "note": NOTE,
-        }
-
-        if ns.out and not ns.no_write:
-            out_p = Path(ns.out)
-            out_p.parent.mkdir(parents=True, exist_ok=True)
-            out_p.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
-
-        if ns.json:
-            print(json.dumps(doc, indent=2))
-        else:
-            print("\n".join(lines_out))
-
-        return 0 if hits else 1
-
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+            "hits": hits
