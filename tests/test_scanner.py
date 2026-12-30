@@ -335,4 +335,44 @@ class Orb(unittest.TestCase):
 
     def test_price_floor(self):
         hits, counts, _ = self.scan_at("2026-10-19 10:15", min_price=5)
-        self.assertEqual(len
+        self.assertEqual(len(hits), 41)                    # AMC at $2.97 drops out
+        self.assertEqual(counts["illiquid"], 9)
+        self.assertNotIn("AMC", [h["symbol"] for h in hits])
+
+    def test_in_progress_bar_and_no_breakout_yet(self):
+        hits, _, _ = self.scan_at("2026-10-19 10:14", syms=["TSLA"])
+        self.assertEqual(hits, [])                         # the 10:10 bar is not done until 10:15
+        hits, _, _ = self.scan_at("2026-10-19 10:15", syms=["TSLA"])
+        self.assertEqual(hits[0]["at"], "10:15 AM")
+
+    def test_the_live_tick_is_dropped(self):
+        s = self.data["TSLA"]
+        self.assertEqual(scan.ts_to_eastern(s["t"][-1]), DT(2026, 10, 19, 10, 58, 7))   # off the grid
+        bars = scan.session_bars(s, D(2026, 10, 19), DT(2026, 10, 19, 10, 59))
+        self.assertEqual(len(bars), 17)                    # 9:30 to 10:50; 10:55 in progress, the tick dropped
+        self.assertTrue(scan.usable(bars, D(2026, 10, 19), DT(2026, 10, 19, 10, 59), 3))
+        hits, _, _ = self.scan_at("2026-10-19 11:00", syms=["TSLA"])
+        self.assertEqual(hits[0]["price"], 364.18)         # still the first close above the range
+
+    def test_stage_one_is_a_necessary_condition(self):
+        day, cut = D(2026, 10, 19), DT(2026, 10, 19, 10, 15)
+        for sym, s in self.data.items():
+            bars = scan.session_bars(s, day, cut)
+            if scan.usable(bars, day, cut, 3) and scan.orb_hit(bars, 3):
+                self.assertTrue(scan.orb_candidate(bars, 3), sym)
+
+    def test_confirm_uses_the_v8_highs(self):
+        spark_like = {k: dict(v, h=None, l=None) for k, v in self.data.items()}  # closes only, like spark
+        asked = []
+
+        def confirm(sym):
+            asked.append(sym)
+            return self.data[sym]
+        hits, counts, failed = scan.scan_orb(spark_like, self.syms, D(2026, 10, 19), DT(2026, 10, 19, 10, 15), 15,
+                                             0, 0, confirm)
+        self.assertEqual(len(hits), 42)
+        self.assertEqual(counts["candidates"], len(asked))
+        self.assertLess(len(asked), 231)                   # stage 1 skipped most charts
+
+        def broken(sym):
+            raise scan.ScanError("Yahoo answered HTTP 429 for /v8/finance/chart/%s" % sym)
