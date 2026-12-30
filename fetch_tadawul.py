@@ -1,5 +1,6 @@
 """Complete Tadawul (.SR) watchlist loader, Yahoo chart/quote fetcher, freshness evaluator,
-full-day R-multiple exit target builder, and Claude/Ollama snapshot compactor (`fetch_tadawul.py`).
+full-day R-multiple exit target builder (`calculate_exit_plan`), and Claude/Ollama snapshot
+compactor (`fetch_tadawul.py`).
 """
 
 from __future__ import annotations
@@ -299,6 +300,56 @@ def full_day_stretch_from_or(
     return plan
 
 
+def calculate_exit_plan(
+    entry: float | None = None,
+    stop: float | None = None,
+    or_high: float | None = None,
+    or_low: float | None = None,
+    r_multiple: float = 3.0,
+    change_percent: float = 0.0,
+    volume: float = 0.0,
+    median_volume: float = 0.0,
+    is_fresh_and_confirmed: bool = False,
+    **kwargs: Any,
+) -> dict[str, Any] | None:
+    """Calculate exit plan using ORB full-day stretch when OR bounds are provided, else stop-based target."""
+    if entry is None and isinstance(kwargs.get("price"), (int, float)):
+        entry = float(kwargs["price"])
+    if entry is None or entry <= 0:
+        return None
+
+    if isinstance(or_high, (int, float)) and isinstance(or_low, (int, float)) and or_high > or_low > 0:
+        return full_day_stretch_from_or(
+            entry=float(entry),
+            or_high=float(or_high),
+            or_low=float(or_low),
+            change_percent=float(change_percent or 0.0),
+            volume=float(volume or 0.0),
+            median_volume=float(median_volume or 0.0),
+            is_fresh_and_confirmed=bool(is_fresh_and_confirmed),
+        )
+
+    if isinstance(stop, (int, float)) and 0 < float(stop) < float(entry):
+        plan = build_full_day_target(
+            entry=float(entry),
+            stop=float(stop),
+            r_multiple=float(r_multiple),
+        )
+        if plan is not None:
+            plan["execution_eligible"] = bool(is_fresh_and_confirmed and plan["reward_to_risk"] >= 1.0)
+        return plan
+
+    fallback_stop = floor_halala(float(entry) - max(0.08, 0.006 * float(entry)))
+    plan = build_full_day_target(
+        entry=float(entry),
+        stop=fallback_stop,
+        r_multiple=float(r_multiple),
+    )
+    if plan is not None:
+        plan["execution_eligible"] = False
+    return plan
+
+
 def evaluate_quote_freshness(
     quote: dict[str, Any],
     ref_dt: datetime.datetime,
@@ -426,7 +477,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Complete Tadawul watchlist, Yahoo quote, snapshot & full-day target script.")
     parser.add_argument("--watchlist", default=None, help="Optional path to watchlist JSON")
     parser.add_argument("--snapshot", default=None, help="Optional snapshot JSON path")
-    parser.add_argument("--reference-utc", default=None, help="Reference UTC timestamp, e.g. 2026-12-30T09:08:00Z")
+    parser.add_argument("--reference-utc", default=None, help="Reference UTC timestamp, e.g. 2026-12-30T09:10:00Z")
     parser.add_argument("--output", default=None, help="Optional output file path for compact JSON")
     parser.add_argument("--prompt", action="store_true", help="Print full read-only Claude/Ollama prompt")
     args = parser.parse_args()
