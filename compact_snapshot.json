@@ -1,0 +1,74 @@
+import argparse
+import json
+from datetime import datetime
+from pathlib import Path
+
+
+def parse_utc(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def minutes_between(later: datetime, earlier: datetime | None) -> float | None:
+    if earlier is None:
+        return None
+    return round((later - earlier).total_seconds() / 60, 1)
+
+
+def compact_snapshot_for_claude(
+    snapshot_path: str,
+    reference_utc: str,
+    output_path: str | None = None,
+) -> str:
+    data = json.loads(Path(snapshot_path).read_text(encoding="utf-8"))
+    ref = parse_utc(reference_utc)
+    if ref is None:
+        raise ValueError("reference_utc is required")
+
+    quotes_out = []
+    for q in data.get("quotes", []):
+        plan = q.get("exit_plan") or {}
+        status = plan.get("status") or q.get("status")
+        quote_age = minutes_between(ref, parse_utc(q.get("quote_time_utc")))
+        signal_age = minutes_between(ref, parse_utc(plan.get("entry_time_utc")))
+
+        quotes_out.append({
+            "symbol": q.get("symbol") or q.get("yahoo_symbol"),
+            "price": q.get("price"),
+            "prev_close": q.get("prev_close"),
+            "change_percent": q.get("change_percent"),
+            "volume": q.get("volume"),
+            "quote_time_utc": q.get("quote_time_utc"),
+            "quote_age_minutes_at_reference": quote_age,
+            "quote_stale_over_45m": None if quote_age is None else quote_age > 45,
+            "status": status,
+            "entry_time_utc": plan.get("entry_time_utc"),
+            "entry": plan.get("entry"),
+            "stop": plan.get("stop"),
+            "target": plan.get("target"),
+            "signal_age_minutes_at_reference": signal_age,
+            "signal_over_30m": None if signal_age is None else signal_age > 30,
+            "file_signal_age_minutes": plan.get("signal_age_minutes"),
+        })
+
+    trimmed = {
+        "updated_at_utc": data.get("updated_at_utc"),
+        "reference_utc": reference_utc,
+        "quote_count": len(quotes_out),
+        "quotes": quotes_out,
+    }
+
+    compact_str = json.dumps(trimmed, ensure_ascii=False, separators=(",", ":"))
+    if output_path:
+        Path(output_path).write_text(compact_str, encoding="utf-8")
+    return compact_str
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Compact a Tadawul snapshot for review.")
+    parser.add_argument("snapshot", help="Path to the snapshot JSON file")
+    parser.add_argument("--reference-utc", required=True, help="Reference time, e.g. 2026-12-30T08:20:00Z")
+    parser.add_argument("--output", default=None, help="Optional path to write the compact JSON")
+    args = parser.parse_args()
+    print(compact_snapshot_for_claude(args.snapshot, args.reference_utc, args.output))
