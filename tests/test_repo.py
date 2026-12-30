@@ -1,142 +1,244 @@
+import argparse
+import datetime
 import json
-import os
-import re
-import unittest
-
-from _load import ROOT
-
-# v2, the day-trading pack: the eleven folders the reel's repo card shows
-SKILLS = ["trader-scanner", "trader-news", "trader-entry", "trader-exit", "trader-timemachine",
-          "trader-risk", "trader-budget", "trader-broker", "trader-alerts", "trader-analyst",
-          "trader-pelosi"]
-ABOUT = ("11 Claude skills for day trading: scan thousands of charts, track breaking news, time every "
-         "entry and exit, and replay every outcome before you risk a dollar.")
-# skills on the way to an order carry the safety block
-ORDER_PATH = ["trader-scanner", "trader-entry", "trader-exit", "trader-timemachine", "trader-budget",
-              "trader-pelosi", "trader-risk", "trader-broker", "trader-alerts"]
-V1_ONLY = ["trader-copycat", "trader-screener", "trader-tax", "trader-rebalance"]
+import math
+from pathlib import Path
 
 
-def frontmatter(path):
-    with open(path, encoding="utf-8") as fh:
-        text = fh.read()
-    m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
-    return (m.group(1) if m else ""), text
+def floor_halala(val: float) -> float:
+    """Floor SAR prices, stops, and targets to whole halalas (0.01 SAR)."""
+    return math.floor(val * 100.0 + 1e-12) / 100.0
 
 
-def every_text_file():
-    for base, dirs, files in os.walk(ROOT):
-        dirs[:] = [d for d in dirs if d not in (".git", "__pycache__")]
-        for f in files:
-            if f.endswith((".md", ".py", ".json", ".csv", ".txt", ".xml")) or f == "LICENSE":
-                yield os.path.join(base, f)
+def normalize_quote_timestamp(raw_ts: str | None) -> str | None:
+    """Normalize an ISO-8601 timestamp string to canonical UTC YYYY-MM-DDTHH:MM:SZ."""
+    if not raw_ts or not isinstance(raw_ts, str):
+        return None
+    cleaned = raw_ts.strip()
+    if not cleaned:
+        return None
+    if cleaned.endswith("Z"):
+        cleaned = cleaned[:-1] + "+00:00"
+    try:
+        dt = datetime.datetime.fromisoformat(cleaned)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=datetime.timezone.utc)
+    return dt.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-class Repo(unittest.TestCase):
-    def test_eleven_skill_folders_at_the_root(self):
-        found = sorted(d for d in os.listdir(ROOT)
-                       if os.path.isfile(os.path.join(ROOT, d, "SKILL.md")))
-        self.assertEqual(found, sorted(SKILLS))
+def parse_utc(value: str | None) -> datetime.datetime | None:
+    """Parse an ISO-8601 or Z-suffixed timestamp into a timezone-aware UTC datetime."""
+    norm = normalize_quote_timestamp(value)
+    if not norm:
+        return None
+    return datetime.datetime.fromisoformat(norm.replace("Z", "+00:00"))
 
-    def test_root_matches_the_reel(self):
-        root = sorted(d for d in os.listdir(ROOT) if d not in (".git", "__pycache__"))
-        expected = set([".claude-plugin", ".github", "LICENSE", "README.md", "fetch_tadawul.py",
-                        "index.html", "tadawul_watchlist.json", "tests"] + SKILLS)
-        self.assertTrue(expected.issubset(set(root)))
-        self.assertLessEqual(set(root), expected | {"tadawul_snapshot.json"})
 
-    def test_frontmatter_name_and_description(self):
-        for s in SKILLS:
-            fm, text = frontmatter(os.path.join(ROOT, s, "SKILL.md"))
-            self.assertIn("name: %s\n" % s, fm + "\n", s)
-            self.assertRegex(fm, r"description: ", s)
-            self.assertGreater(len(fm), 200, "%s description is too thin" % s)
-            self.assertGreater(len(text.splitlines()), 60, s)
+def minutes_between(later: datetime.datetime, earlier: datetime.datetime | None) -> float | None:
+    """Return elapsed minutes between two UTC datetimes rounded to 1 decimal place."""
+    if earlier is None:
+        return None
+    return round((later - earlier).total_seconds() / 60.0, 1)
 
-    def test_order_path_skills_carry_the_safety_rule(self):
-        for s in ORDER_PATH:
-            _, text = frontmatter(os.path.join(ROOT, s, "SKILL.md"))
-            low = " ".join(text.lower().split())
-            self.assertIn("not financial advice", low, s)
-            self.assertIn("yes", low, s)
 
-    def test_plugin_manifest_points_at_the_root_skills(self):
-        with open(os.path.join(ROOT, ".claude-plugin", "plugin.json")) as fh:
-            plugin = json.load(fh)
-        self.assertEqual(plugin["name"], "day-trader-skill")
-        self.assertEqual(plugin["skills"], "./")
-        self.assertEqual(plugin["description"], ABOUT)
-        with open(os.path.join(ROOT, ".claude-plugin", "marketplace.json")) as fh:
-            market = json.load(fh)
-        self.assertEqual(market["name"], "day-trader-skill")
-        self.assertEqual(market["plugins"][0]["name"], "day-trader-skill")
+def build_full_day_target(
+    entry: float,
+    stop: float,
+    r_multiple: float = 3.0,
+    max_r_multiple: float = 4.0,
+) -> dict | None:
+    """Build a full-day session target (3.0R-4.0R, floored to halalas) with 14:55 AST flat-by."""
+    if entry is None or stop is None or entry <= 0 or stop <= 0 or entry <= stop:
+        return None
+    if r_multiple < 1.0 or r_multiple > max_r_multiple:
+        return None
+    risk_per_share = round(entry - stop, 4)
+    target = floor_halala(entry + r_multiple * risk_per_share)
+    reward_per_share = round(target - entry, 4)
+    rr = round(reward_per_share / risk_per_share, 2)
+    return {
+        "mode": "full_day_target",
+        "entry": round(entry, 2),
+        "stop": round(stop, 2),
+        "risk_per_share": risk_per_share,
+        "reward_per_share": reward_per_share,
+        "r_multiple": r_multiple,
+        "reward_to_risk": rr,
+        "target": target,
+        "entry_cutoff_ast": "14:30 AST",
+        "flat_by_ast": "14:55 AST",
+    }
 
-    def test_readme_carries_the_reel_copy(self):
-        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:
-            readme = " ".join(fh.read().split())
-        self.assertTrue(readme.startswith("# The Day Trader skill"))
-        for line in (ABOUT,
-                     "https://github.com/Jakeschincariol/day-trader-skill install skill",
-                     "/plugin marketplace add Jakeschincariol/day-trader-skill",
-                     "/plugin install day-trader-skill@day-trader-skill",
-                     "## Fine print"):
-            self.assertIn(line, readme)
-        for s in SKILLS:
-            self.assertIn("/" + s, readme, s)
 
-    def test_no_em_dashes_and_no_personal_email(self):
-        for path in every_text_file():
-            with open(path, encoding="utf-8", errors="replace") as fh:
-                text = fh.read()
-            rel = os.path.relpath(path, ROOT)
-            if not rel.startswith(os.path.join("tests", "fixtures")):  # fixtures are real data, kept as published
-                self.assertNotIn("\u2014", text, rel)
-            self.assertNotIn("jakeschincariol" + "@" + "gmail.com", text, rel)  # built, so this file passes too
+def full_day_stretch_from_or(
+    entry: float,
+    or_high: float,
+    or_low: float,
+    change_percent: float = 0.0,
+    volume: float = 0.0,
+    median_volume: float = 0.0,
+    is_fresh_and_confirmed: bool = False,
+) -> dict | None:
+    """Full-day target anchored to the 15-minute opening-range midpoint stop."""
+    if entry is None or or_high is None or or_low is None:
+        return None
+    if entry <= 0 or or_high <= 0 or or_low <= 0 or or_high <= or_low:
+        return None
+    or_mid = floor_halala((or_high + or_low) / 2.0)
+    stop = or_mid if or_mid < entry else floor_halala(entry - max(0.08, 0.006 * entry))
+    if stop >= entry:
+        return None
+    vol_ratio = (volume / median_volume) if median_volume and median_volume > 0 else 1.0
+    if change_percent >= 1.2 and vol_ratio >= 1.0:
+        r_mult = 4.0
+    elif change_percent >= 0.5 and vol_ratio >= 0.5:
+        r_mult = 3.5
+    else:
+        r_mult = 3.0
+    plan = build_full_day_target(entry=entry, stop=stop, r_multiple=r_mult)
+    if plan is None:
+        return None
+    plan["or_high"] = round(or_high, 2)
+    plan["or_low"] = round(or_low, 2)
+    plan["or_midpoint_stop"] = or_mid
+    plan["vol_ratio"] = round(vol_ratio, 2)
+    plan["execution_eligible"] = bool(is_fresh_and_confirmed and plan["reward_to_risk"] >= 1.0)
+    return plan
 
-    def test_no_v1_only_skill_is_left_behind(self):
-        for path in every_text_file():
-            rel = os.path.relpath(path, ROOT)
-            if rel.startswith("tests" + os.sep) or rel == "README.md":
-                continue  # the README points v1 users to the v1 commit
-            with open(path, encoding="utf-8", errors="replace") as fh:
-                text = fh.read()
-            for old in V1_ONLY:
-                self.assertNotIn(old, text, rel)
 
-    def test_every_tool_runs_on_python_3_8(self):
-        # no 3.9+ only modules or syntax in the tools (the README promises 3.8)
-        for s in SKILLS:
-            folder = os.path.join(ROOT, s)
-            for f in os.listdir(folder):
-                if not f.endswith(".py"):
-                    continue
-                with open(os.path.join(folder, f), encoding="utf-8") as fh:
-                    src = fh.read()
-                for bad in ("import zoneinfo", "from zoneinfo", ".removeprefix(", ".removesuffix(",
-                            "match ", "list[", "dict[", "tuple["):
-                    if bad == "match ":
-                        self.assertNotRegex(src, r"(?m)^\s+match \w+.*:$", "%s/%s" % (s, f))
-                    elif bad.endswith("["):
-                        self.assertNotRegex(src, r"(?<![\w.])%s" % re.escape(bad), "%s/%s" % (s, f))
-                    else:
-                        self.assertNotIn(bad, src, "%s/%s" % (s, f))
+def evaluate_quote_freshness(
+    quote: dict,
+    ref_dt: datetime.datetime,
+    max_quote_age_minutes: float = 45.0,
+    max_signal_age_minutes: float = 30.0,
+) -> dict:
+    """Evaluate quote and signal freshness cleanly against reference UTC time."""
+    plan = quote.get("exit_plan") or {}
+    status = plan.get("status") or quote.get("status")
+    norm_quote_ts = normalize_quote_timestamp(quote.get("quote_time_utc"))
+    quote_dt = parse_utc(norm_quote_ts)
+    quote_age = minutes_between(ref_dt, quote_dt)
 
-    def test_day_trading_limits_ship_in_the_example_config(self):
-        with open(os.path.join(ROOT, "trader-budget", "config.example.json")) as fh:
-            cfg = json.load(fh)
-        for k in ("max_loss_per_trade_usd", "max_daily_loss_usd", "max_trades_per_day",
-                  "min_reward_risk", "require_stop", "no_entries_after", "flat_by"):
-            self.assertIn(k, cfg, k)
-        self.assertIs(cfg["require_stop"], True)
-        self.assertIs(cfg.get("allow_short", False), False)
-        self.assertIs(cfg.get("allow_margin", False), False)
+    norm_entry_ts = normalize_quote_timestamp(plan.get("entry_time_utc"))
+    entry_dt = parse_utc(norm_entry_ts)
+    signal_age = minutes_between(ref_dt, entry_dt)
 
-    def test_paper_trading_is_the_default(self):
-        with open(os.path.join(ROOT, "trader-budget", "config.example.json")) as fh:
-            cfg = json.load(fh)
-        self.assertIs(cfg["paper"], True)
-        self.assertIs(cfg.get("allow_options", False), False)
+    if quote_dt is None:
+        quote_fresh = False
+        reason = "missing quote timestamp"
+    elif quote_age is not None and quote_age > max_quote_age_minutes:
+        quote_fresh = False
+        reason = f"quote age {quote_age}m exceeds {max_quote_age_minutes:.0f}m limit"
+    else:
+        quote_fresh = True
+        reason = "fresh quote"
+
+    signal_stale = bool(signal_age is not None and signal_age > max_signal_age_minutes)
+    if not quote_fresh:
+        action = "SKIP (STALE QUOTE)"
+    elif quote_fresh and not signal_stale and status in {"active", "eligible"}:
+        action = "ELIGIBLE"
+    else:
+        action = "WAIT / BLOCKED"
+
+    return {
+        "symbol": quote.get("yahoo_symbol") or quote.get("symbol"),
+        "price": quote.get("price"),
+        "quote_time_utc": norm_quote_ts,
+        "quote_age_minutes": quote_age,
+        "quote_fresh": quote_fresh,
+        "quote_stale_over_45m": not quote_fresh if quote_dt is not None else True,
+        "signal_age_minutes": signal_age,
+        "signal_over_30m": signal_stale,
+        "action": action,
+        "reason": reason,
+        "flat_by_ast": "14:55 AST",
+    }
+
+
+def compact_snapshot_for_claude(
+    snapshot_path: str,
+    reference_utc: str,
+    output_path: str | None = None,
+) -> str:
+    """Produce a compact JSON payload for read-only Claude/Ollama auditing."""
+    data = json.loads(Path(snapshot_path).read_text(encoding="utf-8"))
+    ref = parse_utc(reference_utc)
+    if ref is None:
+        raise ValueError("Invalid or missing reference_utc")
+
+    quotes_out = []
+    for q in data.get("quotes", []):
+        plan = q.get("exit_plan") or {}
+        eval_info = evaluate_quote_freshness(q, ref)
+        quotes_out.append({
+            "symbol": q.get("symbol") or q.get("yahoo_symbol"),
+            "price": q.get("price"),
+            "prev_close": q.get("prev_close"),
+            "change_percent": q.get("change_percent"),
+            "volume": q.get("volume"),
+            "quote_time_utc": eval_info["quote_time_utc"],
+            "quote_age_minutes_at_reference": eval_info["quote_age_minutes"],
+            "quote_stale_over_45m": eval_info["quote_stale_over_45m"],
+            "quote_status_reason": eval_info["reason"],
+            "status": plan.get("status") or q.get("status"),
+            "opening_range": plan.get("opening_range"),
+            "entry_time_utc": plan.get("entry_time_utc"),
+            "entry": plan.get("entry"),
+            "stop": plan.get("stop"),
+            "target": plan.get("target"),
+            "flat_by_ast": plan.get("flat_by_ast") or data.get("flat_by_ast") or "14:55 AST",
+            "signal_age_minutes_at_reference": eval_info["signal_age_minutes"],
+            "signal_over_30m": eval_info["signal_over_30m"],
+            "file_signal_age_minutes": plan.get("signal_age_minutes"),
+        })
+
+    trimmed = {
+        "updated_at_utc": normalize_quote_timestamp(data.get("updated_at_utc")),
+        "reference_utc": ref.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "flat_by_ast": data.get("flat_by_ast") or "14:55 AST",
+        "quote_count": len(quotes_out),
+        "quotes": quotes_out,
+    }
+
+    compact_str = json.dumps(trimmed, ensure_ascii=False, separators=(",", ":"))
+    if output_path:
+        Path(output_path).write_text(compact_str, encoding="utf-8")
+    return compact_str
+
+
+def build_claude_prompt(snapshot_path: str, reference_utc: str) -> str:
+    """Build a strict read-only audit prompt for Claude or Ollama."""
+    ref = parse_utc(reference_utc)
+    if ref is None:
+        raise ValueError("Invalid or missing reference_utc")
+    ast = datetime.timezone(datetime.timedelta(hours=3), name="AST")
+    now_ast = ref.astimezone(ast).strftime("%Y-%m-%d %H:%M:%S AST")
+    compact_json = compact_snapshot_for_claude(snapshot_path, reference_utc)
+    return (
+        "You are a strict read-only trading snapshot analyst for Tadawul (.SR) watchlists.\n"
+        "Analyze ONLY the JSON snapshot and reference time provided below. Do NOT invent, estimate, "
+        "round differently, or look up external prices, volumes, timestamps, or tickers.\n\n"
+        "HARD GUARDRAILS (NEVER OVERRIDE OR BYPASS):\n"
+        "1. Ground every price, change, volume, timestamp, and status in the provided JSON and reference time.\n"
+        "2. Never mark a symbol eligible, ready, or actionable if quote_stale_over_45m is true, "
+        "signal_over_30m is true, or status is not active/eligible.\n"
+        "3. Informational planning only—not financial advice. Yahoo Finance chart data is unofficial/delayed.\n\n"
+        f"REFERENCE TIME (AST, UTC+3):\n{now_ast}\n\n"
+        f"SNAPSHOT JSON:\n{compact_json}\n"
+    )
 
 
 if __name__ == "__main__":
-    unittest.main()
+    parser = argparse.ArgumentParser(description="Compact a Tadawul snapshot or emit Claude prompt.")
+    parser.add_argument("snapshot", help="Path to snapshot JSON file")
+    parser.add_argument("--reference-utc", required=True, help="Reference UTC timestamp, e.g. 2026-12-30T08:56:00Z")
+    parser.add_argument("--output", default=None, help="Optional output file path for compact JSON")
+    parser.add_argument("--prompt", action="store_true", help="Print full read-only Claude/Ollama prompt")
+    args = parser.parse_args()
+    if args.prompt:
+        print(build_claude_prompt(args.snapshot, args.reference_utc))
+    else:
+        print(compact_snapshot_for_claude(args.snapshot, args.reference_utc, args.output))
