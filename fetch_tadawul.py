@@ -1,5 +1,5 @@
-"""Complete Tadawul (.SR) watchlist loader, freshness evaluator, full-day R-multiple
-exit target builder, and Claude/Ollama snapshot compactor (`fetch_tadawul.py`).
+"""Complete Tadawul (.SR) watchlist loader, Yahoo chart/quote fetcher, freshness evaluator,
+full-day R-multiple exit target builder, and Claude/Ollama snapshot compactor (`fetch_tadawul.py`).
 """
 
 from __future__ import annotations
@@ -10,6 +10,8 @@ import json
 import math
 from pathlib import Path
 from typing import Any
+
+import requests
 
 DEFAULT_WATCHLIST = [
     {"symbol": "2222", "yahoo_symbol": "2222.SR", "name": "Saudi Aramco"},
@@ -36,6 +38,46 @@ DEFAULT_WATCHLIST = [
     {"symbol": "2050", "yahoo_symbol": "2050.SR", "name": "Savola Group"},
     {"symbol": "3010", "yahoo_symbol": "3010.SR", "name": "Arabian Cement"},
 ]
+
+YAHOO_USER_AGENT = "Mozilla/5.0 (compatible; DayTraderSkill/1.0)"
+
+
+def floor_halala(val: float) -> float:
+    """Floor SAR prices, stops, and targets to whole halalas (0.01 SAR)."""
+    return math.floor(float(val) * 100.0 + 1e-12) / 100.0
+
+
+def normalize_quote_timestamp(raw_ts: str | None) -> str | None:
+    """Normalize an ISO-8601 timestamp string to canonical UTC YYYY-MM-DDTHH:MM:SZ."""
+    if not raw_ts or not isinstance(raw_ts, str):
+        return None
+    cleaned = raw_ts.strip()
+    if not cleaned:
+        return None
+    if cleaned.endswith("Z"):
+        cleaned = cleaned[:-1] + "+00:00"
+    try:
+        dt = datetime.datetime.fromisoformat(cleaned)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=datetime.timezone.utc)
+    return dt.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse_utc(value: str | None) -> datetime.datetime | None:
+    """Parse an ISO-8601 or Z-suffixed timestamp into a timezone-aware UTC datetime."""
+    norm = normalize_quote_timestamp(value)
+    if not norm:
+        return None
+    return datetime.datetime.fromisoformat(norm.replace("Z", "+00:00"))
+
+
+def minutes_between(later: datetime.datetime, earlier: datetime.datetime | None) -> float | None:
+    """Return elapsed minutes between two UTC datetimes rounded to 1 decimal place."""
+    if earlier is None:
+        return None
+    return round((later - earlier).total_seconds() / 60.0, 1)
 
 
 def load_watchlist(watchlist_path: str | Path | None = None) -> list[dict[str, Any]]:
@@ -76,42 +118,120 @@ def load_watchlist(watchlist_path: str | Path | None = None) -> list[dict[str, A
     return [dict(item) for item in DEFAULT_WATCHLIST]
 
 
-def floor_halala(val: float) -> float:
-    """Floor SAR prices, stops, and targets to whole halalas (0.01 SAR)."""
-    return math.floor(float(val) * 100.0 + 1e-12) / 100.0
+def fetch_yahoo_quote(
+    symbol: str,
+    interval: str = "5m",
+    range_window: str = "1d",
+    session: requests.Session | None = None,
+    timeout: float = 10.0,
+) -> dict[str, Any]:
+    """Fetch delayed Tadawul quote/chart data from Yahoo Finance chart endpoints."""
+    yahoo_symbol = symbol if str(symbol).endswith(".SR") else f"{str(symbol).replace('.SR', '').strip()}.SR"
+    clean_symbol = yahoo_symbol[:-3]
+    client = session if session is not None else requests.Session()
+    headers = {"User-Agent": YAHOO_USER_AGENT}
+    params = {"interval": interval, "range": range_window, "includePrePost": "false"}
+    endpoints = [
+        f"https://query2.finance.yahoo.com/v8/finance/chart/{yahoo_symbol}",
+        f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_symbol}",
+    ]
 
+    last_error: str | None = None
+    for idx, url in enumerate(endpoints):
+        try:
+            resp = client.get(url, params=params, headers=headers, timeout=timeout)
+            status_code = getattr(resp, "status_code", 200)
+            if status_code == 403:
+                last_error = "HTTP 403"
+                break
+            if status_code == 404:
+                last_error = "HTTP 404"
+                break
+            if status_code in (429, 500, 502, 503, 504):
+                last_error = f"HTTP {status_code}"
+                if idx + 1 < len(endpoints):
+                    continue
+                break
+            resp.raise_for_status()
+            payload = resp.json()
+            chart = (payload or {}).get("chart") or {}
+            if chart.get("error"):
+                last_error = str(chart["error"])
+                continue
+            results = chart.get("result") or []
+            if not results:
+                last_error = "empty chart result"
+                continue
 
-def normalize_quote_timestamp(raw_ts: str | None) -> str | None:
-    """Normalize an ISO-8601 timestamp string to canonical UTC YYYY-MM-DDTHH:MM:SZ."""
-    if not raw_ts or not isinstance(raw_ts, str):
-        return None
-    cleaned = raw_ts.strip()
-    if not cleaned:
-        return None
-    if cleaned.endswith("Z"):
-        cleaned = cleaned[:-1] + "+00:00"
-    try:
-        dt = datetime.datetime.fromisoformat(cleaned)
-    except ValueError:
-        return None
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=datetime.timezone.utc)
-    return dt.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            res0 = results[0]
+            meta = res0.get("meta") or {}
+            timestamps = res0.get("timestamp") or []
+            quote_blocks = ((res0.get("indicators") or {}).get("quote")) or [{}]
+            q0 = quote_blocks[0] if quote_blocks else {}
+            closes = q0.get("close") or []
+            volumes = q0.get("volume") or []
 
+            latest_price = meta.get("regularMarketPrice")
+            if latest_price is None:
+                for c in reversed(closes):
+                    if isinstance(c, (int, float)):
+                        latest_price = float(c)
+                        break
 
-def parse_utc(value: str | None) -> datetime.datetime | None:
-    """Parse an ISO-8601 or Z-suffixed timestamp into a timezone-aware UTC datetime."""
-    norm = normalize_quote_timestamp(value)
-    if not norm:
-        return None
-    return datetime.datetime.fromisoformat(norm.replace("Z", "+00:00"))
+            prev_close = meta.get("chartPreviousClose")
+            if prev_close is None:
+                prev_close = meta.get("previousClose")
 
+            market_ts = meta.get("regularMarketTime")
+            if market_ts is None and timestamps:
+                for ts in reversed(timestamps):
+                    if isinstance(ts, (int, float)):
+                        market_ts = ts
+                        break
 
-def minutes_between(later: datetime.datetime, earlier: datetime.datetime | None) -> float | None:
-    """Return elapsed minutes between two UTC datetimes rounded to 1 decimal place."""
-    if earlier is None:
-        return None
-    return round((later - earlier).total_seconds() / 60.0, 1)
+            quote_time_utc = None
+            if isinstance(market_ts, (int, float)):
+                quote_time_utc = (
+                    datetime.datetime.fromtimestamp(float(market_ts), tz=datetime.timezone.utc)
+                    .strftime("%Y-%m-%dT%H:%M:%SZ")
+                )
+
+            total_vol = meta.get("regularMarketVolume")
+            if total_vol is None:
+                valid_vols = [float(v) for v in volumes if isinstance(v, (int, float))]
+                total_vol = sum(valid_vols) if valid_vols else None
+
+            change_pct = None
+            if isinstance(latest_price, (int, float)) and isinstance(prev_close, (int, float)) and prev_close:
+                change_pct = round(((float(latest_price) - float(prev_close)) / float(prev_close)) * 100.0, 2)
+
+            return {
+                "symbol": clean_symbol,
+                "yahoo_symbol": yahoo_symbol,
+                "price": round(float(latest_price), 2) if isinstance(latest_price, (int, float)) else None,
+                "prev_close": round(float(prev_close), 2) if isinstance(prev_close, (int, float)) else None,
+                "change_percent": change_pct,
+                "volume": int(total_vol) if isinstance(total_vol, (int, float)) else None,
+                "quote_time_utc": quote_time_utc,
+                "source": "yahoo_chart",
+                "error": None,
+            }
+        except Exception as exc:  # noqa: BLE001
+            last_error = str(exc)
+            if idx + 1 < len(endpoints):
+                continue
+
+    return {
+        "symbol": clean_symbol,
+        "yahoo_symbol": yahoo_symbol,
+        "price": None,
+        "prev_close": None,
+        "change_percent": None,
+        "volume": None,
+        "quote_time_utc": None,
+        "source": "yahoo_chart",
+        "error": last_error or "quote fetch failed",
+    }
 
 
 def build_full_day_target(
@@ -303,10 +423,10 @@ def build_claude_prompt(snapshot_path: str, reference_utc: str) -> str:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Complete Tadawul watchlist, snapshot & full-day target script.")
+    parser = argparse.ArgumentParser(description="Complete Tadawul watchlist, Yahoo quote, snapshot & full-day target script.")
     parser.add_argument("--watchlist", default=None, help="Optional path to watchlist JSON")
     parser.add_argument("--snapshot", default=None, help="Optional snapshot JSON path")
-    parser.add_argument("--reference-utc", default=None, help="Reference UTC timestamp, e.g. 2026-12-30T09:07:00Z")
+    parser.add_argument("--reference-utc", default=None, help="Reference UTC timestamp, e.g. 2026-12-30T09:08:00Z")
     parser.add_argument("--output", default=None, help="Optional output file path for compact JSON")
     parser.add_argument("--prompt", action="store_true", help="Print full read-only Claude/Ollama prompt")
     args = parser.parse_args()
