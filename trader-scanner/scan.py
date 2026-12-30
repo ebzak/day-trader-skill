@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 from datetime import timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 TADAWUL_AST = timezone(timedelta(hours=3))
 TADAWUL_QUOTE_FRESHNESS_LIMIT_MINUTES = 45
@@ -320,3 +320,72 @@ def load_offline(path: str | Path) -> Any:
         return json.loads(p.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ScanError(f"Failed to load offline JSON {p}: {exc}") from exc
+
+
+def build_universe(
+    texts: Iterable[str],
+    *args: Any,
+    **kwargs: Any,
+) -> Tuple[List[str], Dict[str, int], Dict[str, Any]]:
+    """Build tradable universe from pipe-delimited NASDAQ/other listing texts."""
+    kept: List[str] = []
+    seen: set[str] = set()
+    counts: Dict[str, int] = {
+        "total": 0,
+        "kept": 0,
+        "excluded": 0,
+        "etf": 0,
+        "test": 0,
+        "non_common": 0,
+    }
+    created: Dict[str, Any] = {"symbols": kept, "excluded": []}
+
+    for blob in texts:
+        if not isinstance(blob, str):
+            continue
+        for raw_line in blob.splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("File Creation Time"):
+                continue
+            parts = [p.strip() for p in line.split("|")]
+            header_first = parts[0].upper() if parts else ""
+            if header_first in {"SYMBOL", "ACT SYMBOL", "NASDAQ SYMBOL"}:
+                continue
+
+            counts["total"] += 1
+            symbol = to_yahoo(parts[0]) if parts else ""
+            if not symbol:
+                counts["excluded"] += 1
+                created["excluded"].append(raw_line)
+                continue
+
+            upper_line = line.upper()
+            is_test = (
+                (len(parts) > 3 and parts[3].upper() == "Y")
+                or (len(parts) > 6 and parts[6].upper() == "Y")
+                or "TEST" in symbol
+                or "|Y|" in f"|{upper_line}|"
+            )
+            is_etf = (
+                (len(parts) > 5 and parts[5].upper() == "Y")
+                or (len(parts) > 4 and parts[4].upper() == "Y")
+                or "ETF" in upper_line
+            )
+
+            if is_test:
+                counts["test"] += 1
+                counts["excluded"] += 1
+                created["excluded"].append(symbol)
+                continue
+            if is_etf:
+                counts["etf"] += 1
+                counts["excluded"] += 1
+                created["excluded"].append(symbol)
+                continue
+
+            if symbol not in seen:
+                seen.add(symbol)
+                kept.append(symbol)
+                counts["kept"] += 1
+
+    return kept, counts, created
