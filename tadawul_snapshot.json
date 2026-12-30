@@ -1,5 +1,5 @@
 {
-  "updated_at_utc": "2026-12-29T17:25:48Z",
+  "updated_at_utc": "2026-12-30T07:25:04Z",
   "source": "Yahoo Finance chart endpoint",
   "quote_delay_note": "Yahoo Finance quote delays vary; check each quote timestamp.",
   "quotes": [
@@ -7,34 +7,34 @@
       "symbol": "2222",
       "yahoo_symbol": "2222.SR",
       "name": "Saudi Arabian Oil Co.",
-      "price": 26.24,
-      "prev_close": 26.16,
-      "change": 0.08,
-      "change_percent": 0.31,
+      "price": 26.22,
+      "prev_close": 26.24,
+      "change": -0.02,
+      "change_percent": -0.08,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:19:57Z",
-      "volume": 4181640,
+      "quote_time_utc": "2026-12-30T07:09:39Z",
+      "volume": 501850,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     },
     {
       "symbol": "1120",
       "yahoo_symbol": "1120.SR",
       "name": "Al Rajhi Bank",
-      "price": 57.95,
-      "prev_close": 58.65,
-      "change": -0.7,
-      "change_percent": -1.19,
+      "price": 58.35,
+      "prev_close": 57.95,
+      "change": 0.4,
+      "change_percent": 0.69,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:19:32Z",
-      "volume": 5466775,
+      "quote_time_utc": "2026-12-30T07:09:54Z",
+      "volume": 347524,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     },
     {
@@ -42,356 +42,376 @@
       "yahoo_symbol": "2010.SR",
       "name": "Saudi Basic Industries Corp.",
       "price": 48.38,
-      "prev_close": 48.1,
-      "change": 0.28,
-      "change_percent": 0.58,
+      "prev_close": 48.38,
+      "change": 0.0,
+      "change_percent": 0.0,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:19:28Z",
-      "volume": 605290,
+      "quote_time_utc": "2026-12-30T07:09:48Z",
+      "volume": 24136,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     },
     {
       "symbol": "7010",
       "yahoo_symbol": "7010.SR",
       "name": "Saudi Telecom Co.",
-      "price": 41.1,
-      "prev_close": 40.88,
-      "change": 0.22,
-      "change_percent": 0.54,
+      "price": 40.96,
+      "prev_close": 41.1,
+      "change": -0.14,
+      "change_percent": -0.34,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:18:47Z",
-      "volume": 1508218,
+      "quote_time_utc": "2026-12-30T07:10:00Z",
+      "volume": 26864,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "waiting",
+        "opening_range": {
+          "high": 40.96,
+          "low": 40.88,
+          "minutes": 15
+        }
       }
     },
     {
       "symbol": "1180",
       "yahoo_symbol": "1180.SR",
       "name": "The Saudi National Bank",
-      "price": 36.12,
-      "prev_close": 35.9,
-      "change": 0.22,
-      "change_percent": 0.61,
+      "price": 36.14,
+      "prev_close": 36.12,
+      "change": 0.02,
+      "change_percent": 0.06,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:16:44Z",
-      "volume": 2798835,
+      "quote_time_utc": "2026-12-30T07:09:38Z",
+      "volume": 110516,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     },
     {
       "symbol": "1211",
       "yahoo_symbol": "1211.SR",
       "name": "Saudi Arabian Mining Co.",
-      "price": 53.85,
-      "prev_close": 53.2,
-      "change": 0.65,
-      "change_percent": 1.22,
+      "price": 54.4,
+      "prev_close": 53.85,
+      "change": 0.55,
+      "change_percent": 1.02,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:12:09Z",
-      "volume": 851232,
+      "quote_time_utc": "2026-12-30T07:09:44Z",
+      "volume": 15596,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     },
     {
       "symbol": "2350",
       "yahoo_symbol": "2350.SR",
       "name": "Saudi Kayan Petrochemical Co.",
-      "price": 4.87,
-      "prev_close": 4.86,
-      "change": 0.01,
-      "change_percent": 0.21,
+      "price": 4.89,
+      "prev_close": 4.87,
+      "change": 0.02,
+      "change_percent": 0.41,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:18:12Z",
-      "volume": 1395397,
+      "quote_time_utc": "2026-12-30T07:09:04Z",
+      "volume": 38099,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     },
     {
       "symbol": "4020",
       "yahoo_symbol": "4020.SR",
       "name": "Saudi Real Estate Co.",
-      "price": 13.97,
-      "prev_close": 13.81,
-      "change": 0.16,
-      "change_percent": 1.16,
+      "price": 14.08,
+      "prev_close": 13.97,
+      "change": 0.11,
+      "change_percent": 0.79,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:16:01Z",
-      "volume": 79880,
+      "quote_time_utc": "2026-12-30T07:08:46Z",
+      "volume": 20767,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     },
     {
       "symbol": "4003",
       "yahoo_symbol": "4003.SR",
       "name": "United Electronics Co.",
-      "price": 69.45,
-      "prev_close": 69.2,
-      "change": 0.25,
-      "change_percent": 0.36,
+      "price": 69.95,
+      "prev_close": 69.45,
+      "change": 0.5,
+      "change_percent": 0.72,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:19:35Z",
-      "volume": 180798,
+      "quote_time_utc": "2026-12-30T07:09:40Z",
+      "volume": 10328,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     },
     {
       "symbol": "4190",
       "yahoo_symbol": "4190.SR",
       "name": "Jarir Marketing Co.",
-      "price": 14.89,
-      "prev_close": 14.96,
-      "change": -0.07,
-      "change_percent": -0.47,
+      "price": 14.94,
+      "prev_close": 14.89,
+      "change": 0.05,
+      "change_percent": 0.34,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:18:52Z",
-      "volume": 1349533,
+      "quote_time_utc": "2026-12-30T07:09:54Z",
+      "volume": 25656,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     },
     {
       "symbol": "2082",
       "yahoo_symbol": "2082.SR",
       "name": "ACWA POWER Co.",
-      "price": 166.0,
-      "prev_close": 167.0,
-      "change": -1.0,
-      "change_percent": -0.6,
+      "price": 166.6,
+      "prev_close": 166.0,
+      "change": 0.6,
+      "change_percent": 0.36,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:19:10Z",
-      "volume": 154447,
+      "quote_time_utc": "2026-12-30T07:09:59Z",
+      "volume": 5448,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     },
     {
       "symbol": "5110",
       "yahoo_symbol": "5110.SR",
       "name": "Saudi Energy Co.",
-      "price": 15.77,
-      "prev_close": 15.66,
-      "change": 0.11,
-      "change_percent": 0.7,
+      "price": 15.76,
+      "prev_close": 15.77,
+      "change": -0.01,
+      "change_percent": -0.06,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:10:30Z",
-      "volume": 575164,
+      "quote_time_utc": "2026-12-30T07:09:27Z",
+      "volume": 10988,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     },
     {
       "symbol": "1010",
       "yahoo_symbol": "1010.SR",
       "name": "Riyad Bank",
-      "price": 20.0,
-      "prev_close": 19.95,
-      "change": 0.05,
-      "change_percent": 0.25,
+      "price": 20.09,
+      "prev_close": 20.0,
+      "change": 0.09,
+      "change_percent": 0.45,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:17:17Z",
-      "volume": 742101,
+      "quote_time_utc": "2026-12-30T07:10:02Z",
+      "volume": 37205,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "waiting",
+        "opening_range": {
+          "high": 20.09,
+          "low": 19.92,
+          "minutes": 15
+        }
       }
     },
     {
       "symbol": "1060",
       "yahoo_symbol": "1060.SR",
       "name": "Saudi Awwal Bank",
-      "price": 31.74,
-      "prev_close": 31.58,
-      "change": 0.16,
-      "change_percent": 0.51,
+      "price": 31.78,
+      "prev_close": 31.74,
+      "change": 0.04,
+      "change_percent": 0.13,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:13:25Z",
-      "volume": 737081,
+      "quote_time_utc": "2026-12-30T07:08:55Z",
+      "volume": 6409,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     },
     {
       "symbol": "1150",
       "yahoo_symbol": "1150.SR",
       "name": "Alinma Bank",
-      "price": 20.8,
-      "prev_close": 20.72,
-      "change": 0.08,
-      "change_percent": 0.39,
+      "price": 20.84,
+      "prev_close": 20.8,
+      "change": 0.04,
+      "change_percent": 0.19,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:19:14Z",
-      "volume": 2521886,
+      "quote_time_utc": "2026-12-30T07:09:44Z",
+      "volume": 48601,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     },
     {
       "symbol": "2280",
       "yahoo_symbol": "2280.SR",
       "name": "Almarai Co.",
-      "price": 39.9,
-      "prev_close": 40.26,
-      "change": -0.36,
-      "change_percent": -0.89,
+      "price": 40.06,
+      "prev_close": 39.9,
+      "change": 0.16,
+      "change_percent": 0.4,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:11:29Z",
-      "volume": 575113,
+      "quote_time_utc": "2026-12-30T07:09:39Z",
+      "volume": 3054,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     },
     {
       "symbol": "4200",
       "yahoo_symbol": "4200.SR",
       "name": "Aldrees Petroleum and Transport",
-      "price": 106.1,
-      "prev_close": 107.0,
-      "change": -0.9,
-      "change_percent": -0.84,
+      "price": 106.7,
+      "prev_close": 106.1,
+      "change": 0.6,
+      "change_percent": 0.57,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:18:11Z",
-      "volume": 110641,
+      "quote_time_utc": "2026-12-30T07:09:05Z",
+      "volume": 3763,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     },
     {
       "symbol": "6010",
       "yahoo_symbol": "6010.SR",
       "name": "National Agricultural Developme",
-      "price": 10.98,
-      "prev_close": 11.22,
-      "change": -0.24,
-      "change_percent": -2.14,
+      "price": 10.97,
+      "prev_close": 10.98,
+      "change": -0.01,
+      "change_percent": -0.09,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:19:54Z",
-      "volume": 1134475,
+      "quote_time_utc": "2026-12-30T07:09:09Z",
+      "volume": 42997,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     },
     {
       "symbol": "2380",
       "yahoo_symbol": "2380.SR",
       "name": "Rabigh Refining and Petrochemic",
-      "price": 12.46,
-      "prev_close": 12.5,
-      "change": -0.04,
-      "change_percent": -0.32,
+      "price": 12.47,
+      "prev_close": 12.46,
+      "change": 0.01,
+      "change_percent": 0.08,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:17:43Z",
-      "volume": 1124197,
+      "quote_time_utc": "2026-12-30T07:09:54Z",
+      "volume": 36806,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     },
     {
       "symbol": "1830",
       "yahoo_symbol": "1830.SR",
       "name": "Leejam Sports Co.",
-      "price": 75.3,
-      "prev_close": 75.55,
-      "change": -0.25,
-      "change_percent": -0.33,
+      "price": 76.3,
+      "prev_close": 75.3,
+      "change": 1.0,
+      "change_percent": 1.33,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:17:45Z",
-      "volume": 40435,
+      "quote_time_utc": "2026-12-30T07:10:02Z",
+      "volume": 2703,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "waiting",
+        "opening_range": {
+          "high": 76.3,
+          "low": 75.3,
+          "minutes": 15
+        }
       }
     },
     {
       "symbol": "4030",
       "yahoo_symbol": "4030.SR",
       "name": "National Shipping Company of Sa",
-      "price": 35.0,
-      "prev_close": 34.94,
+      "price": 35.06,
+      "prev_close": 35.0,
       "change": 0.06,
       "change_percent": 0.17,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:19:51Z",
-      "volume": 865930,
+      "quote_time_utc": "2026-12-30T07:10:04Z",
+      "volume": 7578,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "waiting",
+        "opening_range": {
+          "high": 35.06,
+          "low": 34.92,
+          "minutes": 15
+        }
       }
     },
     {
       "symbol": "2050",
       "yahoo_symbol": "2050.SR",
       "name": "Savola Group",
-      "price": 20.9,
-      "prev_close": 20.65,
-      "change": 0.25,
-      "change_percent": 1.21,
+      "price": 21.0,
+      "prev_close": 20.9,
+      "change": 0.1,
+      "change_percent": 0.48,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:19:08Z",
-      "volume": 408619,
+      "quote_time_utc": "2026-12-30T07:09:16Z",
+      "volume": 2089,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     },
     {
       "symbol": "3010",
       "yahoo_symbol": "3010.SR",
       "name": "Arabian Cement Co.",
-      "price": 16.52,
-      "prev_close": 16.6,
-      "change": -0.08,
-      "change_percent": -0.48,
+      "price": 16.5,
+      "prev_close": 16.52,
+      "change": -0.02,
+      "change_percent": -0.12,
       "currency": "SAR",
-      "quote_time_utc": "2026-12-29T12:10:30Z",
-      "volume": 49373,
+      "quote_time_utc": "2026-12-30T07:09:16Z",
+      "volume": 11540,
       "source": "Yahoo Finance chart",
       "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
       "exit_plan": {
-        "status": "expired"
+        "status": "unavailable"
       }
     }
   ]
