@@ -719,21 +719,3 @@ def session_bars(series, day, cutoff_et):
             continue
         offset_min = (et_dt - open_et).total_seconds() / 60.0
         if offset_min < 0 or abs(offset_min - round(offset_min / BAR_MIN) * BAR_MIN) > 1e-6:
-            continue
-        bar_idx = int(round(offset_min / BAR_MIN))
-        bar_start = open_et + datetime.timedelta(minutes=BAR_MIN * bar_idx)
-        bar_end = bar_start + datetime.timedelta(minutes=BAR_MIN)
-        if bar_start < open_et or bar_end > close_et:
-            continue
-        if bar_end > cutoff_et:
-            continue
-
-        c_val = c_list[idx] if idx < len(c_list) else None
-        h_val = h_list[idx] if isinstance(h_list, list) and idx < len(h_list) else c_val
-        l_val = l_list[idx] if isinstance(l_list, list) and idx < len(l_list) else c_val
-        v_val = v_list[idx] if isinstance(v_list, list) and idx < len(v_list) else 0
-
-        bars.append(
-            {
-                "index": idx,
-                "bar_index": bar_idx,
