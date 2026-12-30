@@ -1,5 +1,17 @@
+#!/usr/bin/env python3
+"""Chart Scanner for trader-scanner: scan thousands of charts for setups. Standard library only.
+
+- python3 scan.py universe                          # Nasdaq Trader lists -> trader/universe.txt
+- python3 scan.py daily                             # before the open: daily setups -> trader/watchlist.json
+- python3 scan.py daily --symbols TSLA,NVDA,AMD     # or --watchlist FILE, or --limit 200
+- python3 scan.py orb                               # after 9:50 AM ET: opening-range breakouts so far
+- python3 scan.py orb --at 10:15 --or-minutes 15    # cut the clock at 10:15 AM ET
+- python3 scan.py orb --offline wall5m.json.gz --now "2026-10-19 10:15" --min-price 0
+- python3 scan.py tadawul                           # Tadawul watchlist with 45m quote gate & 10:00-10:15 AST ORB
+"""
+
 import argparse
-import datetime as dt
+import datetime
 import gzip
 import json
 import math
@@ -9,22 +21,34 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from datetime import timedelta, timezone
+from datetime import time as dt_time, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-# ---------------------------------------------------------------------------
-# Tadawul (AST / UTC+3) scanner constants & logic
-# ---------------------------------------------------------------------------
+UA = "Mozilla/5.0 (compatible; day-trader-skill/2.0; +https://github.com/ebzak/day-trader-skill)"
+YAHOO_HOSTS = ("https://query2.finance.yahoo.com", "https://query1.finance.yahoo.com")
+NASDAQ_FILES = ("nasdaqlisted.txt", "otherlisted.txt")
+NASDAQ_URL = "https://www.nasdaqtrader.com/dynamic/SymDir/"
+SPARK_MAX = 20  # Yahoo's spark answers 400 above 20 symbols
+PAUSE = 0.3  # seconds between requests: be polite to free endpoints
+BACKOFF = 5.0  # seconds to wait before the one retry after a 429
+SLEEP = time.sleep  # tests swap this out
+BAR_MIN = 5
+MAX_CONFIRM = 200  # stage-2 v8 charts per orb scan, most traded first
+MIN_DAILY_BARS = 30
+DEFAULT_UNIVERSE = "trader/universe.txt"
+NOTE = "A scan is a list of charts that match a rule, not a list of stocks to buy."
 
+# Tadawul (AST / UTC+3) constants
 TADAWUL_AST = timezone(timedelta(hours=3))
+AST = TADAWUL_AST
 TADAWUL_QUOTE_FRESHNESS_LIMIT_MINUTES = 45
 TADAWUL_SIGNAL_FRESHNESS_LIMIT_MINUTES = 30
-TADAWUL_MARKET_OPEN = dt.time(10, 0)
-TADAWUL_ORB_END = dt.time(10, 15)
-TADAWUL_ENTRY_CUTOFF = dt.time(14, 30)
-TADAWUL_FLAT_BY = dt.time(14, 55)
-TADAWUL_MARKET_CLOSE = dt.time(15, 0)
+TADAWUL_MARKET_OPEN = dt_time(10, 0)
+TADAWUL_ORB_END = dt_time(10, 15)
+TADAWUL_ENTRY_CUTOFF = dt_time(14, 30)
+TADAWUL_FLAT_BY = dt_time(14, 55)
+TADAWUL_MARKET_CLOSE = dt_time(15, 0)
 
 DEFAULT_TADAWUL_WATCHLIST: Tuple[str, ...] = (
     "2222.SR",
@@ -50,667 +74,409 @@ DEFAULT_TADAWUL_WATCHLIST: Tuple[str, ...] = (
     "3010.SR",
 )
 
+NYSE_HOLIDAYS = {
+    "2026-01-01": "New Year's Day",
+    "2026-01-19": "Martin Luther King, Jr. Day",
+    "2026-02-16": "Washington's Birthday",
+    "2026-04-03": "Good Friday",
+    "2026-05-25": "Memorial Day",
+    "2026-06-19": "Juneteenth National Independence Day",
+    "2026-07-03": "Independence Day (observed)",
+    "2026-09-07": "Labor Day",
+    "2026-11-26": "Thanksgiving Day",
+    "2026-12-25": "Christmas Day",
+    "2027-01-01": "New Year's Day",
+    "2027-01-18": "Martin Luther King, Jr. Day",
+    "2027-02-15": "Washington's Birthday",
+    "2027-03-26": "Good Friday",
+    "2027-05-31": "Memorial Day",
+    "2027-06-18": "Juneteenth National Independence Day (observed)",
+    "2027-07-05": "Independence Day (observed)",
+    "2027-09-06": "Labor Day",
+    "2027-11-25": "Thanksgiving Day",
+    "2027-12-24": "Christmas Day (observed)",
+}
+NYSE_EARLY_CLOSE = {  # 1:00 p.m. ET
+    "2026-11-27": "day after Thanksgiving",
+    "2026-12-24": "Christmas Eve",
+    "2027-11-26": "day after Thanksgiving",
+}
+CALENDAR_YEARS = (2026, 2027)
+OPEN = datetime.time(9, 30)
+CLOSE = datetime.time(16, 0)
+EARLY = datetime.time(13, 0)
 
-def _floor_to_halala(price: float) -> float:
-    return math.floor(price * 100.0 + 1e-9) / 100.0
+SETUPS = [
+    ("breakout_20d", "20-day closing-high breakout"),
+    ("bull_flag", "bull flag"),
+    ("reclaim_ma20", "reclaimed the 20-day average"),
+    ("oversold", "oversold (RSI under 30)"),
+    ("oversold_bounce", "oversold bounce"),
+]
+LABEL = dict(SETUPS)
 
 
-def _parse_as_of_ast(at_str: Optional[str]) -> dt.datetime:
-    if not at_str:
-        return dt.datetime.now(TADAWUL_AST)
-    parsed = dt.datetime.fromisoformat(at_str)
+class ScanError(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- time
+
+def _nth_sunday(year, month, n):
+    d = datetime.date(year, month, 1)
+    d += datetime.timedelta(days=(6 - d.weekday()) % 7)
+    return d + datetime.timedelta(weeks=n - 1)
+
+
+def eastern_offset(utc):
+    """Hours from UTC for New York: -4 in daylight time, -5 otherwise.
+    DST runs from 2:00 a.m. on the second Sunday of March to 2:00 a.m. on the
+    first Sunday of November (US rule since 2007)."""
+    if isinstance(utc, datetime.date) and not isinstance(utc, datetime.datetime):
+        y = utc.year
+        start = _nth_sunday(y, 3, 2)
+        end = _nth_sunday(y, 11, 1)
+        return -4 if start <= utc < end else -5
+    naive = utc.astimezone(timezone.utc).replace(tzinfo=None) if getattr(utc, "tzinfo", None) else utc
+    y = naive.year
+    start = datetime.datetime.combine(_nth_sunday(y, 3, 2), datetime.time(7, 0))  # 2:00 EST
+    end = datetime.datetime.combine(_nth_sunday(y, 11, 1), datetime.time(6, 0))  # 2:00 EDT
+    return -4 if start <= naive < end else -5
+
+
+def to_eastern(utc):
+    naive = utc.astimezone(timezone.utc).replace(tzinfo=None) if getattr(utc, "tzinfo", None) else utc
+    return naive + datetime.timedelta(hours=eastern_offset(naive))
+
+
+def eastern_to_utc(local):
+    naive = local.replace(tzinfo=None) if getattr(local, "tzinfo", None) else local
+    for off in (-4, -5):
+        utc = naive - datetime.timedelta(hours=off)
+        if eastern_offset(utc) == off:
+            return utc
+    return naive + datetime.timedelta(hours=5)
+
+
+def ts_to_eastern(ts):
+    """Unix seconds -> naive New York time. Never uses the machine's time zone."""
+    return to_eastern(datetime.datetime(1970, 1, 1) + datetime.timedelta(seconds=int(ts)))
+
+
+def parse_now(text):
+    """ISO time -> naive UTC. A time without an offset is taken as New York time."""
+    if not text:
+        return datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0, tzinfo=None)
+    t = text.strip().replace("Z", "+00:00")
+    try:
+        parsed = datetime.datetime.fromisoformat(t)
+    except ValueError:
+        raise ScanError('--now wants a time like "2026-10-19 10:15" (New York) or ...Z (UTC)')
     if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=TADAWUL_AST)
-    return parsed.astimezone(TADAWUL_AST)
+        return eastern_to_utc(parsed)
+    return (parsed - parsed.utcoffset()).replace(tzinfo=None)
 
 
-def _is_tadawul_session(now_ast: dt.datetime) -> bool:
-    if now_ast.weekday() not in (6, 0, 1, 2, 3):
-        return False
-    t = now_ast.time()
-    return TADAWUL_MARKET_OPEN <= t <= TADAWUL_MARKET_CLOSE
+def parse_hhmm(text, flag="--at"):
+    m = re.match(r"^\s*(\d{1,2}):(\d{2})\s*$", text or "")
+    if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+        raise ScanError("%s wants a New York time like 10:15" % flag)
+    return datetime.time(int(m.group(1)), int(m.group(2)))
 
 
-def _check_quote_freshness(
-    quote_ts: Optional[dt.datetime],
-    now_ast: dt.datetime,
-    limit_minutes: int = TADAWUL_QUOTE_FRESHNESS_LIMIT_MINUTES,
-) -> Tuple[bool, Optional[float], str]:
-    if quote_ts is None:
-        return False, None, "missing quote timestamp"
-    age_minutes = (now_ast - quote_ts.astimezone(TADAWUL_AST)).total_seconds() / 60.0
-    if age_minutes < 0:
-        return False, round(age_minutes, 1), "quote timestamp is in the future"
-    if age_minutes > limit_minutes:
-        return (
-            False,
-            round(age_minutes, 1),
-            f"stale quote ({age_minutes:.1f}m > {limit_minutes}m limit)",
-        )
-    return True, round(age_minutes, 1), "fresh"
+def trading_day(d):
+    """(is_trading_day, reason). Weekends and the NYSE holiday list."""
+    if d.weekday() >= 5:
+        return False, "weekend"
+    name = NYSE_HOLIDAYS.get(d.isoformat())
+    if name:
+        return False, "NYSE holiday: " + name
+    return True, ""
 
 
-def _evaluate_tadawul_item(
-    symbol: str,
-    entry: Dict[str, Any],
-    now_ast: dt.datetime,
-) -> Dict[str, Any]:
-    price_raw = entry.get("price", entry.get("last"))
-    ts_raw = (
-        entry.get("timestamp_ast")
-        or entry.get("updated_at_ast")
-        or entry.get("as_of")
-    )
-    sig_ts_raw = entry.get("signal_at_ast") or ts_raw
-    orb_high = entry.get("orb_high")
-    orb_low = entry.get("orb_low")
-
-    quote_ts: Optional[dt.datetime] = None
-    if isinstance(ts_raw, str) and ts_raw:
-        tmp = dt.datetime.fromisoformat(ts_raw)
-        quote_ts = (
-            tmp.replace(tzinfo=TADAWUL_AST)
-            if tmp.tzinfo is None
-            else tmp.astimezone(TADAWUL_AST)
-        )
-
-    fresh, age_min, freshness_reason = _check_quote_freshness(quote_ts, now_ast)
-
-    signal_age_min: Optional[float] = None
-    signal_fresh = False
-    if isinstance(sig_ts_raw, str) and sig_ts_raw:
-        tmp_sig = dt.datetime.fromisoformat(sig_ts_raw)
-        sig_dt = (
-            tmp_sig.replace(tzinfo=TADAWUL_AST)
-            if tmp_sig.tzinfo is None
-            else tmp_sig.astimezone(TADAWUL_AST)
-        )
-        signal_age_min = round((now_ast - sig_dt).total_seconds() / 60.0, 1)
-        signal_fresh = 0.0 <= signal_age_min <= TADAWUL_SIGNAL_FRESHNESS_LIMIT_MINUTES
-
-    session_open = _is_tadawul_session(now_ast)
-    past_cutoff = now_ast.time() > TADAWUL_ENTRY_CUTOFF
-    flat_by_str = TADAWUL_FLAT_BY.strftime("%H:%M AST")
-
-    action = "HOLD / WATCH"
-    reason = freshness_reason
-
-    if not session_open:
-        action = "NO TRADE (MARKET CLOSED)"
-        reason = "outside Tadawul Sun-Thu 10:00-15:00 AST session"
-    elif not fresh:
-        action = "SKIP (STALE QUOTE)"
-    elif past_cutoff:
-        action = "NO NEW ENTRY (PAST 14:30 AST CUTOFF)"
-        reason = f"after 14:30 AST cutoff; flat by {flat_by_str}"
-    elif (
-        isinstance(price_raw, (int, float))
-        and isinstance(orb_high, (int, float))
-        and price_raw > orb_high
-    ):
-        if signal_fresh:
-            action = "LONG BREAKOUT (ABOVE 10:00-10:15 AST ORB HIGH)"
-            reason = f"fresh signal ({signal_age_min}m <= 30m); flat by {flat_by_str}"
-        else:
-            action = "WAIT (SIGNAL OLDER THAN 30m)"
-            reason = f"signal age {signal_age_min}m exceeds 30m window"
-    elif (
-        isinstance(price_raw, (int, float))
-        and isinstance(orb_low, (int, float))
-        and price_raw < orb_low
-    ):
-        action = "BELOW ORB LOW"
-        reason = f"below 10:00-10:15 AST ORB low; flat by {flat_by_str}"
-    else:
-        action = "INSIDE ORB (10:00-10:15 AST)"
-        reason = f"within opening range; flat by {flat_by_str}"
-
-    floored_price = (
-        _floor_to_halala(float(price_raw))
-        if isinstance(price_raw, (int, float))
-        else None
-    )
-
-    return {
-        "symbol": symbol,
-        "price": floored_price,
-        "quote_age_minutes": age_min,
-        "quote_fresh": fresh,
-        "signal_age_minutes": signal_age_min,
-        "action": action,
-        "reason": reason,
-        "flat_by_ast": flat_by_str,
-    }
+def session(d):
+    """(open_time, close_time) in New York time, or None if closed all day."""
+    ok, _ = trading_day(d)
+    if not ok:
+        return None
+    return OPEN, (EARLY if d.isoformat() in NYSE_EARLY_CLOSE else CLOSE)
 
 
-def scan_tadawul(
-    watchlist: Optional[List[str]] = None,
-    snapshot_path: Optional[str] = None,
-    at_str: Optional[str] = None,
-) -> Dict[str, Any]:
-    now_ast = _parse_as_of_ast(at_str)
-    symbols = watchlist if watchlist else list(DEFAULT_TADAWUL_WATCHLIST)
-    snap_data: Dict[str, Any] = {}
-    if snapshot_path:
-        raw_text = _read_maybe_gz(snapshot_path)
-        raw = json.loads(raw_text)
-        if isinstance(raw, dict):
-            snap_data = raw.get("quotes") if isinstance(raw.get("quotes"), dict) else raw
-    items = [
-        _evaluate_tadawul_item(
-            sym,
-            snap_data.get(sym, {}) if isinstance(snap_data.get(sym), dict) else {},
-            now_ast,
-        )
-        for sym in symbols
-    ]
-    return {
-        "market": "Tadawul",
-        "as_of_ast": now_ast.isoformat(),
-        "session_open": _is_tadawul_session(now_ast),
-        "orb_window_ast": "10:00-10:15",
-        "entry_cutoff_ast": "14:30",
-        "flat_by_ast": "14:55",
-        "quote_freshness_limit_minutes": TADAWUL_QUOTE_FRESHNESS_LIMIT_MINUTES,
-        "signal_freshness_limit_minutes": TADAWUL_SIGNAL_FRESHNESS_LIMIT_MINUTES,
-        "results": items,
-    }
+def clock_label(t):
+    """datetime or time -> '10:15 AM'."""
+    tm = t.time() if isinstance(t, datetime.datetime) else t
+    h = tm.hour % 12 or 12
+    return "%d:%02d %s" % (h, tm.minute, "AM" if tm.hour < 12 else "PM")
 
 
-def add_tadawul_subparser(subparsers: argparse._SubParsersAction) -> None:
-    p = subparsers.add_parser(
-        "tadawul",
-        help="Scan Tadawul watchlist against ORB, freshness, and cutoff rules",
-    )
-    p.add_argument(
-        "--at",
-        dest="at_str",
-        default=None,
-        help="ISO timestamp in AST (e.g. 2026-12-29T10:30:00+03:00)",
-    )
-    p.add_argument(
-        "--watchlist",
-        nargs="+",
-        default=None,
-        help="Override Tadawul symbols (e.g. 2222.SR 1120.SR)",
-    )
-    p.add_argument(
-        "--snapshot",
-        default=None,
-        help="Path to Tadawul quote snapshot JSON",
-    )
-    p.add_argument("--json", action="store_true", help="Output raw JSON")
+def day_label(d):
+    return "%s %s" % (d.strftime("%a"), d.isoformat())
 
 
-# ---------------------------------------------------------------------------
-# US Equity / Yahoo Finance Scanner (Daily & ORB)
-# ---------------------------------------------------------------------------
+# ---------------------------------------------------------------- network
 
-NASDAQ_FILES: Tuple[str, ...] = ("nasdaqlisted.txt", "otherlisted.txt")
-BACKOFF: float = 2.0
-SCAN_NOTE: str = "A scan is a list of charts that match a rule, not a list of stocks to buy."
-
-_US_HOLIDAYS: Set[dt.date] = {
-    dt.date(2026, 1, 1),
-    dt.date(2026, 1, 19),
-    dt.date(2026, 2, 16),
-    dt.date(2026, 4, 3),
-    dt.date(2026, 5, 25),
-    dt.date(2026, 6, 19),
-    dt.date(2026, 7, 3),
-    dt.date(2026, 9, 7),
-    dt.date(2026, 11, 26),
-    dt.date(2026, 12, 25),
-}
-
-_US_EARLY_CLOSE: Dict[dt.date, dt.time] = {
-    dt.date(2026, 7, 2): dt.time(13, 0),
-    dt.date(2026, 11, 27): dt.time(13, 0),
-    dt.date(2026, 12, 24): dt.time(13, 0),
-}
+def http_get(url, timeout=20):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode("utf-8", "replace")
 
 
-class ScanError(RuntimeError):
-    """Raised when a scanner fetch, parse, or validation step fails."""
+def yahoo_get(path):
+    """GET a Yahoo Finance path. query2 first, query1 on a 429 or 5xx, and one
+    more round after BACKOFF seconds if a 429 was seen. 4xx other than 429 is final."""
+    last = "no answer"
+    for attempt in (0, 1):
+        saw_429 = False
+        for host in YAHOO_HOSTS:
+            try:
+                return http_get(host + path)
+            except urllib.error.HTTPError as e:
+                last = "HTTP %d" % e.code
+                try:
+                    body = e.read().decode("utf-8", "replace") if 400 <= e.code < 500 and e.code != 429 else ""
+                except Exception:
+                    body = ""
+                finally:
+                    e.close()
+                if e.code == 429:
+                    saw_429 = True
+                    continue
+                if e.code >= 500:
+                    continue
+                if body.strip().startswith("{"):
+                    return body  # Yahoo's JSON error ("No data found"), parsed by the caller
+                raise ScanError("Yahoo answered %s for %s" % (last, path.split("?")[0]))
+            except (urllib.error.URLError, OSError) as e:
+                last = str(getattr(e, "reason", e))
+                continue
+        if attempt == 0 and saw_429:
+            SLEEP(BACKOFF)
+            continue
+        break
+    raise ScanError("Yahoo answered %s for %s" % (last, path.split("?")[0]))
 
 
-SLEEP: Callable[[float], Any] = time.sleep
-
-
-def http_get(
-    url: str,
-    timeout: float = 20.0,
-    headers: Optional[Dict[str, str]] = None,
-) -> str:
-    """Fetch URL contents as UTF-8 text."""
-    req_headers = {"User-Agent": "Mozilla/5.0"}
-    if headers:
-        req_headers.update(headers)
-    req = urllib.request.Request(url, headers=req_headers)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read().decode("utf-8")
-
-
-def _read_maybe_gz(path: str | Path) -> str:
-    """Read a plain text/JSON file or gzip-compressed file as UTF-8 text."""
-    p = Path(path)
-    raw = p.read_bytes()
-    if raw[:2] == b"\x1f\x8b":
-        raw = gzip.decompress(raw)
-    return raw.decode("utf-8")
-
-
-def to_yahoo(symbol: str) -> str:
-    """Normalize ticker symbol for Yahoo Finance (BRK.B -> BRK-B)."""
-    s = (symbol or "").strip().upper()
+def to_yahoo(sym):
+    s = (sym or "").strip().upper()
     if s.endswith(".SR"):
         return s
     return s.replace(".", "-")
 
 
-def from_yahoo(symbol: str, wanted: Optional[Dict[str, str]] = None) -> str:
-    s = (symbol or "").strip().upper()
-    if wanted and s in wanted:
-        return wanted[s]
-    if wanted:
-        for k, v in wanted.items():
-            if k.upper() == s:
-                return v
-    return s
+def spark_path(symbols, rng="1d", interval="5m"):
+    return "/v7/finance/spark?symbols=%s&range=%s&interval=%s" % (
+        ",".join(to_yahoo(s) for s in symbols), rng, interval)
 
 
-def spark_path(
-    symbols: List[str],
-    range_str: str = "1d",
-    interval: str = "5m",
-) -> str:
-    encoded = ",".join(to_yahoo(s) for s in symbols)
-    return f"/v7/finance/spark?symbols={encoded}&range={range_str}&interval={interval}"
+def chart_path(sym, rng="1d", interval="5m"):
+    return "/v8/finance/chart/%s?range=%s&interval=%s" % (to_yahoo(sym), rng, interval)
 
 
-def chart_path(
-    symbol: str,
-    range_str: str = "1d",
-    interval: str = "5m",
-) -> str:
-    return f"/v8/finance/chart/{to_yahoo(symbol)}?range={range_str}&interval={interval}"
+# ---------------------------------------------------------------- parsing
 
+def series_from_result(res):
+    """A Yahoo chart result (v8 or one spark response) -> plain lists."""
+    q = ((res.get("indicators") or {}).get("quote") or [{}])[0] or {}
+    t = res.get("timestamp") or []
+    n = len(t)
 
-def yahoo_get(path: str, timeout: float = 20.0) -> str:
-    """Query Yahoo Finance hosts with fallback on 429/5xx."""
-    hosts = ["https://query2.finance.yahoo.com", "https://query1.finance.yahoo.com"]
-    host_idx = 0
-    waited_429 = False
-    while True:
-        url = f"{hosts[host_idx]}{path}"
-        try:
-            return http_get(url, timeout=timeout)
-        except urllib.error.HTTPError as exc:
-            if exc.code == 429:
-                if not waited_429:
-                    host_idx = (host_idx + 1) % len(hosts)
-                    if host_idx == 0:
-                        SLEEP(BACKOFF)
-                        waited_429 = True
-                    continue
-                raise ScanError(f"Yahoo answered HTTP {exc.code} for {path}") from exc
-            if 500 <= exc.code < 600:
-                host_idx = (host_idx + 1) % len(hosts)
-                continue
-            raise ScanError(f"Yahoo answered HTTP {exc.code} for {path}") from exc
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise ScanError(f"Failed fetching {path}: {exc}") from exc
+    def col(k):
+        v = q.get(k)
+        return list(v) + [None] * (n - len(v)) if isinstance(v, list) else None
 
-
-def _dst_boundaries_utc(year: int) -> Tuple[dt.datetime, dt.datetime]:
-    march_first = dt.date(year, 3, 1)
-    dst_start_date = march_first + dt.timedelta(days=(6 - march_first.weekday()) % 7 + 7)
-    nov_first = dt.date(year, 11, 1)
-    dst_end_date = nov_first + dt.timedelta(days=(6 - nov_first.weekday()) % 7)
-    dst_start = dt.datetime.combine(dst_start_date, dt.time(7, 0))
-    dst_end = dt.datetime.combine(dst_end_date, dt.time(6, 0))
-    return dst_start, dst_end
-
-
-def eastern_offset(when: dt.date | dt.datetime) -> int:
-    """Return US/Eastern UTC offset in hours (-4 during DST, -5 standard time)."""
-    if isinstance(when, dt.datetime):
-        if when.tzinfo is not None:
-            when_utc = when.astimezone(timezone.utc).replace(tzinfo=None)
-        else:
-            when_utc = when
-        dst_start, dst_end = _dst_boundaries_utc(when_utc.year)
-        return -4 if dst_start <= when_utc < dst_end else -5
-
-    march_first = dt.date(when.year, 3, 1)
-    dst_start = march_first + dt.timedelta(days=(6 - march_first.weekday()) % 7 + 7)
-    nov_first = dt.date(when.year, 11, 1)
-    dst_end = nov_first + dt.timedelta(days=(6 - nov_first.weekday()) % 7)
-    return -4 if dst_start <= when < dst_end else -5
-
-
-def eastern_to_utc(et_dt: dt.datetime) -> dt.datetime:
-    """Convert a naive New York wall-clock datetime to naive UTC."""
-    naive = et_dt.replace(tzinfo=None) if et_dt.tzinfo else et_dt
-    # Test against standard (-5) and daylight (-4) offsets to resolve exact transition.
-    cand_std_utc = naive + dt.timedelta(hours=5)
-    dst_start, dst_end = _dst_boundaries_utc(cand_std_utc.year)
-    if dst_start <= cand_std_utc < dst_end:
-        return naive + dt.timedelta(hours=4)
-    return cand_std_utc
-
-
-def utc_to_eastern(utc_dt: dt.datetime) -> dt.datetime:
-    """Convert a UTC datetime to naive New York wall-clock datetime."""
-    if utc_dt.tzinfo is not None:
-        utc_naive = utc_dt.astimezone(timezone.utc).replace(tzinfo=None)
-    else:
-        utc_naive = utc_dt
-    off = eastern_offset(utc_naive)
-    return utc_naive + dt.timedelta(hours=off)
-
-
-def ts_to_eastern(unix_ts: int | float) -> dt.datetime:
-    """Convert Unix epoch seconds to naive US/Eastern datetime."""
-    utc_dt = dt.datetime.fromtimestamp(float(unix_ts), tz=timezone.utc).replace(tzinfo=None)
-    return utc_to_eastern(utc_dt)
-
-
-def parse_now(text: Optional[str]) -> dt.datetime:
-    """Parse timestamp string into naive UTC datetime."""
-    if not text or not str(text).strip():
-        raise ScanError("Missing timestamp")
-    s = str(text).strip()
-    if s.endswith("Z"):
-        try:
-            parsed = dt.datetime.fromisoformat(s[:-1] + "+00:00")
-            return parsed.astimezone(timezone.utc).replace(tzinfo=None)
-        except ValueError as exc:
-            raise ScanError(f"Invalid timestamp: {text}") from exc
-    if "+" in s[10:] or ("-" in s[10:] and "T" in s):
-        try:
-            parsed = dt.datetime.fromisoformat(s)
-            if parsed.tzinfo is not None:
-                return parsed.astimezone(timezone.utc).replace(tzinfo=None)
-            return parsed
-        except ValueError:
-            pass
-    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M"):
-        try:
-            et_dt = dt.datetime.strptime(s, fmt)
-            return eastern_to_utc(et_dt)
-        except ValueError:
-            continue
-    raise ScanError(f"Invalid timestamp: {text!r}")
-
-
-def parse_hhmm(text: str) -> dt.time:
-    """Parse HH:MM or H:MM time string into datetime.time."""
-    s = (text or "").strip()
-    m = re.fullmatch(r"(\d{1,2}):(\d{2})", s)
-    if not m:
-        raise ScanError(f"Invalid time: {text!r}")
-    hh, mm = int(m.group(1)), int(m.group(2))
-    if hh < 0 or hh > 23 or mm < 0 or mm > 59:
-        raise ScanError(f"Invalid time: {text!r}")
-    return dt.time(hh, mm)
-
-
-def clock_label(t: dt.time | dt.datetime) -> str:
-    """Format time/datetime as '10:15 AM' or '12:05 PM'."""
-    tm = t.time() if isinstance(t, dt.datetime) else t
-    hour12 = tm.hour % 12
-    if hour12 == 0:
-        hour12 = 12
-    ampm = "AM" if tm.hour < 12 else "PM"
-    return f"{hour12}:{tm.minute:02d} {ampm}"
-
-
-# ---------------------------------------------------------------------------
-# Symbol Directory & Universe Building
-# ---------------------------------------------------------------------------
-
-def parse_symdir(text: str) -> Tuple[List[Dict[str, str]], Optional[str]]:
-    """Parse pipe-delimited Nasdaq Trader listing file; returns (rows, created_at)."""
-    if not text or not text.strip():
-        raise ScanError("Empty symbol directory")
-    stripped = text.lstrip()
-    if stripped.startswith("<") or "<html>" in stripped.lower():
-        raise ScanError("Expected pipe-delimited symbol file, got HTML")
-
-    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-    if not lines or "|" not in lines[0] and len(lines) == 1:
-        raise ScanError("Not a valid symbol directory file")
-
-    created_at: Optional[str] = None
-    header_idx: Optional[int] = None
-    for idx, line in enumerate(lines):
-        if line.startswith("File Creation Time"):
-            # Example: File Creation Time: 1019202610:01 or similar
-            m = re.search(r"(\d{2})(\d{2})(\d{4})\s*(\d{2}:\d{2})", line)
-            if m:
-                created_at = f"{m.group(3)}-{m.group(1)}-{m.group(2)} {m.group(4)}"
-            else:
-                after = line.split(":", 1)[1].strip() if ":" in line else ""
-                m2 = re.fullmatch(r"(\d{2})(\d{2})(\d{4})(\d{2})(\d{2})", re.sub(r"\s+", "", after))
-                if m2:
-                    created_at = f"{m2.group(3)}-{m2.group(1)}-{m2.group(2)} {m2.group(4)}:{m2.group(5)}"
-                else:
-                    created_at = after or None
-            continue
-        first_col = line.split("|", 1)[0].strip().upper()
-        if first_col in {"SYMBOL", "ACT SYMBOL", "NASDAQ SYMBOL"}:
-            header_idx = idx
-            break
-
-    if header_idx is None:
-        raise ScanError("Missing header row in symbol directory")
-
-    headers = [h.strip() for h in lines[header_idx].split("|")]
-    rows: List[Dict[str, str]] = []
-    for line in lines[header_idx + 1:]:
-        if line.startswith("File Creation Time"):
-            m = re.search(r"(\d{2})(\d{2})(\d{4})\s*(\d{2}:\d{2})", line)
-            if m and not created_at:
-                created_at = f"{m.group(3)}-{m.group(1)}-{m.group(2)} {m.group(4)}"
-            continue
-        parts = [p.strip() for p in line.split("|")]
-        if len(parts) < 2:
-            continue
-        row = {headers[i]: (parts[i] if i < len(parts) else "") for i in range(len(headers))}
-        if "Symbol" not in row and "ACT Symbol" in row:
-            row["Symbol"] = row["ACT Symbol"]
-        rows.append(row)
-
-    if not rows:
-        raise ScanError("No symbol rows found in symbol directory")
-    return rows, created_at
-
-
-def classify(row: Dict[str, str]) -> str:
-    """Classify a symbol directory row into 'keep' or an exclusion reason."""
-    sym = (row.get("Symbol") or row.get("ACT Symbol") or "").strip().upper()
-    name = (row.get("Security Name") or "").strip()
-    name_low = name.lower()
-    test_flag = (row.get("Test Issue") or "").strip().upper()
-    etf_flag = (row.get("ETF") or "").strip().upper()
-    nextshares_flag = (row.get("NextShares") or "").strip().upper()
-
-    if test_flag == "Y" or "test issue" in name_low or sym.endswith("Z") and len(sym) == 5 and sym.startswith("Z"):
-        return "test issue"
-
-    if etf_flag == "Y":
-        return "ETF"
-
-    if nextshares_flag == "Y" or "nextshares" in name_low:
-        return "NextShares"
-
-    if "$" in sym:
-        return "not a plain ticker"
-
-    if "." in sym:
-        parts = sym.split(".")
-        if len(parts) != 2 or len(parts[1]) != 1 or not parts[1].isalpha():
-            return "unit / warrant / right suffix"
-        if parts[1] in {"U", "W", "R"}:
-            return "unit / warrant / right suffix"
-
-    if re.search(r"\bwarrants?\b", name_low) or sym.endswith("W") and len(sym) > 4:
-        return "warrant"
-
-    if "rights that convert" in name_low or re.search(r"\brights?\b", name_low) or sym.endswith("R") and len(sym) > 4:
-        return "right" if ("contingent value" in name_low or "right" in name_low and "unit" not in name_low) else "unit or right"
-
-    if re.search(r"\b(etn|note)\b", name_low):
-        return "note"
-
-    if "%" in name_low or re.search(r"\bcoupon\b", name_low):
-        return "coupon"
-
-    if "depositary" in name_low and ("preferred" in name_low or "preference" in name_low):
-        return "depositary"
-
-    if re.search(r"\bunits?\b", name_low) and not re.search(
-        r"\b(partnership|trust)\b.*\bunits?\b", name_low
-    ):
-        return "unit"
-
-    if re.search(r"\bbond\b", name_low) and "common stock" not in name_low:
-        return "bond"
-
-    if re.search(r"\b(preferred|preference)\b", name_low) and "preferred bank" not in name_low:
-        return "preferred"
-
-    return "keep"
-
-
-def build_universe(
-    texts: Dict[str, str] | Iterable[str],
-) -> Tuple[List[Tuple[str, str]], Dict[str, int], Optional[str]]:
-    """Build list of (symbol, security_name), counts dict, and created_at string."""
-    blobs: List[str]
-    if isinstance(texts, dict):
-        blobs = [texts[k] for k in NASDAQ_FILES if k in texts] + [
-            v for k, v in texts.items() if k not in NASDAQ_FILES
-        ]
-    else:
-        blobs = list(texts)
-
-    kept: List[Tuple[str, str]] = []
-    seen: Set[str] = set()
-    total_rows = 0
-    created_at: Optional[str] = None
-    counts: Dict[str, int] = {
-        "rows": 0,
-        "kept": 0,
-        "excluded": 0,
+    return {
+        "t": list(t),
+        "c": col("close") or [None] * n,
+        "o": col("open"),
+        "h": col("high"),
+        "l": col("low"),
+        "v": col("volume"),
+        "meta": res.get("meta") or {},
     }
 
-    for blob in blobs:
-        if not blob or not blob.strip():
+
+def parse_spark(text_or_doc, wanted=None):
+    """Spark JSON -> {SYM: series}. Symbols Yahoo does not know are simply missing
+    from the answer. `wanted` maps Yahoo symbols back to ours (BRK-B -> BRK.B)."""
+    doc = json.loads(text_or_doc) if isinstance(text_or_doc, str) else text_or_doc
+    sp = (doc or {}).get("spark") if isinstance(doc, dict) else None
+    if not isinstance(sp, dict):
+        raise ScanError("Yahoo's spark answer is not the shape this tool knows")
+    err = sp.get("error")
+    out = {}
+    for item in sp.get("result") or []:
+        resp = item.get("response") or []
+        if not resp:
             continue
-        rows, c_at = parse_symdir(blob)
-        if c_at and not created_at:
-            created_at = c_at
-        for r in rows:
-            total_rows += 1
-            sym = (r.get("Symbol") or r.get("ACT Symbol") or "").strip().upper()
-            sec_name = (r.get("Security Name") or "").strip()
-            reason = classify(r)
-            if reason == "keep":
-                if sym and sym not in seen:
-                    seen.add(sym)
-                    kept.append((sym, sec_name))
-            else:
-                counts[reason] = counts.get(reason, 0) + 1
-                counts["excluded"] += 1
-
-    counts["rows"] = total_rows
-    counts["kept"] = len(kept)
-    return kept, counts, created_at
-
-
-def symbols_from_file(path: str | Path) -> List[str]:
-    """Load symbol list from a plain text file or JSON watchlist/hits file."""
-    p = Path(path)
-    raw = p.read_text(encoding="utf-8")
-    stripped = raw.strip()
-    if stripped.startswith("{") or stripped.startswith("["):
-        obj = json.loads(stripped)
-        symbols: List[str] = []
-        if isinstance(obj, dict):
-            if isinstance(obj.get("hits"), list):
-                for item in obj["hits"]:
-                    if isinstance(item, dict) and item.get("symbol"):
-                        symbols.append(str(item["symbol"]).strip().upper())
-            elif isinstance(obj.get("symbols"), list):
-                for item in obj["symbols"]:
-                    if isinstance(item, dict) and item.get("symbol"):
-                        symbols.append(str(item["symbol"]).strip().upper())
-                    elif isinstance(item, str):
-                        symbols.append(item.strip().upper())
-        elif isinstance(obj, list):
-            for item in obj:
-                if isinstance(item, dict) and item.get("symbol"):
-                    symbols.append(str(item["symbol"]).strip().upper())
-                elif isinstance(item, str):
-                    symbols.append(item.strip().upper())
-        return symbols
-
-    out: List[str] = []
-    for line in raw.splitlines():
-        token = line.split("#", 1)[0].strip()
-        if not token:
-            continue
-        sym = token.split("|", 1)[0].strip().upper()
-        if sym:
-            out.append(sym)
+        ysym = item.get("symbol") or (resp[0].get("meta") or {}).get("symbol") or ""
+        sym = (wanted or {}).get(ysym.upper(), ysym.upper().replace("-", "."))
+        out[sym] = series_from_result(resp[0])
+    if err and not out:
+        raise ScanError("Yahoo spark: %s" % (err.get("description") or err.get("code") or err))
     return out
 
 
-# ---------------------------------------------------------------------------
-# Spark & Chart Parsing + Fetching
-# ---------------------------------------------------------------------------
-
-def parse_spark(
-    text: str,
-    wanted: Optional[Dict[str, str]] = None,
-) -> Dict[str, Dict[str, Any]]:
-    """Parse Yahoo Finance /v7/finance/spark JSON payload."""
+def parse_chart(text_or_doc, sym=""):
+    """v8 chart JSON -> series. Raises ScanError for Yahoo's 'no data' answers."""
     try:
-        payload = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise ScanError(f"Invalid spark JSON: {exc}") from exc
+        doc = json.loads(text_or_doc) if isinstance(text_or_doc, str) else text_or_doc
+        chart = doc["chart"]
+    except (ValueError, KeyError, TypeError):
+        raise ScanError("Yahoo returned something unexpected for %s" % sym)
+    res = chart.get("result")
+    if not res:
+        err = chart.get("error") or {}
+        raise ScanError("no data for %s: %s" % (sym, err.get("description", "unknown ticker")))
+    return series_from_result(res[0])
 
-    if not isinstance(payload, dict) or "spark" not in payload:
-        raise ScanError("Missing 'spark' key in response")
 
-    spark_obj = payload.get("spark")
-    if not isinstance(spark_obj, dict):
-        raise ScanError("Invalid 'spark' object")
+def _read_maybe_gz(path):
+    p = str(path)
+    if p.endswith(".gz"):
+        with gzip.open(p, "rt", encoding="utf-8") as fh:
+            return fh.read()
+    with open(p, encoding="utf-8") as fh:
+        return fh.read()
 
-    err = spark_obj.get("error")
-    if err:
-        desc = err.get("description") if isinstance(err, dict) else str(err)
-        raise ScanError(f"Yahoo spark error: {desc}")
 
-    results = spark_obj.get("result")
-    if not isinstance(results, list):
-        raise ScanError("Missing 'spark.result' list")
+def _stem(name):
+    for ext in (".json.gz", ".json"):
+        if name.endswith(ext):
+            return name[:-len(ext)]
+    return name
 
-    out: Dict[str, Dict[str, Any]] = {}
-    for entry in results:
-        if not isinstance(entry, dict):
-            continue
-        raw_sym = str(entry.get("symbol") or "").strip().upper()
-        sym = from_yahoo(raw_sym, wanted)
-        resp_list = entry.get("response")
-        if not isinstance(resp_list, list) or not resp_list:
-            continue
-        r0 = resp_list[0]
-        if not isinstance(r0, dict):
-            continue
-        meta = dict(r0.get("meta") or {})
-        timestamps = r0.get("timestamp") or []
-        quotes_list = ((r0.get("indicators") or {}).get("quote")) or []
-        q
+
+def _absorb(doc, name_hint, data, errors):
+    """One parsed offline JSON doc -> data / errors."""
+    if isinstance(doc, dict) and "spark" in doc:
+        data.update(parse_spark(doc))
+    elif isinstance(doc, dict) and "chart" in doc:
+        sym = name_hint
+        if not sym:
+            try:
+                sym = (doc["chart"].get("result") or [{}])[0]["meta"]["symbol"]
+            except (AttributeError, KeyError, TypeError, IndexError):
+                raise ScanError("an offline v8 chart without a symbol: name the file <TICKER>.json")
+        sym = sym.upper().replace("-", ".")
+        try:
+            data[sym] = parse_chart(doc, sym)
+        except ScanError as e:
+            errors[sym] = str(e)
+    elif isinstance(doc, dict):
+        for k, v in doc.items():
+            _absorb(v, k, data, errors)
+    else:
+        raise ScanError("offline file %s is not a spark answer, a v8 chart or a bundle" % name_hint)
+
+
+def load_offline(path):
+    """A folder of <T>.json(.gz) files or one file -> ({SYM: series}, {SYM: error})."""
+    data, errors = {}, {}
+    p = str(path)
+    if os.path.isdir(p):
+        names = sorted(f for f in os.listdir(p) if f.endswith((".json", ".json.gz")))
+        if not names:
+            raise ScanError("no .json files in %s" % p)
+        for f in names:
+            try:
+                doc = json.loads(_read_maybe_gz(os.path.join(p, f)))
+            except ValueError as e:
+                raise ScanError("%s is not valid JSON: %s" % (f, e))
+            if isinstance(doc, dict) and ("chart" in doc or "spark" in doc):
+                _absorb(doc, "" if "spark" in doc else _stem(f), data, errors)
+            else:
+                _absorb(doc, "", data, errors)
+    elif os.path.isfile(p):
+        try:
+            doc = json.loads(_read_maybe_gz(p))
+        except ValueError as e:
+            raise ScanError("%s is not valid JSON: %s" % (p, e))
+        _absorb(doc, "", data, errors)
+    else:
+        raise ScanError("no offline file or folder at %s" % p)
+    return data, errors
+
+
+def fetch_spark(symbols, rng="3mo", interval="1d", pause=PAUSE):
+    wanted = {to_yahoo(s): s for s in symbols}
+    all_data, failed = {}, {}
+    batches = [symbols[i:i + SPARK_MAX] for i in range(0, len(symbols), SPARK_MAX)]
+    for idx, batch in enumerate(batches):
+        if idx > 0 and pause:
+            SLEEP(pause)
+        try:
+            raw = yahoo_get(spark_path(batch, rng, interval))
+            parsed = parse_spark(raw, wanted)
+            all_data.update(parsed)
+            for s in batch:
+                if s not in parsed:
+                    failed[s] = "no data from Yahoo"
+        except ScanError as exc:
+            for s in batch:
+                failed[s] = str(exc)
+    return all_data, failed
+
+
+# ---------------------------------------------------------------- universe
+
+TICKER = re.compile(r"^[A-Z]{1,5}$\vert{}^[A-Z]{1,4}\.[A-Z]$")
+ALWAYS_OUT = [
+    ("warrant", re.compile(r"\bwarrants?\b")),
+    ("unit or right", re.compile(r"\b(units?|rights?),? (each|that|entitling)\b|(?<!the )\brights? to\b")),
+    ("note", re.compile(r"\b(notes?|etns?|debentures?)\b")),
+    ("coupon", re.compile(r"%")),
+    ("depositary", re.compile(r"(?<!american )(?<!global )\bdepositary shares?\b")),
+]
+COMMON = re.compile(
+    r"\bcommon (stock|shares?|units?)\b|\bord(inary)? shares?\b|\bshares? of beneficial interest\b"
+    r"|\b(american|global) deposit[ao]ry\b|\bads[s]?\b|\badrs?\b"
+    r"|\b(limited partnership|partnership|trust) units?\b|\bl\.?p\.? units?\b"
+    r"|\bunits? (of|representing)\b.*\b(limited partner|partnership|beneficial interest|limited liability)"
+)
+SOFT_OUT = [
+    ("unit", re.compile(r"\bunits?\b")),
+    ("right", re.compile(r"\brights?\b")),
+    ("bond", re.compile(r"\bbonds?\b")),
+    ("preferred", re.compile(r"\bpreferred\b|\bpreference\b")),
+]
+
+
+def classify(row):
+    """One symbol-directory row -> 'keep' or the rule that drops it."""
+    sym = (row.get("Symbol") or row.get("ACT Symbol") or "").strip()
+    if (row.get("Test Issue") or "").strip() != "N":
+        return "test issue"
+    if (row.get("ETF") or "").strip() != "N":
+        return "ETF"
+    if (row.get("NextShares") or "N").strip() != "N":
+        return "NextShares"
+    if not TICKER.match(sym):
+        return "not a plain ticker"
+    if re.search(r"\.[UWR]$", sym):
+        return "unit / warrant / right suffix"
+    name = " ".join((row.get("Security Name") or "").lower().split())
+    for tag, rx in ALWAYS_OUT:
+        if rx.search(name):
+            return tag
+    if COMMON.search(name):
+        return "keep"
+    for tag, rx in SOFT_OUT:
+        if rx.search(name):
+            return tag
+    return "keep"
+
+
+def parse_symdir(text):
+    """Nasdaq Trader pipe file -> (rows, file_created). The last line is 'File Creation Time: ...'."""
+    lines = [ln for ln in text.replace("\r", "").split("\n") if ln.strip()]
+    if not lines or "|" not in lines[0]:
+        raise ScanError("not a Nasdaq Trader symbol directory")
+    hdr = [h.strip() for h in lines[0].split("|")]
+    if "Security Name" not in hdr or not ({"Symbol", "ACT Symbol"} & set(hdr)):
+        raise ScanError("not a Nasdaq Trader symbol directory (header %s)" % lines[0][:60])
+    rows, created = [], None
+    for ln in lines[1:]:
+        if ln.startswith("File Creation Time"):
+            m = re.search(r"(\d{2})(\d{2})(\d{4})(\d{2}):(\d{2})", ln)
+            if m:
+                created = "%s-%s-%s %s:%s" % (m.group(3), m.group(1), m.
