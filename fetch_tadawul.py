@@ -1,429 +1,353 @@
-from __future__ import annotations
-
-from datetime import date, datetime, time, timedelta, timezone
-from decimal import Decimal, ROUND_DOWN, ROUND_HALF_UP
+import argparse
+import datetime
 import json
+import math
 from pathlib import Path
-import sys
-from typing import Any, Callable
-import unittest
-import urllib.parse
-import urllib.request
-
-AST = timezone(timedelta(hours=3))
-YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
-OUTPUT_FILE = Path("tadawul_snapshot.json")
-SNAPSHOT_SOURCE = "Yahoo Finance chart endpoint"
-SIGNAL_FRESHNESS_MINUTES = 30
-
-# 23 unique Tadawul watchlist entries with .SR Yahoo Finance symbols
-DEFAULT_TADAWUL_WATCHLIST: list[dict[str, str]] = [
-    {"symbol": "2222", "yahoo_symbol": "2222.SR", "name": "Saudi Aramco"},
-    {"symbol": "1120", "yahoo_symbol": "1120.SR", "name": "Al Rajhi Bank"},
-    {"symbol": "2010", "yahoo_symbol": "2010.SR", "name": "SABIC"},
-    {"symbol": "7010", "yahoo_symbol": "7010.SR", "name": "STC"},
-    {"symbol": "1180", "yahoo_symbol": "1180.SR", "name": "AlAhli Bank"},
-    {"symbol": "1211", "yahoo_symbol": "1211.SR", "name": "Ma'aden"},
-    {"symbol": "2350", "yahoo_symbol": "2350.SR", "name": "Saudi Kayan"},
-    {"symbol": "4020", "yahoo_symbol": "4020.SR", "name": "Saudi Real Estate"},
-    {"symbol": "4003", "yahoo_symbol": "4003.SR", "name": "Extra"},
-    {"symbol": "4190", "yahoo_symbol": "4190.SR", "name": "Jarir Marketing"},
-    {"symbol": "2082", "yahoo_symbol": "2082.SR", "name": "ACWA Power"},
-    {"symbol": "5110", "yahoo_symbol": "5110.SR", "name": "Saudi Electricity"},
-    {"symbol": "1010", "yahoo_symbol": "1010.SR", "name": "Riyad Bank"},
-    {"symbol": "1060", "yahoo_symbol": "1060.SR", "name": "SAB"},
-    {"symbol": "1150", "yahoo_symbol": "1150.SR", "name": "Alinma Bank"},
-    {"symbol": "2280", "yahoo_symbol": "2280.SR", "name": "Almarai"},
-    {"symbol": "4200", "yahoo_symbol": "4200.SR", "name": "Aldrees"},
-    {"symbol": "6010", "yahoo_symbol": "6010.SR", "name": "NADEC"},
-    {"symbol": "2380", "yahoo_symbol": "2380.SR", "name": "Petro Rabigh"},
-    {"symbol": "1830", "yahoo_symbol": "1830.SR", "name": "Leejam Sports"},
-    {"symbol": "4030", "yahoo_symbol": "4030.SR", "name": "Bahri"},
-    {"symbol": "2050", "yahoo_symbol": "2050.SR", "name": "Savola"},
-    {"symbol": "3010", "yahoo_symbol": "3010.SR", "name": "Arabian Cement"},
-]
+from typing import Any
 
 
-def _default_http_get(url: str, params: dict[str, Any] | None = None) -> Any:
-    if params:
-        sep = "&" if "?" in url else "?"
-        url = f"{url}{sep}{urllib.parse.urlencode(params)}"
-    req = urllib.request.Request(
-        url,
-        headers={"User-Agent": "Mozilla/5.0"},
-    )
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        status = getattr(resp, "status", 200)
-        if status and status >= 400:
-            raise RuntimeError(f"HTTP {status} for {url}")
-        raw = resp.read().decode("utf-8")
-
-    class _JsonResponse:
-        def raise_for_status(self) -> None:
-            return None
-
-        def json(self) -> Any:
-            return json.loads(raw)
-
-    return _JsonResponse()
+def floor_halala(val: float) -> float:
+    """Floor SAR prices, stops, and targets to whole halalas (0.01 SAR)."""
+    return math.floor(val * 100.0 + 1e-12) / 100.0
 
 
-def _to_decimal(value: Any) -> Decimal:
-    return Decimal(str(value))
-
-
-def _round_sar(val: Decimal) -> float:
-    return float(val.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
-
-
-def _format_utc_z(dt: datetime) -> str:
-    utc_dt = dt.astimezone(timezone.utc).replace(microsecond=0)
-    return utc_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def _parse_utc_now(now_utc: datetime | str) -> datetime:
-    if isinstance(now_utc, datetime):
-        if now_utc.tzinfo is None:
-            return now_utc.replace(tzinfo=timezone.utc)
-        return now_utc.astimezone(timezone.utc)
-    text = str(now_utc).strip()
-    if text.endswith("Z"):
-        text = text[:-1] + "+00:00"
-    parsed = datetime.fromisoformat(text)
-    if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
-
-
-def _parse_hhmm(raw_str: str) -> time | None:
-    s = raw_str.strip()
-    if ":" not in s or "T" in s or "-" in s or len(s) > 8:
+def normalize_quote_timestamp(raw_ts: str | None) -> str | None:
+    """Normalize an ISO-8601 timestamp string to canonical UTC YYYY-MM-DDTHH:MM:SZ."""
+    if not raw_ts or not isinstance(raw_ts, str):
         return None
-    parts = s.split(":")
+    cleaned = raw_ts.strip()
+    if not cleaned:
+        return None
+    if cleaned.endswith("Z"):
+        cleaned = cleaned[:-1] + "+00:00"
     try:
-        hour = int(parts[0])
-        minute = int(parts[1])
-        second = int(parts[2]) if len(parts) > 2 else 0
-        return time(hour=hour, minute=minute, second=second)
+        dt = datetime.datetime.fromisoformat(cleaned)
     except ValueError:
         return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=datetime.timezone.utc)
+    return dt.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _parse_bar_start_utc(bar: dict[str, Any], default_date_ast: date) -> datetime | None:
-    """Parse bar start timestamp into a timezone-aware UTC datetime."""
-    for key in ("time_utc", "timestamp_utc", "utc_time", "end_time_utc"):
-        raw = bar.get(key)
-        if raw:
-            dt = _parse_utc_now(raw)
-            if key == "end_time_utc":
-                return dt - timedelta(minutes=5)
-            return dt
-
-    for key in ("time_ast", "ast", "bar_time_ast", "time", "timestamp", "ts", "t", "datetime"):
-        raw = bar.get(key)
-        if raw is None:
-            continue
-
-        if isinstance(raw, datetime):
-            if raw.tzinfo is None:
-                return raw.replace(tzinfo=AST).astimezone(timezone.utc)
-            return raw.astimezone(timezone.utc)
-
-        if isinstance(raw, (int, float)):
-            val = float(raw)
-            if val > 1e12:
-                val /= 1000.0
-            return datetime.fromtimestamp(val, tz=timezone.utc)
-
-        text = str(raw).strip()
-        hhmm = _parse_hhmm(text)
-        if hhmm is not None:
-            dt_ast = datetime.combine(default_date_ast, hhmm, tzinfo=AST)
-            return dt_ast.astimezone(timezone.utc)
-
-        if text.endswith("Z") or "T" in text or "-" in text:
-            return _parse_utc_now(text)
-
-    return None
-
-
-def _extract_ohlc(bar: dict[str, Any]) -> tuple[Decimal, Decimal, Decimal] | None:
-    high_raw = bar.get("high", bar.get("h"))
-    low_raw = bar.get("low", bar.get("l"))
-    close_raw = bar.get("close", bar.get("c"))
-    if high_raw is None or low_raw is None or close_raw is None:
+def parse_utc(value: str | None) -> datetime.datetime | None:
+    """Parse an ISO-8601 or Z-suffixed timestamp into a timezone-aware UTC datetime."""
+    norm = normalize_quote_timestamp(value)
+    if not norm:
         return None
-    return (_to_decimal(high_raw), _to_decimal(low_raw), _to_decimal(close_raw))
+    return datetime.datetime.fromisoformat(norm.replace("Z", "+00:00"))
 
 
-def _yahoo_chart_bars(data: dict[str, Any]) -> list[dict[str, Any]]:
-    """Convert Yahoo chart timestamp and quote arrays into individual bars."""
-    chart = data.get("chart")
-    if isinstance(chart, dict):
-        results = chart.get("result") or []
-        data = results[0] if results and isinstance(results[0], dict) else {}
-
-    timestamps = data.get("timestamp")
-    quote_sets = (data.get("indicators") or {}).get("quote")
-    if not isinstance(timestamps, list) or not quote_sets or not isinstance(quote_sets[0], dict):
-        return []
-
-    quote = quote_sets[0]
-    high = quote.get("high")
-    low = quote.get("low")
-    close = quote.get("close")
-    if not all(isinstance(values, list) for values in (high, low, close)):
-        return []
-
-    count = min(len(timestamps), len(high), len(low), len(close))
-    return [
-        {"timestamp": timestamps[i], "high": high[i], "low": low[i], "close": close[i]}
-        for i in range(count)
-    ]
+def minutes_between(later: datetime.datetime, earlier: datetime.datetime | None) -> float | None:
+    """Return elapsed minutes between two UTC datetimes rounded to 1 decimal place."""
+    if earlier is None:
+        return None
+    return round((later - earlier).total_seconds() / 60.0, 1)
 
 
-def load_watchlist() -> list[dict[str, str]]:
-    """Return the 23 unique Tadawul watchlist symbols with .SR Yahoo tickers."""
-    return [dict(item) for item in DEFAULT_TADAWUL_WATCHLIST]
+def build_full_day_target(
+    entry: float,
+    stop: float,
+    r_multiple: float = 3.0,
+    max_r_multiple: float = 4.0,
+) -> dict[str, Any] | None:
+    """Build a same-session full-day target (3.0R-4.0R, floored to halalas) with 14:55 AST flat-by."""
+    if entry is None or stop is None or entry <= 0 or stop <= 0 or entry <= stop:
+        return None
+    if r_multiple < 1.0 or r_multiple > max_r_multiple:
+        return None
+    risk_per_share = round(entry - stop, 4)
+    target = floor_halala(entry + r_multiple * risk_per_share)
+    reward_per_share = round(target - entry, 4)
+    rr = round(reward_per_share / risk_per_share, 2)
+    return {
+        "mode": "full_day_target",
+        "entry": round(entry, 2),
+        "stop": round(stop, 2),
+        "risk_per_share": risk_per_share,
+        "reward_per_share": reward_per_share,
+        "r_multiple": r_multiple,
+        "reward_to_risk": rr,
+        "target": target,
+        "entry_cutoff_ast": "14:30 AST",
+        "flat_by_ast": "14:55 AST",
+    }
 
 
-def fetch_yahoo_quote(
-    yahoo_symbol: str,
-    symbol: str,
-    name: str,
-    get: Callable[..., Any] = _default_http_get,
-    now_utc: datetime | str | None = None,
+def full_day_stretch_from_or(
+    entry: float,
+    or_high: float,
+    or_low: float,
+    change_percent: float = 0.0,
+    volume: float = 0.0,
+    median_volume: float = 0.0,
+    is_fresh_and_confirmed: bool = False,
+) -> dict[str, Any] | None:
+    """Full-day target anchored to the 15-minute opening-range midpoint stop."""
+    if entry is None or or_high is None or or_low is None:
+        return None
+    if entry <= 0 or or_high <= 0 or or_low <= 0 or or_high <= or_low:
+        return None
+    or_mid = floor_halala((or_high + or_low) / 2.0)
+    stop = or_mid if or_mid < entry else floor_halala(entry - max(0.08, 0.006 * entry))
+    if stop >= entry:
+        return None
+    vol_ratio = (volume / median_volume) if median_volume and median_volume > 0 else 1.0
+    if change_percent >= 1.2 and vol_ratio >= 1.0:
+        r_mult = 4.0
+    elif change_percent >= 0.5 and vol_ratio >= 0.5:
+        r_mult = 3.5
+    else:
+        r_mult = 3.0
+    plan = build_full_day_target(entry=entry, stop=stop, r_multiple=r_mult)
+    if plan is None:
+        return None
+    plan["or_high"] = round(or_high, 2)
+    plan["or_low"] = round(or_low, 2)
+    plan["or_midpoint_stop"] = or_mid
+    plan["vol_ratio"] = round(vol_ratio, 2)
+    plan["execution_eligible"] = bool(is_fresh_and_confirmed and plan["reward_to_risk"] >= 1.0)
+    return plan
+
+
+def build_next_day_plan(
+    last_close: float,
+    target_pct: float = 0.025,
+    stop_pct: float = 0.0125,
+    min_rr: float = 1.0,
+) -> dict[str, Any] | None:
+    """Close-anchored 1-session planning helper with halala floor rounding."""
+    if last_close is None or last_close <= 0:
+        return None
+    anchor = floor_halala(last_close)
+    stop = floor_halala(anchor * (1.0 - stop_pct))
+    target = floor_halala(anchor * (1.0 + target_pct))
+    risk_per_share = round(anchor - stop, 4)
+    reward_per_share = round(target - anchor, 4)
+    if risk_per_share <= 0 or reward_per_share <= 0:
+        return None
+    rr = reward_per_share / risk_per_share
+    if rr < min_rr:
+        return None
+    return {
+        "anchor_close": anchor,
+        "stop": stop,
+        "target": target,
+        "risk_per_share": risk_per_share,
+        "reward_per_share": reward_per_share,
+        "reward_to_risk": round(rr, 2),
+        "hold_sessions": 1,
+        "flat_by_ast": "14:55 AST",
+    }
+
+
+def ai_quant_full_day_plan(
+    price: float,
+    change_percent: float,
+    volume: float,
+    median_volume: float,
+    is_fresh_and_confirmed: bool = False,
+) -> dict[str, Any] | None:
+    """Hybrid full-day target and setup ranker that blocks unconfirmed/stale execution."""
+    if price is None or price <= 0:
+        return None
+    anchor = floor_halala(price)
+    raw_risk = max(0.08, 0.006 * anchor)
+    stop = floor_halala(anchor - raw_risk)
+    risk = round(anchor - stop, 4)
+    if risk <= 0:
+        return None
+    vol_ratio = (volume / median_volume) if median_volume and median_volume > 0 else 1.0
+    r_multiple = 3.5 if (change_percent >= 0.5 and vol_ratio >= 0.5) else 3.0
+    target = floor_halala(anchor + r_multiple * risk)
+    reward = round(target - anchor, 4)
+    rr = round(reward / risk, 2)
+    raw_score = 50.0 + 18.0 * change_percent + 4.0 * min(vol_ratio, 5.0) + 5.0 * (rr - 2.0)
+    score = round(min(99.0, max(10.0, raw_score)), 1)
+    return {
+        "anchor_price": anchor,
+        "stop": stop,
+        "target": target,
+        "r_multiple": r_multiple,
+        "reward_to_risk": rr,
+        "vol_ratio": round(vol_ratio, 2),
+        "rank_score": score,
+        "execution_eligible": bool(is_fresh_and_confirmed and rr >= 1.0),
+        "flat_by_ast": "14:55 AST",
+    }
+
+
+def evaluate_quote_freshness(
+    quote: dict[str, Any],
+    ref_dt: datetime.datetime,
+    max_quote_age_minutes: float = 45.0,
+    max_signal_age_minutes: float = 30.0,
 ) -> dict[str, Any]:
-    """Fetch a single Tadawul quote from Yahoo chart v8 and enforce SAR + timestamp."""
-    url = YAHOO_CHART_URL.format(symbol=yahoo_symbol)
-    response = get(url, params={"range": "1d", "interval": "5m"})
-    response.raise_for_status()
-    payload = response.json()
+    """Evaluate quote and signal freshness cleanly against reference UTC time."""
+    plan = quote.get("exit_plan") or {}
+    status = plan.get("status") or quote.get("status")
+    norm_quote_ts = normalize_quote_timestamp(quote.get("quote_time_utc"))
+    quote_dt = parse_utc(norm_quote_ts)
+    quote_age = minutes_between(ref_dt, quote_dt)
 
-    chart = payload.get("chart") or {}
-    results = chart.get("result") or []
-    if not results:
-        raise ValueError(f"no quote data returned for {yahoo_symbol} ({symbol})")
+    norm_entry_ts = normalize_quote_timestamp(plan.get("entry_time_utc"))
+    entry_dt = parse_utc(norm_entry_ts)
+    signal_age = minutes_between(ref_dt, entry_dt)
 
-    first = results[0] or {}
-    meta = first.get("meta") or {}
+    if quote_dt is None:
+        quote_fresh = False
+        reason = "missing quote timestamp"
+    elif quote_age is not None and quote_age > max_quote_age_minutes:
+        quote_fresh = False
+        reason = f"quote age {quote_age}m exceeds {max_quote_age_minutes:.0f}m limit"
+    else:
+        quote_fresh = True
+        reason = "fresh quote"
 
-    currency = meta.get("currency")
-    if currency != "SAR":
-        raise ValueError(
-            f"Unexpected currency {currency!r} for {yahoo_symbol}; expected SAR"
+    signal_stale = bool(signal_age is not None and signal_age > max_signal_age_minutes)
+    if not quote_fresh:
+        action = "SKIP (STALE QUOTE)"
+    elif quote_fresh and not signal_stale and status in {"active", "eligible", "triggered"}:
+        action = "ELIGIBLE"
+    else:
+        action = "WAIT / BLOCKED"
+
+    return {
+        "symbol": quote.get("yahoo_symbol") or quote.get("symbol"),
+        "price": quote.get("price"),
+        "quote_time_utc": norm_quote_ts,
+        "quote_age_minutes": quote_age,
+        "quote_fresh": quote_fresh,
+        "quote_stale_over_45m": not quote_fresh if quote_dt is not None else True,
+        "signal_age_minutes": signal_age,
+        "signal_over_30m": signal_stale,
+        "action": action,
+        "reason": reason,
+        "flat_by_ast": "14:55 AST",
+    }
+
+
+def attach_full_day_plan_to_quote(
+    quote: dict[str, Any],
+    median_volume: float,
+    quote_is_fresh: bool,
+    signal_is_fresh: bool,
+) -> dict[str, Any]:
+    """Attach a full_day_plan dict onto a Tadawul quote row."""
+    plan = quote.get("exit_plan") or {}
+    status = plan.get("status") or quote.get("status") or "unavailable"
+    or_box = plan.get("opening_range") or {}
+    or_high = or_box.get("high")
+    or_low = or_box.get("low")
+    price = quote.get("price")
+
+    confirmed = bool(quote_is_fresh and signal_is_fresh and status in {"active", "eligible", "triggered"})
+    full_day_plan = None
+    if isinstance(price, (int, float)) and isinstance(or_high, (int, float)) and isinstance(or_low, (int, float)):
+        full_day_plan = full_day_stretch_from_or(
+            entry=float(price),
+            or_high=float(or_high),
+            or_low=float(or_low),
+            change_percent=float(quote.get("change_percent") or 0.0),
+            volume=float(quote.get("volume") or 0.0),
+            median_volume=float(median_volume or 0.0),
+            is_fresh_and_confirmed=confirmed,
         )
+    elif isinstance(price, (int, float)) and isinstance(plan.get("stop"), (int, float)):
+        full_day_plan = build_full_day_target(
+            entry=float(price),
+            stop=float(plan["stop"]),
+            r_multiple=3.0,
+        )
+        if full_day_plan is not None:
+            full_day_plan["execution_eligible"] = confirmed
 
-    regular_time = meta.get("regularMarketTime")
-    if regular_time is None:
-        raise ValueError(f"Missing exchange timestamp for {yahoo_symbol}")
+    updated = dict(quote)
+    updated["flat_by_ast"] = "14:55 AST"
+    updated["full_day_plan"] = full_day_plan
+    return updated
 
-    price_raw = meta.get("regularMarketPrice")
-    if price_raw is None:
-        raise ValueError(f"Missing regularMarketPrice for {yahoo_symbol}")
 
-    if isinstance(regular_time, (int, float)):
-        quote_dt = datetime.fromtimestamp(regular_time, tz=timezone.utc)
-    else:
-        quote_dt = _parse_utc_now(str(regular_time))
+def compact_snapshot_for_claude(
+    snapshot_path: str,
+    reference_utc: str,
+    output_path: str | None = None,
+) -> str:
+    """Produce a compact JSON payload for read-only Claude/Ollama auditing."""
+    data = json.loads(Path(snapshot_path).read_text(encoding="utf-8"))
+    ref = parse_utc(reference_utc)
+    if ref is None:
+        raise ValueError("Invalid or missing reference_utc")
 
-    price = float(_to_decimal(price_raw))
-    previous_close = meta.get("chartPreviousClose") or meta.get("previousClose")
-    change = None
-    change_percent = None
-    if isinstance(previous_close, (int, float)) and previous_close:
-        change = round(price - previous_close, 2)
-        change_percent = round(change / previous_close * 100, 2)
+    quotes_out = []
+    for q in data.get("quotes", []):
+        plan = q.get("exit_plan") or {}
+        eval_info = evaluate_quote_freshness(q, ref)
+        quotes_out.append({
+            "symbol": q.get("symbol") or q.get("yahoo_symbol"),
+            "price": q.get("price"),
+            "prev_close": q.get("prev_close"),
+            "change_percent": q.get("change_percent"),
+            "volume": q.get("volume"),
+            "quote_time_utc": eval_info["quote_time_utc"],
+            "quote_age_minutes_at_reference": eval_info["quote_age_minutes"],
+            "quote_stale_over_45m": eval_info["quote_stale_over_45m"],
+            "quote_status_reason": eval_info["reason"],
+            "status": plan.get("status") or q.get("status"),
+            "opening_range": plan.get("opening_range"),
+            "entry_time_utc": plan.get("entry_time_utc"),
+            "entry": plan.get("entry"),
+            "stop": plan.get("stop"),
+            "target": plan.get("target"),
+            "flat_by_ast": plan.get("flat_by_ast") or data.get("flat_by_ast") or "14:55 AST",
+            "signal_age_minutes_at_reference": eval_info["signal_age_minutes"],
+            "signal_over_30m": eval_info["signal_over_30m"],
+            "file_signal_age_minutes": plan.get("signal_age_minutes"),
+        })
 
-    return {
-        "symbol": symbol,
-        "yahoo_symbol": yahoo_symbol,
-        "name": meta.get("shortName") or meta.get("longName") or name,
-        "price": price,
-        "prev_close": previous_close,
-        "change": change,
-        "change_percent": change_percent,
-        "currency": "SAR",
-        "quote_time_utc": _format_utc_z(quote_dt),
-        "volume": meta.get("regularMarketVolume"),
-        "source": "Yahoo Finance chart",
-        "data_delay_note": "Yahoo Finance quote; exact delay is not guaranteed by this endpoint.",
-        "exit_plan": calculate_exit_plan(first, now_utc or datetime.now(timezone.utc)),
+    trimmed = {
+        "updated_at_utc": normalize_quote_timestamp(data.get("updated_at_utc")),
+        "reference_utc": ref.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "flat_by_ast": data.get("flat_by_ast") or "14:55 AST",
+        "quote_count": len(quotes_out),
+        "quotes": quotes_out,
     }
 
+    compact_str = json.dumps(trimmed, ensure_ascii=False, separators=(",", ":"))
+    if output_path:
+        Path(output_path).write_text(compact_str, encoding="utf-8")
+    return compact_str
 
-def calculate_exit_plan(
-    data: dict[str, Any] | list[dict[str, Any]],
-    now_utc: datetime | str,
-) -> dict[str, Any]:
-    """Compute a Tadawul 15-minute OR breakout exit plan from 5-minute bars."""
-    now_dt = _parse_utc_now(now_utc)
-    now_ast = now_dt.astimezone(AST)
 
-    # Tadawul weekend: Friday (4) and Saturday (5) in Python weekday()
-    if now_ast.weekday() in (4, 5):
-        return {"status": "market_closed"}
-
-    # Cutoff after regular morning/early session window (14:31 AST = 11:31 UTC)
-    cutoff_ast = now_ast.replace(hour=14, minute=31, second=0, microsecond=0)
-    if now_ast >= cutoff_ast:
-        return {"status": "expired"}
-
-    if isinstance(data, dict):
-        bars = data.get("bars")
-        if bars is None:
-            bars = data.get("candles") or data.get("quotes")
-        if bars is None:
-            bars = _yahoo_chart_bars(data)
-    else:
-        bars = list(data or [])
-
-    if not bars:
-        return {"status": "unavailable"}
-
-    parsed_bars: list[tuple[datetime, datetime, Decimal, Decimal, Decimal]] = []
-    for bar in bars:
-        if not isinstance(bar, dict):
-            continue
-        ohlc = _extract_ohlc(bar)
-        if ohlc is None:
-            continue
-        bar_start_utc = _parse_bar_start_utc(bar, now_ast.date())
-        if bar_start_utc is None:
-            continue
-        bar_start_ast = bar_start_utc.astimezone(AST)
-        # Exclude in-progress bars whose 5-minute close has not occurred yet
-        bar_end_utc = bar_start_utc + timedelta(minutes=5)
-        if bar_end_utc > now_dt:
-            continue
-        high_val, low_val, close_val = ohlc
-        parsed_bars.append((bar_start_utc, bar_start_ast, high_val, low_val, close_val))
-
-    parsed_bars.sort(key=lambda item: item[0])
-
-    # Tadawul 15-minute opening range: 10:00, 10:05, 10:10 AST bars (3 x 5m bars)
-    or_bars = [
-        b for b in parsed_bars
-        if b[1].date() == now_ast.date()
-        and (b[1].hour, b[1].minute) in ((10, 0), (10, 5), (10, 10))
-    ]
-    if len(or_bars) < 3:
-        return {"status": "unavailable"}
-
-    or_high = max(b[2] for b in or_bars)
-    or_low = min(b[3] for b in or_bars)
-    opening_range = {
-        "high": _round_sar(or_high),
-        "low": _round_sar(or_low),
-        "minutes": 15,
-    }
-
-    # Look for confirmed breakout on completed bars after the 10:10 OR bar
-    post_or_bars = [
-        b for b in parsed_bars
-        if b[1].date() == now_ast.date()
-        and (b[1].hour, b[1].minute) > (10, 10)
-    ]
-
-    trigger_bar = None
-    for b in post_or_bars:
-        if b[4] > or_high:
-            trigger_bar = b
-            break
-
-    if trigger_bar is None:
-        return {
-            "status": "waiting",
-            "opening_range": opening_range,
-        }
-
-    trig_start_utc, trig_start_ast, _, _, trig_close = trigger_bar
-    entry_dt_utc = trig_start_utc + timedelta(minutes=5)
-    entry_dt_ast = trig_start_ast + timedelta(minutes=5)
-
-    entry = trig_close
-    stop = ((or_high + or_low) / Decimal("2")).quantize(
-        Decimal("0.01"), rounding=ROUND_DOWN
+def build_claude_prompt(snapshot_path: str, reference_utc: str) -> str:
+    """Build a strict read-only audit prompt for Claude or Ollama."""
+    ref = parse_utc(reference_utc)
+    if ref is None:
+        raise ValueError("Invalid or missing reference_utc")
+    ast = datetime.timezone(datetime.timedelta(hours=3), name="AST")
+    now_ast = ref.astimezone(ast).strftime("%Y-%m-%d %H:%M:%S AST")
+    compact_json = compact_snapshot_for_claude(snapshot_path, reference_utc)
+    return (
+        "You are a strict read-only trading snapshot analyst for Tadawul (.SR) watchlists.\n"
+        "Analyze ONLY the JSON snapshot and reference time provided below. Do NOT invent, estimate, "
+        "round differently, or look up external prices, volumes, timestamps, or tickers.\n\n"
+        "HARD GUARDRAILS (NEVER OVERRIDE OR BYPASS):\n"
+        "1. Ground every price, change, volume, timestamp, and status in the provided JSON and reference time.\n"
+        "2. Never mark a symbol eligible, ready, or actionable if quote_stale_over_45m is true, "
+        "signal_over_30m is true, or status is not active/eligible.\n"
+        "3. Informational planning only—not financial advice. Yahoo Finance chart data is unofficial/delayed.\n\n"
+        f"REFERENCE TIME (AST, UTC+3):\\n{now_ast}\n\n"
+        f"SNAPSHOT JSON:\\n{compact_json}\n"
     )
-    risk_per_share = entry - stop
-    target = entry + (Decimal("2") * risk_per_share)
-    age_minutes = max(0, int((now_dt - entry_dt_utc).total_seconds() // 60))
-
-    return {
-        "status": "triggered",
-        "entry": _round_sar(entry),
-        "entry_time_ast": entry_dt_ast.strftime("%H:%M"),
-        "entry_time_utc": _format_utc_z(entry_dt_utc),
-        "opening_range": opening_range,
-        "stop": _round_sar(stop),
-        "risk_per_share": _round_sar(risk_per_share),
-        "target": _round_sar(target),
-        "reward_risk": 2.0,
-        "signal_age_minutes": age_minutes,
-        "late_trigger": age_minutes > SIGNAL_FRESHNESS_MINUTES,
-    }
-
-
-def main(
-    argv: list[str] | None = None,
-    get: Callable[..., Any] = _default_http_get,
-    output_file: Path = OUTPUT_FILE,
-    now_utc: datetime | str | None = None,
-) -> int:
-    args = sys.argv[1:] if argv is None else argv
-    if args and args[0] == "test":
-        suite = unittest.defaultTestLoader.discover("tests")
-        runner = unittest.TextTestRunner(verbosity=2)
-        result = runner.run(suite)
-        return 0 if result.wasSuccessful() else 1
-
-    watchlist = load_watchlist()
-    print(f"Loaded {len(watchlist)} Tadawul symbols.")
-    snapshot_time = _parse_utc_now(now_utc or datetime.now(timezone.utc))
-    quotes: list[dict[str, Any]] = []
-    failures = 0
-
-    for stock in watchlist:
-        try:
-            quote = fetch_yahoo_quote(
-                stock["yahoo_symbol"],
-                stock["symbol"],
-                stock["name"],
-                get=get,
-                now_utc=snapshot_time,
-            )
-            quotes.append(quote)
-            print(
-                f"Fetched {quote['yahoo_symbol']}: "
-                f"{quote['price']} {quote['currency']}"
-            )
-        except (ArithmeticError, OSError, RuntimeError, TypeError, ValueError) as exc:
-            failures += 1
-            quotes.append({
-                "symbol": stock["symbol"],
-                "yahoo_symbol": stock["yahoo_symbol"],
-                "name": stock["name"],
-                "price": None,
-                "currency": "SAR",
-                "error": str(exc),
-                "exit_plan": {"status": "unavailable"},
-            })
-            print(f"Error fetching {stock['yahoo_symbol']}: {exc}", file=sys.stderr)
-
-    if failures == len(watchlist):
-        print("No Yahoo quotes were fetched; leaving the existing snapshot unchanged.", file=sys.stderr)
-        return 1
-
-    snapshot = {
-        "updated_at_utc": _format_utc_z(snapshot_time),
-        "source": SNAPSHOT_SOURCE,
-        "quote_delay_note": "Yahoo Finance quote delays vary; check each quote timestamp.",
-        "quotes": quotes,
-    }
-    output_file.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
-    print(f"Saved {len(quotes) - failures} quotes to {output_file}.")
-    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    parser = argparse.ArgumentParser(description="Full Tadawul snapshot & full-day target script.")
+    parser.add_argument("snapshot", help="Path to snapshot JSON file")
+    parser.add_argument("--reference-utc", required=True, help="Reference UTC timestamp, e.g. 2026-12-30T09:02:00Z")
+    parser.add_argument("--output", default=None, help="Optional output file path for compact JSON")
+    parser.add_argument("--prompt", action="store_true", help="Print full read-only Claude/Ollama prompt")
+    args = parser.parse_args()
+    if args.prompt:
+        print(build_claude_prompt(args.snapshot, args.reference_utc))
+    else:
+        print(compact_snapshot_for_claude(args.snapshot, args.reference_utc, args.output))
