@@ -410,7 +410,7 @@ class Orb(unittest.TestCase):
             return str(cm.exception)
         self.assertIn("weekend", msg("2026-10-17 10:15"))
         self.assertIn("Thanksgiving", msg("2026-11-26 10:15"))
-       self.assertIn("Run orb again after 9:45 AM", msg("2026-10-19 09:40"))
+        self.assertIn("Run orb again after 9:45 AM", msg("2026-10-19 09:40"))
         self.assertIn("Run orb again after 9:50 AM", msg("2026-10-19 09:40"))
         self.assertIn("Run orb again after 9:50 AM", msg("2026-10-19 09:47"))
         self.assertIn("expired", msg("2026-10-19 15:45"))
