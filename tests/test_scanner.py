@@ -516,7 +516,7 @@ class Cli(unittest.TestCase):
                              "--out", self.wl])
         self.assertEqual(code, 0)
         self.assertIn("TSLA", text)
-self.assertRegex(text, r"\d+ of 231 charts closed above their opening-range high by 10:15 AM")
+        self.assertRegex(text, r"\d+ of 231 charts closed above their opening-range high by 10:15 AM")
         self.assertIn("42 of 231 charts closed above their opening-range high by 10:15 AM", text)
         self.assertIn("10:15 AM  TSLA      $364.18  range 354.47 to 362.18  +0.55% over", text)
         self.assertIn("not a list of stocks to buy", text)
