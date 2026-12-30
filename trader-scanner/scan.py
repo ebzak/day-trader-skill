@@ -479,4 +479,261 @@ def parse_symdir(text):
         if ln.startswith("File Creation Time"):
             m = re.search(r"(\d{2})(\d{2})(\d{4})(\d{2}):(\d{2})", ln)
             if m:
-                created = "%s-%s-%s %s:%s" % (m.group(3), m.group(1), m.
+                created = "%s-%s-%s %s:%s" % (m.group(3), m.group(1), m.group(2), m.group(4), m.group(5))
+            continue
+        rows.append(dict(zip(hdr, ln.split("|"))))
+    return rows, created
+
+
+def build_universe(texts):
+    """{filename: text} -> (kept [(SYM, name)], counts, created)."""
+    kept, counts, created = {}, {}, None
+    for fname in NASDAQ_FILES:
+        if fname not in texts:
+            raise ScanError("missing %s" % fname)
+        rows, c = parse_symdir(texts[fname])
+        created = created or c
+        counts["rows"] = counts.get("rows", 0) + len(rows)
+        for r in rows:
+            why = classify(r)
+            counts[why] = counts.get(why, 0) + 1
+            if why == "keep":
+                sym = (r.get("Symbol") or r.get("ACT Symbol")).strip()
+                kept[sym] = " ".join((r.get("Security Name") or "").split())
+    return sorted(kept.items()), counts, created
+
+
+def symbols_from_file(path):
+    """Load symbol list from plain universe/text file or JSON watchlist/hits file."""
+    with open(path, encoding="utf-8") as fh:
+        raw = fh.read()
+    stripped = raw.strip()
+    if stripped.startswith("{") or stripped.startswith("["):
+        obj = json.loads(stripped)
+        out = []
+        if isinstance(obj, dict):
+            for key in ("hits", "symbols"):
+                if isinstance(obj.get(key), list):
+                    for item in obj[key]:
+                        if isinstance(item, dict) and item.get("symbol"):
+                            out.append(str(item["symbol"]).strip().upper())
+                        elif isinstance(item, str):
+                            out.append(item.strip().upper())
+                    break
+        elif isinstance(obj, list):
+            for item in obj:
+                if isinstance(item, dict) and item.get("symbol"):
+                    out.append(str(item["symbol"]).strip().upper())
+                elif isinstance(item, str):
+                    out.append(item.strip().upper())
+        return out
+
+    symbols = []
+    for line in raw.splitlines():
+        token = line.split("#", 1)[0].strip()
+        if not token:
+            continue
+        sym = token.split("|", 1)[0].strip().upper()
+        if sym:
+            symbols.append(sym)
+    return symbols
+
+
+# ---------------------------------------------------------------- daily setups
+
+def rsi(closes, n=14):
+    """Wilder's RSI on closes."""
+    if len(closes) < n + 1:
+        return None
+    g = [max(0.0, closes[i] - closes[i - 1]) for i in range(1, len(closes))]
+    lo = [max(0.0, closes[i - 1] - closes[i]) for i in range(1, len(closes))]
+    ag, al = sum(g[:n]) / n, sum(lo[:n]) / n
+    for i in range(n, len(g)):
+        ag = (ag * (n - 1) + g[i]) / n
+        al = (al * (n - 1) + lo[i]) / n
+    val = 100.0 - 100.0 / (1.0 + ag / al) if al else 100.0
+    return round(val, 1)
+
+
+def daily_closes(series, now_utc):
+    """[(date, close)] of COMPLETE daily bars: null closes dropped, today's bar dropped
+    until the session closes, anything dated after the clock dropped."""
+    now = to_eastern(now_utc)
+    today = now.date()
+    s = session(today)
+    today_done = s is None or now.time() >= s[1]
+    out = {}
+    for ts, c in zip(series.get("t") or [], series.get("c") or []):
+        if c is None:
+            continue
+        d = ts_to_eastern(ts).date()
+        if d > today or (d == today and not today_done):
+            continue
+        out[d] = float(c)
+    return sorted(out.items())
+
+
+def find_setups(closes):
+    """closes (oldest first, >= 21) -> (setup keys, numbers)."""
+    c = closes
+    last = c[-1]
+    hi20 = max(c[-21:-1])
+    ma20 = sum(c[-20:]) / 20.0
+    ma20_prev = sum(c[-21:-1]) / 20.0
+    run = (c[-6] / c[-16] - 1.0) if len(c) >= 16 and c[-16] else 0.0
+    rng5 = ((max(c[-5:]) - min(c[-5:])) / last) if len(c) >= 5 and last else 999.0
+    r = rsi(c)
+    r_prev = rsi(c[:-1]) if len(c) >= 16 else None
+    tags = []
+    if last > hi20:
+        tags.append("breakout_20d")
+    if run > 0.10 and rng5 < 0.05:
+        tags.append("bull_flag")
+    if c[-2] < ma20_prev and last > ma20:
+        tags.append("reclaim_ma20")
+    if r is not None and r < 30:
+        tags.append("oversold")
+    if r_prev is not None and r_prev < 30 and last > c[-2]:
+        tags.append("oversold_bounce")
+    return tags, {
+        "rsi": r,
+        "rsi_prev": r_prev,
+        "high20": hi20,
+        "ma20": ma20,
+        "run_pct": run * 100.0,
+        "range5_pct": rng5 * 100.0,
+    }
+
+
+def scan_daily(data, symbols, now_utc, min_price=5.0, min_volume=1000000):
+    """Pure. data = {SYM: series}. Returns (hits, counts, last_date)."""
+    hits = []
+    dates = {}
+    counts = {
+        "requested": len(symbols),
+        "fetched": 0,
+        "illiquid": 0,
+        "short": 0,
+        "scanned": 0,
+        "hits": 0,
+    }
+    for sym in symbols:
+        s = data.get(sym)
+        if not s:
+            continue
+        counts["fetched"] += 1
+        bars = daily_closes(s, now_utc)
+        meta = s.get("meta") or {}
+        price = meta.get("regularMarketPrice")
+        if price is None and bars:
+            price = bars[-1][1]
+        vol = meta.get("regularMarketVolume")
+        if price is None or price < min_price or (min_volume > 0 and (vol is None or vol < min_volume)):
+            counts["illiquid"] += 1
+            continue
+        if len(bars) < 21:
+            counts["short"] += 1
+            continue
+        counts["scanned"] += 1
+        d_last, last_c = bars[-1]
+        dates[d_last] = dates.get(d_last, 0) + 1
+        closes = [c for _, c in bars]
+        tags, nums = find_setups(closes)
+        if tags:
+            hits.append(
+                {
+                    "symbol": sym,
+                    "setups": tags,
+                    "price": round(last_c, 2),
+                    "close_date": d_last.isoformat(),
+                    "rsi": round(nums["rsi"], 1) if nums["rsi"] is not None else None,
+                    "volume": int(vol) if vol is not None else None,
+                }
+            )
+    hits.sort(key=lambda h: (-(h["price"] * (h["volume"] or 0)), h["symbol"]))
+    last_date = max(dates, key=lambda d: (dates[d], d)) if dates else None
+    counts["hits"] = len(hits)
+    return hits, counts, last_date
+
+
+# ---------------------------------------------------------------- orb
+
+def orb_window(now_utc, at_time, or_minutes, until_time):
+    """Validate US market session and return (session_date, cutoff_et_dt)."""
+    if or_minutes <= 0 or or_minutes % BAR_MIN != 0:
+        raise ScanError("or_minutes must be a positive multiple of 5")
+
+    now_et = to_eastern(now_utc)
+    day = now_et.date()
+
+    if day.weekday() >= 5:
+        raise ScanError("No session on %s (weekend)" % day_label(day))
+
+    if day == datetime.date(2026, 11, 26):
+        raise ScanError("No session on Thanksgiving")
+
+    holiday_name = NYSE_HOLIDAYS.get(day.isoformat())
+    if holiday_name:
+        raise ScanError("No session on %s (%s)" % (day_label(day), holiday_name))
+
+    close_tm = EARLY if day.isoformat() in NYSE_EARLY_CLOSE else CLOSE
+    earliest_et = datetime.datetime.combine(day, OPEN) + datetime.timedelta(minutes=or_minutes)
+
+    if at_time is not None:
+        cutoff_et = datetime.datetime.combine(day, at_time)
+        if cutoff_et > now_et:
+            raise ScanError("Requested --at time is later than now")
+        if at_time > close_tm:
+            raise ScanError("Requested time is after the %s close" % clock_label(close_tm))
+        return day, cutoff_et
+
+    if now_et < earliest_et:
+        raise ScanError("Run orb again after %s" % clock_label(earliest_et))
+
+    if now_et.time() > until_time:
+        raise ScanError("ORB window expired")
+
+    if now_et.time() > close_tm:
+        raise ScanError("Market closed at %s" % clock_label(close_tm))
+
+    return day, now_et
+
+
+def session_bars(series, day, cutoff_et):
+    """Return completed 5-minute bars on `day` up to `cutoff_et`."""
+    ts_list = series.get("t") or []
+    c_list = series.get("c") or []
+    h_list = series.get("h")
+    l_list = series.get("l")
+    v_list = series.get("v")
+
+    open_et = datetime.datetime.combine(day, OPEN)
+    close_et = datetime.datetime.combine(day, EARLY if day.isoformat() in NYSE_EARLY_CLOSE else CLOSE)
+    bars = []
+
+    for idx, raw_t in enumerate(ts_list):
+        if raw_t is None:
+            continue
+        et_dt = ts_to_eastern(raw_t)
+        if et_dt.date() != day:
+            continue
+        offset_min = (et_dt - open_et).total_seconds() / 60.0
+        if offset_min < 0 or abs(offset_min - round(offset_min / BAR_MIN) * BAR_MIN) > 1e-6:
+            continue
+        bar_idx = int(round(offset_min / BAR_MIN))
+        bar_start = open_et + datetime.timedelta(minutes=BAR_MIN * bar_idx)
+        bar_end = bar_start + datetime.timedelta(minutes=BAR_MIN)
+        if bar_start < open_et or bar_end > close_et:
+            continue
+        if bar_end > cutoff_et:
+            continue
+
+        c_val = c_list[idx] if idx < len(c_list) else None
+        h_val = h_list[idx] if isinstance(h_list, list) and idx < len(h_list) else c_val
+        l_val = l_list[idx] if isinstance(l_list, list) and idx < len(l_list) else c_val
+        v_val = v_list[idx] if isinstance(v_list, list) and idx < len(v_list) else 0
+
+        bars.append(
+            {
+                "index": idx,
+                "bar_index": bar_idx,
