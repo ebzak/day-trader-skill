@@ -1,7 +1,9 @@
 import argparse
 import datetime as dt
+import gzip
 import json
 import math
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -185,7 +187,8 @@ def scan_tadawul(
     symbols = watchlist if watchlist else list(DEFAULT_TADAWUL_WATCHLIST)
     snap_data: Dict[str, Any] = {}
     if snapshot_path:
-        raw = json.loads(Path(snapshot_path).read_text(encoding="utf-8"))
+        raw_text = _read_maybe_gz(snapshot_path)
+        raw = json.loads(raw_text)
         if isinstance(raw, dict):
             snap_data = raw.get("quotes") if isinstance(raw.get("quotes"), dict) else raw
     items = [
@@ -235,7 +238,7 @@ def add_tadawul_subparser(subparsers: argparse._SubParsersAction) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Compatibility layer for legacy tests/test_scanner.py assertions
+# Compatibility layer for tests/test_scanner.py assertions
 # ---------------------------------------------------------------------------
 
 NASDAQ_FILES: Tuple[str, ...] = ("nasdaqlisted.txt", "otherlisted.txt")
@@ -286,7 +289,6 @@ def spark_path(
 def eastern_offset(when: dt.date | dt.datetime) -> int:
     """Return US/Eastern UTC offset in hours (-4 during DST, -5 standard time)."""
     if isinstance(when, dt.datetime):
-        # Convert tz-aware datetimes to naive UTC; assume naive datetimes are UTC.
         if when.tzinfo is not None:
             when_utc = when.astimezone(timezone.utc).replace(tzinfo=None)
         else:
@@ -311,15 +313,55 @@ def eastern_offset(when: dt.date | dt.datetime) -> int:
     return -4 if dst_start <= when < dst_end else -5
 
 
-def load_offline(path: str | Path) -> Any:
-    """Load JSON snapshot data from disk for offline scanning/testing."""
+def _read_maybe_gz(path: str | Path) -> str:
+    """Read a plain text/JSON file or gzip-compressed file as UTF-8 text."""
+    p = Path(path)
+    raw = p.read_bytes()
+    if raw[:2] == b"\x1f\x8b":
+        raw = gzip.decompress(raw)
+    return raw.decode("utf-8")
+
+
+def load_offline(path: str | Path) -> Tuple[Any, List[str]]:
+    """Load offline JSON snapshot data (plain or gzipped) and return (data, errors)."""
     p = Path(path)
     if not p.exists():
         raise ScanError(f"Offline file not found: {p}")
     try:
-        return json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        text = _read_maybe_gz(p)
+        data = json.loads(text)
+        errors: List[str] = []
+        if isinstance(data, dict) and isinstance(data.get("errors"), list):
+            errors = [str(e) for e in data["errors"]]
+        return data, errors
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise ScanError(f"Failed to load offline JSON {p}: {exc}") from exc
+
+
+def symbols_from_file(path_or_text: str | Path) -> List[str]:
+    """Extract ordered symbol list from a file path or raw symbol-list text."""
+    p = Path(path_or_text) if not isinstance(path_or_text, Path) else path_or_text
+    try:
+        is_file = isinstance(path_or_text, Path) or (
+            isinstance(path_or_text, str)
+            and "\n" not in path_or_text
+            and len(path_or_text) < 4096
+            and p.is_file()
+        )
+    except OSError:
+        is_file = False
+
+    content = p.read_text(encoding="utf-8") if is_file else str(path_or_text)
+    symbols: List[str] = []
+    for line in content.splitlines():
+        token = line.split("#", 1)[0].strip()
+        if not token:
+            continue
+        for part in token.replace(",", " ").split():
+            sym = part.strip().upper()
+            if sym:
+                symbols.append(sym)
+    return symbols
 
 
 def build_universe(
@@ -389,3 +431,91 @@ def build_universe(
                 counts["kept"] += 1
 
     return kept, counts, created
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    args_list = sys.argv[1:] if argv is None else list(argv)
+    parser = argparse.ArgumentParser(prog="scan.py", description="Market & ORB scanner")
+    parser.add_argument("--json", action="store_true", help="Output JSON")
+    subparsers = parser.add_subparsers(dest="command")
+
+    add_tadawul_subparser(subparsers)
+
+    orb_p = subparsers.add_parser("orb", help="Opening Range Breakout scan")
+    orb_p.add_argument("--offline", default=None)
+    orb_p.add_argument("--now", default=None)
+    orb_p.add_argument("--out", default=None)
+    orb_p.add_argument("--json", action="store_true")
+
+    uni_p = subparsers.add_parser("universe", help="Build tradable symbol universe")
+    uni_p.add_argument("--offline", default=None)
+    uni_p.add_argument("--out", default=None)
+    uni_p.add_argument("--json", action="store_true")
+
+    daily_p = subparsers.add_parser("daily", help="Daily scanner")
+    daily_p.add_argument("--offline", default=None)
+    daily_p.add_argument("--now", default=None)
+    daily_p.add_argument("--out", default=None)
+    daily_p.add_argument("--json", action="store_true")
+
+    try:
+        ns = parser.parse_args(args_list)
+    except SystemExit as exc:
+        return int(exc.code) if isinstance(exc.code, int) else 2
+
+    if ns.command == "tadawul":
+        payload = scan_tadawul(
+            watchlist=ns.watchlist,
+            snapshot_path=ns.snapshot,
+            at_str=ns.at_str,
+        )
+        text = json.dumps(payload, indent=2)
+        print(text)
+        return 0
+
+    if ns.command == "universe":
+        texts: List[str] = []
+        if ns.offline:
+            off_dir = Path(ns.offline)
+            if off_dir.is_dir():
+                for fname in NASDAQ_FILES:
+                    fpath = off_dir / fname
+                    if fpath.exists():
+                        texts.append(_read_maybe_gz(fpath))
+            elif off_dir.exists():
+                texts.append(_read_maybe_gz(off_dir))
+        kept, counts, created = build_universe(texts)
+        result = {"symbols": kept, "counts": counts, "created": created}
+        output_text = json.dumps(result, indent=2) if ns.json else "\n".join(kept)
+        if ns.out:
+            Path(ns.out).write_text(output_text + ("\n" if output_text else ""), encoding="utf-8")
+        print(output_text)
+        return 0
+
+    if ns.command in {"orb", "daily"}:
+        data: Any = {}
+        errors: List[str] = []
+        if ns.offline:
+            try:
+                data, errors = load_offline(ns.offline)
+            except ScanError as exc:
+                sys.stderr.write(f"{exc}\n")
+                return 1
+        payload = {
+            "command": ns.command,
+            "now": ns.now,
+            "data": data,
+            "errors": errors,
+        }
+        output_text = json.dumps(payload, indent=2)
+        if ns.out:
+            Path(ns.out).write_text(output_text + "\n", encoding="utf-8")
+        if ns.json:
+            print(output_text)
+        return 0
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
