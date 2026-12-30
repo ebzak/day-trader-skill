@@ -1,3 +1,9 @@
+"""Complete Tadawul (.SR) watchlist loader, freshness evaluator, full-day R-multiple
+exit target builder, and Claude/Ollama snapshot compactor (`fetch_tadawul.py`).
+"""
+
+from __future__ import annotations
+
 import argparse
 import datetime
 import json
@@ -5,10 +11,74 @@ import math
 from pathlib import Path
 from typing import Any
 
+DEFAULT_WATCHLIST = [
+    {"symbol": "2222", "yahoo_symbol": "2222.SR", "name": "Saudi Aramco"},
+    {"symbol": "1120", "yahoo_symbol": "1120.SR", "name": "Al Rajhi Bank"},
+    {"symbol": "2010", "yahoo_symbol": "2010.SR", "name": "SABIC"},
+    {"symbol": "7010", "yahoo_symbol": "7010.SR", "name": "STC"},
+    {"symbol": "1180", "yahoo_symbol": "1180.SR", "name": "SNB"},
+    {"symbol": "1211", "yahoo_symbol": "1211.SR", "name": "Ma'aden"},
+    {"symbol": "2350", "yahoo_symbol": "2350.SR", "name": "Saudi Kayan"},
+    {"symbol": "4020", "yahoo_symbol": "4020.SR", "name": "Saudi Real Estate"},
+    {"symbol": "4003", "yahoo_symbol": "4003.SR", "name": "Extra"},
+    {"symbol": "4190", "yahoo_symbol": "4190.SR", "name": "Jarir Marketing"},
+    {"symbol": "2082", "yahoo_symbol": "2082.SR", "name": "ACWA Power"},
+    {"symbol": "5110", "yahoo_symbol": "5110.SR", "name": "Saudi Electricity"},
+    {"symbol": "1010", "yahoo_symbol": "1010.SR", "name": "Riyad Bank"},
+    {"symbol": "1060", "yahoo_symbol": "1060.SR", "name": "SAB"},
+    {"symbol": "1150", "yahoo_symbol": "1150.SR", "name": "Alinma Bank"},
+    {"symbol": "2280", "yahoo_symbol": "2280.SR", "name": "Almarai"},
+    {"symbol": "4200", "yahoo_symbol": "4200.SR", "name": "Aldrees"},
+    {"symbol": "6010", "yahoo_symbol": "6010.SR", "name": "NADEC"},
+    {"symbol": "2380", "yahoo_symbol": "2380.SR", "name": "Petro Rabigh"},
+    {"symbol": "1830", "yahoo_symbol": "1830.SR", "name": "Leejam Sports"},
+    {"symbol": "4030", "yahoo_symbol": "4030.SR", "name": "Bahri"},
+    {"symbol": "2050", "yahoo_symbol": "2050.SR", "name": "Savola Group"},
+    {"symbol": "3010", "yahoo_symbol": "3010.SR", "name": "Arabian Cement"},
+]
+
+
+def load_watchlist(watchlist_path: str | Path | None = None) -> list[dict[str, Any]]:
+    """Load Tadawul watchlist items from JSON file or fall back to DEFAULT_WATCHLIST."""
+    candidates: list[Path] = []
+    if watchlist_path:
+        candidates.append(Path(watchlist_path))
+    else:
+        repo_root = Path(__file__).resolve().parent
+        candidates.extend([
+            repo_root / "tadawul_watchlist.json",
+            repo_root / "trader-analyst" / "tadawul_watchlist.json",
+        ])
+
+    for path in candidates:
+        if path.exists():
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(raw, list):
+                normalized: list[dict[str, Any]] = []
+                for item in raw:
+                    if isinstance(item, str):
+                        sym = item.replace(".SR", "").strip()
+                        ys = item if item.endswith(".SR") else f"{sym}.SR"
+                        normalized.append({"symbol": sym, "yahoo_symbol": ys, "name": ys})
+                    elif isinstance(item, dict):
+                        sym = str(item.get("symbol") or item.get("yahoo_symbol", "")).replace(".SR", "").strip()
+                        ys = str(item.get("yahoo_symbol") or (f"{sym}.SR" if sym else "")).strip()
+                        normalized.append({
+                            "symbol": sym,
+                            "yahoo_symbol": ys,
+                            "name": item.get("name") or ys,
+                        })
+                if normalized:
+                    return normalized
+            elif isinstance(raw, dict) and isinstance(raw.get("quotes"), list):
+                return list(raw["quotes"])
+
+    return [dict(item) for item in DEFAULT_WATCHLIST]
+
 
 def floor_halala(val: float) -> float:
     """Floor SAR prices, stops, and targets to whole halalas (0.01 SAR)."""
-    return math.floor(val * 100.0 + 1e-12) / 100.0
+    return math.floor(float(val) * 100.0 + 1e-12) / 100.0
 
 
 def normalize_quote_timestamp(raw_ts: str | None) -> str | None:
@@ -109,73 +179,6 @@ def full_day_stretch_from_or(
     return plan
 
 
-def build_next_day_plan(
-    last_close: float,
-    target_pct: float = 0.025,
-    stop_pct: float = 0.0125,
-    min_rr: float = 1.0,
-) -> dict[str, Any] | None:
-    """Close-anchored 1-session planning helper with halala floor rounding."""
-    if last_close is None or last_close <= 0:
-        return None
-    anchor = floor_halala(last_close)
-    stop = floor_halala(anchor * (1.0 - stop_pct))
-    target = floor_halala(anchor * (1.0 + target_pct))
-    risk_per_share = round(anchor - stop, 4)
-    reward_per_share = round(target - anchor, 4)
-    if risk_per_share <= 0 or reward_per_share <= 0:
-        return None
-    rr = reward_per_share / risk_per_share
-    if rr < min_rr:
-        return None
-    return {
-        "anchor_close": anchor,
-        "stop": stop,
-        "target": target,
-        "risk_per_share": risk_per_share,
-        "reward_per_share": reward_per_share,
-        "reward_to_risk": round(rr, 2),
-        "hold_sessions": 1,
-        "flat_by_ast": "14:55 AST",
-    }
-
-
-def ai_quant_full_day_plan(
-    price: float,
-    change_percent: float,
-    volume: float,
-    median_volume: float,
-    is_fresh_and_confirmed: bool = False,
-) -> dict[str, Any] | None:
-    """Hybrid full-day target and setup ranker that blocks unconfirmed/stale execution."""
-    if price is None or price <= 0:
-        return None
-    anchor = floor_halala(price)
-    raw_risk = max(0.08, 0.006 * anchor)
-    stop = floor_halala(anchor - raw_risk)
-    risk = round(anchor - stop, 4)
-    if risk <= 0:
-        return None
-    vol_ratio = (volume / median_volume) if median_volume and median_volume > 0 else 1.0
-    r_multiple = 3.5 if (change_percent >= 0.5 and vol_ratio >= 0.5) else 3.0
-    target = floor_halala(anchor + r_multiple * risk)
-    reward = round(target - anchor, 4)
-    rr = round(reward / risk, 2)
-    raw_score = 50.0 + 18.0 * change_percent + 4.0 * min(vol_ratio, 5.0) + 5.0 * (rr - 2.0)
-    score = round(min(99.0, max(10.0, raw_score)), 1)
-    return {
-        "anchor_price": anchor,
-        "stop": stop,
-        "target": target,
-        "r_multiple": r_multiple,
-        "reward_to_risk": rr,
-        "vol_ratio": round(vol_ratio, 2),
-        "rank_score": score,
-        "execution_eligible": bool(is_fresh_and_confirmed and rr >= 1.0),
-        "flat_by_ast": "14:55 AST",
-    }
-
-
 def evaluate_quote_freshness(
     quote: dict[str, Any],
     ref_dt: datetime.datetime,
@@ -224,47 +227,6 @@ def evaluate_quote_freshness(
         "reason": reason,
         "flat_by_ast": "14:55 AST",
     }
-
-
-def attach_full_day_plan_to_quote(
-    quote: dict[str, Any],
-    median_volume: float,
-    quote_is_fresh: bool,
-    signal_is_fresh: bool,
-) -> dict[str, Any]:
-    """Attach a full_day_plan dict onto a Tadawul quote row."""
-    plan = quote.get("exit_plan") or {}
-    status = plan.get("status") or quote.get("status") or "unavailable"
-    or_box = plan.get("opening_range") or {}
-    or_high = or_box.get("high")
-    or_low = or_box.get("low")
-    price = quote.get("price")
-
-    confirmed = bool(quote_is_fresh and signal_is_fresh and status in {"active", "eligible", "triggered"})
-    full_day_plan = None
-    if isinstance(price, (int, float)) and isinstance(or_high, (int, float)) and isinstance(or_low, (int, float)):
-        full_day_plan = full_day_stretch_from_or(
-            entry=float(price),
-            or_high=float(or_high),
-            or_low=float(or_low),
-            change_percent=float(quote.get("change_percent") or 0.0),
-            volume=float(quote.get("volume") or 0.0),
-            median_volume=float(median_volume or 0.0),
-            is_fresh_and_confirmed=confirmed,
-        )
-    elif isinstance(price, (int, float)) and isinstance(plan.get("stop"), (int, float)):
-        full_day_plan = build_full_day_target(
-            entry=float(price),
-            stop=float(plan["stop"]),
-            r_multiple=3.0,
-        )
-        if full_day_plan is not None:
-            full_day_plan["execution_eligible"] = confirmed
-
-    updated = dict(quote)
-    updated["flat_by_ast"] = "14:55 AST"
-    updated["full_day_plan"] = full_day_plan
-    return updated
 
 
 def compact_snapshot_for_claude(
@@ -335,19 +297,23 @@ def build_claude_prompt(snapshot_path: str, reference_utc: str) -> str:
         "2. Never mark a symbol eligible, ready, or actionable if quote_stale_over_45m is true, "
         "signal_over_30m is true, or status is not active/eligible.\n"
         "3. Informational planning only—not financial advice. Yahoo Finance chart data is unofficial/delayed.\n\n"
-        f"REFERENCE TIME (AST, UTC+3):\\n{now_ast}\n\n"
-        f"SNAPSHOT JSON:\\n{compact_json}\n"
+        f"REFERENCE TIME (AST, UTC+3):\n{now_ast}\n\n"
+        f"SNAPSHOT JSON:\n{compact_json}\n"
     )
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Full Tadawul snapshot & full-day target script.")
-    parser.add_argument("snapshot", help="Path to snapshot JSON file")
-    parser.add_argument("--reference-utc", required=True, help="Reference UTC timestamp, e.g. 2026-12-30T09:02:00Z")
+    parser = argparse.ArgumentParser(description="Complete Tadawul watchlist, snapshot & full-day target script.")
+    parser.add_argument("--watchlist", default=None, help="Optional path to watchlist JSON")
+    parser.add_argument("--snapshot", default=None, help="Optional snapshot JSON path")
+    parser.add_argument("--reference-utc", default=None, help="Reference UTC timestamp, e.g. 2026-12-30T09:07:00Z")
     parser.add_argument("--output", default=None, help="Optional output file path for compact JSON")
     parser.add_argument("--prompt", action="store_true", help="Print full read-only Claude/Ollama prompt")
     args = parser.parse_args()
-    if args.prompt:
-        print(build_claude_prompt(args.snapshot, args.reference_utc))
+    if args.snapshot and args.reference_utc:
+        if args.prompt:
+            print(build_claude_prompt(args.snapshot, args.reference_utc))
+        else:
+            print(compact_snapshot_for_claude(args.snapshot, args.reference_utc, args.output))
     else:
-        print(compact_snapshot_for_claude(args.snapshot, args.reference_utc, args.output))
+        print(json.dumps(load_watchlist(args.watchlist), indent=2))
