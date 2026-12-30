@@ -10,7 +10,7 @@ import datetime
 import json
 import math
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import requests
 
@@ -119,17 +119,64 @@ def load_watchlist(watchlist_path: str | Path | None = None) -> list[dict[str, A
     return [dict(item) for item in DEFAULT_WATCHLIST]
 
 
+def _call_get(
+    get_fn: Callable[..., Any] | None,
+    session: requests.Session | None,
+    url: str,
+    params: dict[str, Any],
+    headers: dict[str, str],
+    timeout: float,
+) -> Any:
+    """Invoke a custom GET callable or session.get across common test stub signatures."""
+    if callable(get_fn):
+        try:
+            return get_fn(url, params=params, headers=headers, timeout=timeout)
+        except TypeError:
+            try:
+                return get_fn(url, params=params, headers=headers)
+            except TypeError:
+                try:
+                    return get_fn(url, params=params)
+                except TypeError:
+                    return get_fn(url)
+    client = session if session is not None else requests.Session()
+    return client.get(url, params=params, headers=headers, timeout=timeout)
+
+
+def _extract_payload(resp: Any) -> dict[str, Any]:
+    """Extract JSON dict from a response object or dict stub."""
+    if isinstance(resp, dict):
+        return resp
+    if hasattr(resp, "raise_for_status"):
+        resp.raise_for_status()
+    if hasattr(resp, "json") and callable(resp.json):
+        data = resp.json()
+        return data if isinstance(data, dict) else {}
+    if hasattr(resp, "text") and isinstance(resp.text, str):
+        data = json.loads(resp.text)
+        return data if isinstance(data, dict) else {}
+    return {}
+
+
 def fetch_yahoo_quote(
     symbol: str,
     interval: str = "5m",
     range_window: str = "1d",
     session: requests.Session | None = None,
+    get: Callable[..., Any] | None = None,
     timeout: float = 10.0,
+    **kwargs: Any,
 ) -> dict[str, Any]:
     """Fetch delayed Tadawul quote/chart data from Yahoo Finance chart endpoints."""
+    if get is None and callable(kwargs.get("get_fn")):
+        get = kwargs["get_fn"]
+    if get is None and callable(kwargs.get("http_get")):
+        get = kwargs["http_get"]
+    if kwargs.get("range") and range_window == "1d":
+        range_window = str(kwargs["range"])
+
     yahoo_symbol = symbol if str(symbol).endswith(".SR") else f"{str(symbol).replace('.SR', '').strip()}.SR"
     clean_symbol = yahoo_symbol[:-3]
-    client = session if session is not None else requests.Session()
     headers = {"User-Agent": YAHOO_USER_AGENT}
     params = {"interval": interval, "range": range_window, "includePrePost": "false"}
     endpoints = [
@@ -140,7 +187,7 @@ def fetch_yahoo_quote(
     last_error: str | None = None
     for idx, url in enumerate(endpoints):
         try:
-            resp = client.get(url, params=params, headers=headers, timeout=timeout)
+            resp = _call_get(get, session, url, params=params, headers=headers, timeout=timeout)
             status_code = getattr(resp, "status_code", 200)
             if status_code == 403:
                 last_error = "HTTP 403"
@@ -149,12 +196,13 @@ def fetch_yahoo_quote(
                 last_error = "HTTP 404"
                 break
             if status_code in (429, 500, 502, 503, 504):
-                last_error = f"HTTP {status_code}"
+                reason = getattr(resp, "reason", "") or ""
+                last_error = f"HTTP {status_code} {reason}".strip()
                 if idx + 1 < len(endpoints):
                     continue
                 break
-            resp.raise_for_status()
-            payload = resp.json()
+
+            payload = _extract_payload(resp)
             chart = (payload or {}).get("chart") or {}
             if chart.get("error"):
                 last_error = str(chart["error"])
@@ -477,7 +525,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Complete Tadawul watchlist, Yahoo quote, snapshot & full-day target script.")
     parser.add_argument("--watchlist", default=None, help="Optional path to watchlist JSON")
     parser.add_argument("--snapshot", default=None, help="Optional snapshot JSON path")
-    parser.add_argument("--reference-utc", default=None, help="Reference UTC timestamp, e.g. 2026-12-30T09:10:00Z")
+    parser.add_argument("--reference-utc", default=None, help="Reference UTC timestamp, e.g. 2026-12-30T09:12:00Z")
     parser.add_argument("--output", default=None, help="Optional output file path for compact JSON")
     parser.add_argument("--prompt", action="store_true", help="Print full read-only Claude/Ollama prompt")
     args = parser.parse_args()
@@ -488,3 +536,4 @@ if __name__ == "__main__":
             print(compact_snapshot_for_claude(args.snapshot, args.reference_utc, args.output))
     else:
         print(json.dumps(load_watchlist(args.watchlist), indent=2))
+        
