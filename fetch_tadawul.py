@@ -41,6 +41,7 @@ DEFAULT_WATCHLIST = [
 ]
 
 YAHOO_USER_AGENT = "Mozilla/5.0 (compatible; DayTraderSkill/1.0)"
+AST_TZ = datetime.timezone(datetime.timedelta(hours=3), name="AST")
 
 
 def floor_halala(val: float) -> float:
@@ -66,12 +67,20 @@ def normalize_quote_timestamp(raw_ts: str | None) -> str | None:
     return dt.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def parse_utc(value: str | None) -> datetime.datetime | None:
-    """Parse an ISO-8601 or Z-suffixed timestamp into a timezone-aware UTC datetime."""
-    norm = normalize_quote_timestamp(value)
-    if not norm:
-        return None
-    return datetime.datetime.fromisoformat(norm.replace("Z", "+00:00"))
+def parse_utc(value: Any) -> datetime.datetime | None:
+    """Parse an ISO-8601 string, epoch number, or datetime into a UTC datetime."""
+    if isinstance(value, datetime.datetime):
+        if value.tzinfo is None:
+            return value.replace(tzinfo=datetime.timezone.utc)
+        return value.astimezone(datetime.timezone.utc)
+    if isinstance(value, (int, float)):
+        return datetime.datetime.fromtimestamp(float(value), tz=datetime.timezone.utc)
+    if isinstance(value, str):
+        norm = normalize_quote_timestamp(value)
+        if not norm:
+            return None
+        return datetime.datetime.fromisoformat(norm.replace("Z", "+00:00"))
+    return None
 
 
 def minutes_between(later: datetime.datetime, earlier: datetime.datetime | None) -> float | None:
@@ -299,6 +308,7 @@ def build_full_day_target(
     reward_per_share = round(target - entry, 4)
     rr = round(reward_per_share / risk_per_share, 2)
     return {
+        "status": "eligible",
         "mode": "full_day_target",
         "entry": round(entry, 2),
         "stop": round(stop, 2),
@@ -348,9 +358,111 @@ def full_day_stretch_from_or(
     return plan
 
 
+def _bar_price(bar: dict[str, Any], keys: tuple[str, ...]) -> float | None:
+    for k in keys:
+        v = bar.get(k)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return float(v)
+    return None
+
+
+def _bar_time_utc(bar: dict[str, Any]) -> datetime.datetime | None:
+    for k in ("time_utc", "timestamp_utc", "quote_time_utc", "datetime", "time", "ts", "timestamp"):
+        if k in bar and bar[k] is not None:
+            dt = parse_utc(bar[k])
+            if dt is not None:
+                return dt
+    return None
+
+
+def _calculate_exit_plan_from_bars(
+    bars: list[Any],
+    now_dt: Any = None,
+    r_multiple: float = 3.0,
+) -> dict[str, Any]:
+    """Build an exit plan from bar rows + reference timestamp (`now_dt`)."""
+    dict_bars = [b for b in bars if isinstance(b, dict)]
+    if not dict_bars:
+        return {
+            "status": "unavailable",
+            "reason": "no bar data",
+            "entry_cutoff_ast": "14:30 AST",
+            "flat_by_ast": "14:55 AST",
+        }
+
+    ref_utc = parse_utc(now_dt) if now_dt is not None else None
+    last_bar = dict_bars[-1]
+    last_close = _bar_price(last_bar, ("close", "c", "price", "last"))
+    if last_close is None or last_close <= 0:
+        return {
+            "status": "unavailable",
+            "reason": "missing close price",
+            "entry_cutoff_ast": "14:30 AST",
+            "flat_by_ast": "14:55 AST",
+        }
+
+    bar_dt = _bar_time_utc(last_bar)
+    if ref_utc is not None and bar_dt is not None:
+        age_min = minutes_between(ref_utc, bar_dt)
+        if age_min is not None and age_min > 45.0:
+            return {
+                "status": "stale_quote",
+                "reason": f"bar age {age_min}m exceeds 45m limit",
+                "entry": round(last_close, 2),
+                "entry_cutoff_ast": "14:30 AST",
+                "flat_by_ast": "14:55 AST",
+            }
+        now_ast = ref_utc.astimezone(AST_TZ)
+        if now_ast.hour > 14 or (now_ast.hour == 14 and now_ast.minute > 30):
+            return {
+                "status": "after_cutoff",
+                "reason": "past 14:30 AST entry cutoff",
+                "entry": round(last_close, 2),
+                "entry_cutoff_ast": "14:30 AST",
+                "flat_by_ast": "14:55 AST",
+            }
+
+    or_slice = dict_bars[: min(3, len(dict_bars))]
+    highs = [h for h in (_bar_price(b, ("high", "h")) for b in or_slice) if h is not None and h > 0]
+    lows = [lo for lo in (_bar_price(b, ("low", "l")) for b in or_slice) if lo is not None and lo > 0]
+    vols = [v for v in (_bar_price(b, ("volume", "v")) for b in dict_bars) if v is not None and v >= 0]
+    med_vol = sorted(vols)[len(vols) // 2] if vols else 0.0
+    last_vol = vols[-1] if vols else 0.0
+
+    first_open = _bar_price(dict_bars[0], ("open", "o", "close", "c")) or last_close
+    chg_pct = ((last_close - first_open) / first_open * 100.0) if first_open > 0 else 0.0
+
+    if highs and lows and max(highs) > min(lows):
+        plan = full_day_stretch_from_or(
+            entry=last_close,
+            or_high=max(highs),
+            or_low=min(lows),
+            change_percent=chg_pct,
+            volume=last_vol,
+            median_volume=med_vol,
+            is_fresh_and_confirmed=True,
+        )
+        if plan is not None:
+            plan["status"] = "active"
+            return plan
+
+    stop = floor_halala(last_close - max(0.08, 0.006 * last_close))
+    plan = build_full_day_target(entry=last_close, stop=stop, r_multiple=r_multiple)
+    if plan is not None:
+        plan["status"] = "active"
+        return plan
+
+    return {
+        "status": "unavailable",
+        "reason": "unable to compute valid stop/target",
+        "entry_cutoff_ast": "14:30 AST",
+        "flat_by_ast": "14:55 AST",
+    }
+
+
 def calculate_exit_plan(
-    entry: float | None = None,
-    stop: float | None = None,
+    entry: Any = None,
+    stop: Any = None,
     or_high: float | None = None,
     or_low: float | None = None,
     r_multiple: float = 3.0,
@@ -360,15 +472,23 @@ def calculate_exit_plan(
     is_fresh_and_confirmed: bool = False,
     **kwargs: Any,
 ) -> dict[str, Any] | None:
-    """Calculate exit plan using ORB full-day stretch when OR bounds are provided, else stop-based target."""
+    """Calculate exit plan from (bars_list, now_dt) or from numeric (entry, stop, ...)."""
+    if isinstance(entry, list):
+        return _calculate_exit_plan_from_bars(
+            bars=entry,
+            now_dt=stop if stop is not None else kwargs.get("now_dt"),
+            r_multiple=float(kwargs.get("r_multiple", r_multiple)),
+        )
+
     if entry is None and isinstance(kwargs.get("price"), (int, float)):
         entry = float(kwargs["price"])
-    if entry is None or entry <= 0:
+    if not isinstance(entry, (int, float)) or isinstance(entry, bool) or float(entry) <= 0:
         return None
 
+    entry_f = float(entry)
     if isinstance(or_high, (int, float)) and isinstance(or_low, (int, float)) and or_high > or_low > 0:
         return full_day_stretch_from_or(
-            entry=float(entry),
+            entry=entry_f,
             or_high=float(or_high),
             or_low=float(or_low),
             change_percent=float(change_percent or 0.0),
@@ -377,9 +497,9 @@ def calculate_exit_plan(
             is_fresh_and_confirmed=bool(is_fresh_and_confirmed),
         )
 
-    if isinstance(stop, (int, float)) and 0 < float(stop) < float(entry):
+    if isinstance(stop, (int, float)) and not isinstance(stop, bool) and 0 < float(stop) < entry_f:
         plan = build_full_day_target(
-            entry=float(entry),
+            entry=entry_f,
             stop=float(stop),
             r_multiple=float(r_multiple),
         )
@@ -387,9 +507,9 @@ def calculate_exit_plan(
             plan["execution_eligible"] = bool(is_fresh_and_confirmed and plan["reward_to_risk"] >= 1.0)
         return plan
 
-    fallback_stop = floor_halala(float(entry) - max(0.08, 0.006 * float(entry)))
+    fallback_stop = floor_halala(entry_f - max(0.08, 0.006 * entry_f))
     plan = build_full_day_target(
-        entry=float(entry),
+        entry=entry_f,
         stop=fallback_stop,
         r_multiple=float(r_multiple),
     )
@@ -504,8 +624,7 @@ def build_claude_prompt(snapshot_path: str, reference_utc: str) -> str:
     ref = parse_utc(reference_utc)
     if ref is None:
         raise ValueError("Invalid or missing reference_utc")
-    ast = datetime.timezone(datetime.timedelta(hours=3), name="AST")
-    now_ast = ref.astimezone(ast).strftime("%Y-%m-%d %H:%M:%S AST")
+    now_ast = ref.astimezone(AST_TZ).strftime("%Y-%m-%d %H:%M:%S AST")
     compact_json = compact_snapshot_for_claude(snapshot_path, reference_utc)
     return (
         "You are a strict read-only trading snapshot analyst for Tadawul (.SR) watchlists.\n"
@@ -525,7 +644,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Complete Tadawul watchlist, Yahoo quote, snapshot & full-day target script.")
     parser.add_argument("--watchlist", default=None, help="Optional path to watchlist JSON")
     parser.add_argument("--snapshot", default=None, help="Optional snapshot JSON path")
-    parser.add_argument("--reference-utc", default=None, help="Reference UTC timestamp, e.g. 2026-12-30T09:12:00Z")
+    parser.add_argument("--reference-utc", default=None, help="Reference UTC timestamp, e.g. 2026-12-30T09:14:00Z")
     parser.add_argument("--output", default=None, help="Optional output file path for compact JSON")
     parser.add_argument("--prompt", action="store_true", help="Print full read-only Claude/Ollama prompt")
     args = parser.parse_args()
@@ -536,4 +655,3 @@ if __name__ == "__main__":
             print(compact_snapshot_for_claude(args.snapshot, args.reference_utc, args.output))
     else:
         print(json.dumps(load_watchlist(args.watchlist), indent=2))
-        
