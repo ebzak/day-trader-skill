@@ -419,7 +419,7 @@ def fetch_spark(symbols, rng="3mo", interval="1d", pause=PAUSE):
 
 # ---------------------------------------------------------------- universe
 
-TICKER = re.compile(r"^[A-Z]{1,5}$\vert{}^[A-Z]{1,4}\.[A-Z]$")
+TICKER = re.compile(r"^[A-Z]{1,5}$|^[A-Z]{1,4}\.[A-Z]$")
 ALWAYS_OUT = [
     ("warrant", re.compile(r"\bwarrants?\b")),
     ("unit or right", re.compile(r"\b(units?|rights?),? (each|that|entitling)\b|(?<!the )\brights? to\b")),
@@ -719,3 +719,492 @@ def session_bars(series, day, cutoff_et):
             continue
         offset_min = (et_dt - open_et).total_seconds() / 60.0
         if offset_min < 0 or abs(offset_min - round(offset_min / BAR_MIN) * BAR_MIN) > 1e-6:
+            continue
+        bar_idx = int(round(offset_min / BAR_MIN))
+        bar_start = open_et + datetime.timedelta(minutes=BAR_MIN * bar_idx)
+        bar_end = bar_start + datetime.timedelta(minutes=BAR_MIN)
+        if bar_start < open_et or bar_end > close_et:
+            continue
+        if bar_end > cutoff_et:
+            continue
+
+        c_val = c_list[idx] if idx < len(c_list) else None
+        h_val = h_list[idx] if isinstance(h_list, list) and idx < len(h_list) else c_val
+        l_val = l_list[idx] if isinstance(l_list, list) and idx < len(l_list) else c_val
+        v_val = v_list[idx] if isinstance(v_list, list) and idx < len(v_list) else 0
+
+        bars.append(
+            {
+                "index": idx,
+                "bar_index": bar_idx,
+                "start": bar_start,
+                "end": bar_end,
+                "close": float(c_val) if c_val is not None else None,
+                "high": float(h_val) if h_val is not None else None,
+                "low": float(l_val) if l_val is not None else None,
+                "volume": int(v_val or 0),
+            }
+        )
+
+    bars.sort(key=lambda b: b["start"])
+    return bars
+
+
+def usable(bars, day, cutoff_et, or_minutes):
+    if not bars:
+        return False
+    or_bars_needed = max(1, or_minutes // BAR_MIN)
+    if len(bars) < or_bars_needed:
+        return False
+    open_et = datetime.datetime.combine(day, OPEN)
+    close_et = datetime.datetime.combine(day, EARLY if day.isoformat() in NYSE_EARLY_CLOSE else CLOSE)
+    expected_count = int((min(cutoff_et, close_et) - open_et).total_seconds() // (BAR_MIN * 60))
+    if expected_count <= 0:
+        return False
+    by_start = {b["start"]: b for b in bars}
+    for step in range(expected_count):
+        slot = open_et + datetime.timedelta(minutes=BAR_MIN * step)
+        b = by_start.get(slot)
+        if b is None or b["close"] is None or b["high"] is None or b["low"] is None:
+            return False
+    return True
+
+
+def orb_candidate(bars, or_bars):
+    if len(bars) <= or_bars:
+        return False
+    or_slice = bars[:or_bars]
+    if any(b["close"] is None for b in or_slice):
+        return False
+    or_high_c = max(b["close"] for b in or_slice)
+    return any(b["close"] is not None and b["close"] >= or_high_c for b in bars[or_bars:])
+
+
+def orb_hit(bars, or_bars):
+    if len(bars) <= or_bars:
+        return None
+    or_slice = bars[:or_bars]
+    if any(b["high"] is None or b["low"] is None or b["close"] is None for b in or_slice):
+        return None
+    or_high = max(b["high"] for b in or_slice)
+    or_low = min(b["low"] for b in or_slice)
+    if or_high <= 0:
+        return None
+    for idx in range(or_bars, len(bars)):
+        b = bars[idx]
+        c_val = b["close"]
+        if c_val is not None and c_val > or_high:
+            pct_over = round(((c_val - or_high) / or_high) * 100.0, 2)
+            return {
+                "price": round(c_val, 2),
+                "at": clock_label(b["end"]),
+                "bar_start": b["start"].strftime("%H:%M"),
+                "bar_index": idx,
+                "or_high": round(or_high, 2),
+                "or_low": round(or_low, 2),
+                "pct_over": pct_over,
+            }
+    return None
+
+
+def _dollar_volume(bars):
+    return sum((b["close"] or 0.0) * max(0, b.get("volume") or 0) for b in bars)
+
+
+def scan_orb(
+    data,
+    symbols,
+    day,
+    cutoff_et,
+    or_minutes,
+    min_price=5.0,
+    min_volume=0,
+    confirm_fn=None,
+    max_confirm=MAX_CONFIRM,
+):
+    or_bars = max(1, or_minutes // BAR_MIN)
+    counts = {
+        "requested": len(symbols),
+        "scanned": 0,
+        "unusable": 0,
+        "illiquid": 0,
+        "candidates": 0,
+        "confirmed": 0,
+        "unconfirmed": 0,
+        "hits": 0,
+    }
+    failed = {}
+    hits = []
+    candidate_items = []
+
+    for sym in symbols:
+        s = data.get(sym)
+        if not isinstance(s, dict):
+            continue
+        bars = session_bars(s, day, cutoff_et)
+        has_highs = isinstance(s.get("h"), list) and len(s.get("h") or []) > 0
+
+        if not has_highs:
+            if len(bars) < or_bars or any(b["close"] is None for b in bars):
+                counts["unusable"] += 1
+                continue
+            last_px = bars[-1]["close"] or 0.0
+            tot_vol = sum(max(0, b.get("volume") or 0) for b in bars)
+            if last_px < min_price or tot_vol < min_volume:
+                counts["illiquid"] += 1
+                continue
+            counts["scanned"] += 1
+            if orb_candidate(bars, or_bars):
+                counts["candidates"] += 1
+                candidate_items.append((_dollar_volume(bars), sym, bars))
+            continue
+
+        if not usable(bars, day, cutoff_et, or_minutes):
+            counts["unusable"] += 1
+            continue
+
+        last_px = bars[-1]["close"] or 0.0
+        tot_vol = sum(max(0, b.get("volume") or 0) for b in bars)
+        if last_px < min_price or tot_vol < min_volume:
+            counts["illiquid"] += 1
+            continue
+
+        counts["scanned"] += 1
+        res = orb_hit(bars, or_bars)
+        if res:
+            hits.append({"symbol": sym, "setups": ["orb"], **res})
+
+    if candidate_items:
+        candidate_items.sort(key=lambda x: x[0], reverse=True)
+        if max_confirm and max_confirm > 0:
+            to_check = candidate_items[:max_confirm]
+            skipped = candidate_items[max_confirm:]
+            counts["confirmed"] = len(to_check)
+            counts["unconfirmed"] = len(skipped)
+        else:
+            to_check = candidate_items
+            counts["confirmed"] = len(to_check)
+            counts["unconfirmed"] = 0
+
+        for _, sym, _ in to_check:
+            if confirm_fn is None:
+                continue
+            try:
+                v8_series = confirm_fn(sym)
+                v8_bars = session_bars(v8_series, day, cutoff_et)
+                if usable(v8_bars, day, cutoff_et, or_minutes):
+                    res = orb_hit(v8_bars, or_bars)
+                    if res:
+                        hits.append({"symbol": sym, "setups": ["orb"], **res})
+            except ScanError as exc:
+                failed[sym] = str(exc)
+
+    def _sort_key(h):
+        tm = parse_hhmm(h["at"][:-3])
+        mins = (tm.hour % 12) * 60 + tm.minute
+        return (mins, h["symbol"])
+
+    hits.sort(key=_sort_key)
+    counts["hits"] = len(hits)
+    return hits, counts, failed
+
+
+# ---------------------------------------------------------------- tadawul (AST / UTC+3)
+
+def _floor_to_halala(price: float) -> float:
+    return math.floor(price * 100.0 + 1e-9) / 100.0
+
+
+def _parse_as_of_ast(at_str: Optional[str]) -> datetime.datetime:
+    if not at_str:
+        return datetime.datetime.now(TADAWUL_AST)
+    parsed = datetime.datetime.fromisoformat(at_str)
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=TADAWUL_AST)
+    return parsed.astimezone(TADAWUL_AST)
+
+
+def _is_tadawul_session(now_ast: datetime.datetime) -> bool:
+    if now_ast.weekday() not in (6, 0, 1, 2, 3):
+        return False
+    t = now_ast.time()
+    return TADAWUL_MARKET_OPEN <= t <= TADAWUL_MARKET_CLOSE
+
+
+def _check_quote_freshness(
+    quote_ts: Optional[datetime.datetime],
+    now_ast: datetime.datetime,
+    limit_minutes: int = TADAWUL_QUOTE_FRESHNESS_LIMIT_MINUTES,
+) -> Tuple[bool, Optional[float], str]:
+    if quote_ts is None:
+        return False, None, "missing quote timestamp"
+    age_minutes = (now_ast - quote_ts.astimezone(TADAWUL_AST)).total_seconds() / 60.0
+    if age_minutes < 0:
+        return False, round(age_minutes, 1), "quote timestamp is in the future"
+    if age_minutes > limit_minutes:
+        return (
+            False,
+            round(age_minutes, 1),
+            f"stale quote ({age_minutes:.1f}m > {limit_minutes}m limit)",
+        )
+    return True, round(age_minutes, 1), "fresh"
+
+
+def _evaluate_tadawul_item(
+    symbol: str,
+    entry: Dict[str, Any],
+    now_ast: datetime.datetime,
+) -> Dict[str, Any]:
+    price_raw = entry.get("price", entry.get("last"))
+    ts_raw = (
+        entry.get("timestamp_ast")
+        or entry.get("updated_at_ast")
+        or entry.get("as_of")
+    )
+    sig_ts_raw = entry.get("signal_at_ast") or ts_raw
+    orb_high = entry.get("orb_high")
+    orb_low = entry.get("orb_low")
+
+    quote_ts: Optional[datetime.datetime] = None
+    if isinstance(ts_raw, str) and ts_raw:
+        tmp = datetime.datetime.fromisoformat(ts_raw)
+        quote_ts = (
+            tmp.replace(tzinfo=TADAWUL_AST)
+            if tmp.tzinfo is None
+            else tmp.astimezone(TADAWUL_AST)
+        )
+
+    fresh, age_min, freshness_reason = _check_quote_freshness(quote_ts, now_ast)
+
+    signal_age_min: Optional[float] = None
+    signal_fresh = False
+    if isinstance(sig_ts_raw, str) and sig_ts_raw:
+        tmp_sig = datetime.datetime.fromisoformat(sig_ts_raw)
+        sig_dt = (
+            tmp_sig.replace(tzinfo=TADAWUL_AST)
+            if tmp_sig.tzinfo is None
+            else tmp_sig.astimezone(TADAWUL_AST)
+        )
+        signal_age_min = round((now_ast - sig_dt).total_seconds() / 60.0, 1)
+        signal_fresh = 0.0 <= signal_age_min <= TADAWUL_SIGNAL_FRESHNESS_LIMIT_MINUTES
+
+    session_open = _is_tadawul_session(now_ast)
+    past_cutoff = now_ast.time() > TADAWUL_ENTRY_CUTOFF
+    flat_by_str = TADAWUL_FLAT_BY.strftime("%H:%M AST")
+
+    action = "HOLD / WATCH"
+    reason = freshness_reason
+
+    if not session_open:
+        action = "NO TRADE (MARKET CLOSED)"
+        reason = "outside Tadawul Sun-Thu 10:00-15:00 AST session"
+    elif not fresh:
+        action = "SKIP (STALE QUOTE)"
+    elif past_cutoff:
+        action = "NO NEW ENTRY (PAST 14:30 AST CUTOFF)"
+        reason = f"after 14:30 AST cutoff; flat by {flat_by_str}"
+    elif (
+        isinstance(price_raw, (int, float))
+        and isinstance(orb_high, (int, float))
+        and price_raw > orb_high
+    ):
+        if signal_fresh:
+            action = "LONG BREAKOUT (ABOVE 10:00-10:15 AST ORB HIGH)"
+            reason = f"fresh signal ({signal_age_min}m <= 30m); flat by {flat_by_str}"
+        else:
+            action = "WAIT (SIGNAL OLDER THAN 30m)"
+            reason = f"signal age {signal_age_min}m exceeds 30m window"
+    elif (
+        isinstance(price_raw, (int, float))
+        and isinstance(orb_low, (int, float))
+        and price_raw < orb_low
+    ):
+        action = "BELOW ORB LOW"
+        reason = f"below 10:00-10:15 AST ORB low; flat by {flat_by_str}"
+    else:
+        action = "INSIDE ORB (10:00-10:15 AST)"
+        reason = f"within opening range; flat by {flat_by_str}"
+
+    floored_price = (
+        _floor_to_halala(float(price_raw))
+        if isinstance(price_raw, (int, float))
+        else None
+    )
+
+    return {
+        "symbol": symbol,
+        "price": floored_price,
+        "quote_age_minutes": age_min,
+        "quote_fresh": fresh,
+        "signal_age_minutes": signal_age_min,
+        "action": action,
+        "reason": reason,
+        "flat_by_ast": flat_by_str,
+    }
+
+
+def scan_tadawul(
+    watchlist: Optional[List[str]] = None,
+    snapshot_path: Optional[str] = None,
+    at_str: Optional[str] = None,
+) -> Dict[str, Any]:
+    now_ast = _parse_as_of_ast(at_str)
+    symbols = watchlist if watchlist else list(DEFAULT_TADAWUL_WATCHLIST)
+    snap_data: Dict[str, Any] = {}
+    if snapshot_path:
+        raw_text = _read_maybe_gz(snapshot_path)
+        raw = json.loads(raw_text)
+        if isinstance(raw, dict):
+            snap_data = raw.get("quotes") if isinstance(raw.get("quotes"), dict) else raw
+    items = [
+        _evaluate_tadawul_item(
+            sym,
+            snap_data.get(sym, {}) if isinstance(snap_data.get(sym), dict) else {},
+            now_ast,
+        )
+        for sym in symbols
+    ]
+    return {
+        "market": "Tadawul",
+        "as_of_ast": now_ast.isoformat(),
+        "session_open": _is_tadawul_session(now_ast),
+        "orb_window_ast": "10:00-10:15",
+        "entry_cutoff_ast": "14:30",
+        "flat_by_ast": "14:55",
+        "quote_freshness_limit_minutes": TADAWUL_QUOTE_FRESHNESS_LIMIT_MINUTES,
+        "signal_freshness_limit_minutes": TADAWUL_SIGNAL_FRESHNESS_LIMIT_MINUTES,
+        "results": items,
+    }
+
+
+def add_tadawul_subparser(subparsers: argparse._SubParsersAction) -> None:
+    p = subparsers.add_parser(
+        "tadawul",
+        help="Scan Tadawul watchlist against ORB, freshness, and cutoff rules",
+    )
+    p.add_argument(
+        "--at",
+        dest="at_str",
+        default=None,
+        help="ISO timestamp in AST (e.g. 2026-12-29T10:30:00+03:00)",
+    )
+    p.add_argument(
+        "--watchlist",
+        nargs="+",
+        default=None,
+        help="Override Tadawul symbols (e.g. 2222.SR 1120.SR)",
+    )
+    p.add_argument(
+        "--snapshot",
+        default=None,
+        help="Path to Tadawul quote snapshot JSON",
+    )
+    p.add_argument("--json", action="store_true", help="Output raw JSON")
+
+
+# ---------------------------------------------------------------- cli
+
+def main(argv=None):
+    args_list = sys.argv[1:] if argv is None else list(argv)
+    parser = argparse.ArgumentParser(prog="scan.py", description="Market & ORB scanner")
+    parser.add_argument("--json", action="store_true", help="Output JSON")
+    subparsers = parser.add_subparsers(dest="command")
+
+    add_tadawul_subparser(subparsers)
+
+    uni_p = subparsers.add_parser("universe", help="Build tradable symbol universe")
+    uni_p.add_argument("--offline", default=None)
+    uni_p.add_argument("--out", default=DEFAULT_UNIVERSE)
+    uni_p.add_argument("--json", action="store_true")
+
+    daily_p = subparsers.add_parser("daily", help="Daily setup scanner")
+    daily_p.add_argument("--universe", default=None)
+    daily_p.add_argument("--watchlist", default=None)
+    daily_p.add_argument("--symbols", default=None)
+    daily_p.add_argument("--offline", default=None)
+    daily_p.add_argument("--now", default=None)
+    daily_p.add_argument("--out", default="trader/watchlist.json")
+    daily_p.add_argument("--min-price", type=float, default=5.0)
+    daily_p.add_argument("--min-volume", type=int, default=1000000)
+    daily_p.add_argument("--limit", type=int, default=0)
+    daily_p.add_argument("--json", action="store_true")
+    daily_p.add_argument("--no-write", action="store_true")
+
+    orb_p = subparsers.add_parser("orb", help="Opening Range Breakout scanner")
+    orb_p.add_argument("--universe", default=None)
+    orb_p.add_argument("--watchlist", default=None)
+    orb_p.add_argument("--offline", default=None)
+    orb_p.add_argument("--now", default=None)
+    orb_p.add_argument("--at", default=None)
+    orb_p.add_argument("--until", default="15:30")
+    orb_p.add_argument("--or-minutes", type=int, default=15)
+    orb_p.add_argument("--min-price", type=float, default=5.0)
+    orb_p.add_argument("--min-volume", type=int, default=0)
+    orb_p.add_argument("--max-confirm", type=int, default=MAX_CONFIRM)
+    orb_p.add_argument("--config", default=None)
+    orb_p.add_argument("--symbols", default=None)
+    orb_p.add_argument("--out", default="trader/watchlist.json")
+    orb_p.add_argument("--json", action="store_true")
+    orb_p.add_argument("--no-write", action="store_true")
+
+    try:
+        ns = parser.parse_args(args_list)
+    except SystemExit as exc:
+        return int(exc.code) if isinstance(exc.code, int) else 2
+
+    if ns.command == "tadawul":
+        payload = scan_tadawul(
+            watchlist=ns.watchlist,
+            snapshot_path=ns.snapshot,
+            at_str=ns.at_str,
+        )
+        print(json.dumps(payload, indent=2))
+        return 0
+
+    if ns.command == "universe":
+        texts = {}
+        if ns.offline:
+            for fname in NASDAQ_FILES:
+                fp = os.path.join(ns.offline, fname)
+                if os.path.isfile(fp):
+                    texts[fname] = _read_maybe_gz(fp)
+        else:
+            for fname in NASDAQ_FILES:
+                texts[fname] = http_get(NASDAQ_URL + fname)
+
+        kept, counts, created_at = build_universe(texts)
+        lines = [f"{sym}|{name}" for sym, name in kept]
+        if ns.out:
+            out_p = Path(ns.out)
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            out_p.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+
+        if ns.json:
+            print(
+                json.dumps(
+                    {
+                        "symbols": [s for s, _ in kept],
+                        "kept": kept,
+                        "counts": counts,
+                        "created_at": created_at,
+                    },
+                    indent=2,
+                )
+            )
+        else:
+            print(f"Kept {len(kept)} US-listed symbols")
+        return 0
+
+    if ns.command == "daily":
+        if ns.universe and not os.path.exists(ns.universe):
+            sys.stderr.write(f"Universe file not found: {ns.universe}. Run scan.py universe first.\n")
+            return 1
+
+        if ns.offline and not os.path.exists(ns.offline):
+            sys.stderr.write(f"no offline file: {ns.offline}\n")
+            return 1
+
+        try:
+            now_utc = parse_now(ns.now)
+        except ScanError as exc:
+            sys.stderr.write(
