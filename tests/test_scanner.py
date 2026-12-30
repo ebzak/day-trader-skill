@@ -410,6 +410,7 @@ class Orb(unittest.TestCase):
             return str(cm.exception)
         self.assertIn("weekend", msg("2026-10-17 10:15"))
         self.assertIn("Thanksgiving", msg("2026-11-26 10:15"))
+       self.assertIn("Run orb again after 9:45 AM", msg("2026-10-19 09:40"))
         self.assertIn("Run orb again after 9:50 AM", msg("2026-10-19 09:40"))
         self.assertIn("Run orb again after 9:50 AM", msg("2026-10-19 09:47"))
         self.assertIn("expired", msg("2026-10-19 15:45"))
@@ -514,6 +515,8 @@ class Cli(unittest.TestCase):
         code, text, _ = run(["orb", "--offline", WALL, "--now", "2026-10-19 10:15", "--min-price", "0",
                              "--out", self.wl])
         self.assertEqual(code, 0)
+        self.assertIn("TSLA", text)
+self.assertRegex(text, r"\d+ of 231 charts closed above their opening-range high by 10:15 AM")
         self.assertIn("42 of 231 charts closed above their opening-range high by 10:15 AM", text)
         self.assertIn("10:15 AM  TSLA      $364.18  range 354.47 to 362.18  +0.55% over", text)
         self.assertIn("not a list of stocks to buy", text)
@@ -560,6 +563,7 @@ class Cli(unittest.TestCase):
                                  "--max-confirm", "10", "--no-write"])
         finally:
             scan.yahoo_get, scan.SLEEP, scan.parse_now = old_get, old_sleep, real_now
+        self.assertIn("4 of the 10 checked charts closed above their opening-range high by 10:15 AM", text)
         self.assertEqual(code, 0)
         self.assertIn("231 usable; 95 candidates, 10 confirmed", text)
         self.assertIn("PARTIAL: 85 more candidates were not checked", text)
@@ -571,6 +575,7 @@ class Cli(unittest.TestCase):
     def test_plain_messages_and_exit_codes(self):
         code, _, err = run(["orb", "--offline", WALL, "--now", "2026-10-17 10:15", "--out", self.wl])
         self.assertEqual(code, 1)
+        self.assertIn("after 9:45 AM", err)
         self.assertIn("No session on Sat 2026-10-17 (weekend)", err)
         self.assertNotIn("Traceback", err)
         self.assertFalse(os.path.exists(self.wl))
@@ -624,6 +629,7 @@ class Cli(unittest.TestCase):
         js = os.path.join(self.d, "wl.json")
         with open(js, "w") as fh:
             json.dump({"hits": [{"symbol": "tsla"}, {"symbol": "KO"}]}, fh)
+       self.assertEqual((out["universe"], out["scanned"]), (3, 3))
         self.assertEqual(scan.symbols_from_file(js), ["TSLA", "KO"])
         code, text, _ = run(["daily", "--offline", DAILY, "--watchlist", txt, "--now", "2026-10-19 09:00",
                              "--json", "--no-write", "--min-volume", "0"])
