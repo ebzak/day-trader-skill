@@ -168,6 +168,42 @@ def _extract_payload(resp: Any) -> dict[str, Any]:
     return {}
 
 
+def _extract_intraday_bars(timestamps: list[Any], q0: dict[str, Any]) -> list[dict[str, Any]]:
+    """Convert Yahoo Finance chart arrays into bar dictionaries for calculate_exit_plan."""
+    opens = q0.get("open") or []
+    highs = q0.get("high") or []
+    lows = q0.get("low") or []
+    closes = q0.get("close") or []
+    volumes = q0.get("volume") or []
+
+    count = max(len(timestamps), len(closes), len(highs), len(lows))
+    bars: list[dict[str, Any]] = []
+    for i in range(count):
+        ts = timestamps[i] if i < len(timestamps) else None
+        c_val = closes[i] if i < len(closes) else None
+        if not isinstance(c_val, (int, float)) or isinstance(c_val, bool):
+            continue
+        o_val = opens[i] if i < len(opens) and isinstance(opens[i], (int, float)) else c_val
+        h_val = highs[i] if i < len(highs) and isinstance(highs[i], (int, float)) else c_val
+        l_val = lows[i] if i < len(lows) and isinstance(lows[i], (int, float)) else c_val
+        v_val = volumes[i] if i < len(volumes) and isinstance(volumes[i], (int, float)) else 0
+
+        bar: dict[str, Any] = {
+            "open": round(float(o_val), 2),
+            "high": round(float(h_val), 2),
+            "low": round(float(l_val), 2),
+            "close": round(float(c_val), 2),
+            "volume": int(v_val),
+        }
+        if isinstance(ts, (int, float)) and not isinstance(ts, bool):
+            bar["time_utc"] = (
+                datetime.datetime.fromtimestamp(float(ts), tz=datetime.timezone.utc)
+                .strftime("%Y-%m-%dT%H:%M:%SZ")
+            )
+        bars.append(bar)
+    return bars
+
+
 def fetch_yahoo_quote(
     symbol: str,
     interval: str = "5m",
@@ -177,7 +213,7 @@ def fetch_yahoo_quote(
     timeout: float = 10.0,
     **kwargs: Any,
 ) -> dict[str, Any]:
-    """Fetch delayed Tadawul quote/chart data from Yahoo Finance chart endpoints."""
+    """Fetch delayed Tadawul quote/chart data and intraday bars from Yahoo Finance."""
     if get is None and callable(kwargs.get("get_fn")):
         get = kwargs["get_fn"]
     if get is None and callable(kwargs.get("http_get")):
@@ -264,6 +300,8 @@ def fetch_yahoo_quote(
             if isinstance(latest_price, (int, float)) and isinstance(prev_close, (int, float)) and prev_close:
                 change_pct = round(((float(latest_price) - float(prev_close)) / float(prev_close)) * 100.0, 2)
 
+            bars = _extract_intraday_bars(timestamps, q0)
+
             return {
                 "symbol": clean_symbol,
                 "yahoo_symbol": yahoo_symbol,
@@ -273,6 +311,7 @@ def fetch_yahoo_quote(
                 "change_percent": change_pct,
                 "volume": int(total_vol) if isinstance(total_vol, (int, float)) else None,
                 "quote_time_utc": quote_time_utc,
+                "bars": bars,
                 "source": "yahoo_chart",
                 "error": None,
             }
@@ -290,6 +329,7 @@ def fetch_yahoo_quote(
         "change_percent": None,
         "volume": None,
         "quote_time_utc": None,
+        "bars": [],
         "source": "yahoo_chart",
         "error": last_error or "quote fetch failed",
     }
@@ -648,7 +688,7 @@ def write_snapshot(
     output_path: str | Path = "tadawul_snapshot.json",
     watchlist_path: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Fetch Yahoo Finance quotes for the watchlist and write tadawul_snapshot.json."""
+    """Fetch Yahoo Finance quotes + intraday bars, attach exit_plan, and write snapshot JSON."""
     items = load_watchlist(watchlist_path)
     now_utc = datetime.datetime.now(datetime.timezone.utc)
     quotes: list[dict[str, Any]] = []
@@ -661,6 +701,15 @@ def write_snapshot(
         quote["name"] = item.get("name") or quote.get("yahoo_symbol") or yahoo_sym
         if not quote.get("currency"):
             quote["currency"] = "SAR"
+
+        bars = quote.get("bars") or []
+        plan = calculate_exit_plan(bars, now_dt=now_utc)
+        if plan is not None:
+            if not plan.get("entry_time_utc") and quote.get("quote_time_utc"):
+                plan["entry_time_utc"] = quote["quote_time_utc"]
+            quote["exit_plan"] = plan
+            quote["status"] = plan.get("status")
+
         quotes.append(quote)
 
     payload: dict[str, Any] = {
