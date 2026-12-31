@@ -338,6 +338,26 @@
       return Boolean(plan.late_trigger) || signalAgeMinutes(plan) > 30;
     }
 
+    function resolveReason(quote, plan, fallback = "No reason provided in snapshot.") {
+      const candidates = [
+        plan && plan.reason,
+        plan && plan.detail,
+        quote && quote.reason,
+        quote && quote.detail,
+        quote && quote.error ? `Quote error: ${quote.error}` : null,
+        plan && plan.status ? `Plan status: ${plan.status}` : null,
+      ];
+      for (const candidate of candidates) {
+        if (typeof candidate === "string") {
+          const trimmed = candidate.trim();
+          if (trimmed && trimmed.toLowerCase() !== "undefined" && trimmed.toLowerCase() !== "null") {
+            return trimmed;
+          }
+        }
+      }
+      return fallback;
+    }
+
     function updateEligibleStocks(now = new Date()) {
       const phase = getSessionPhase(now);
       eligibleListEl.replaceChildren();
@@ -455,6 +475,7 @@
       const selected = quotesBySymbol[tickerEl.value];
       const state = selectedQuoteState;
       const plan = selected && selected.exit_plan;
+      const reasonText = resolveReason(selected, plan, "Intraday plan unavailable.");
       const entry = plan && plan.entry;
       const stop = plan && plan.stop;
       const target = plan && plan.target;
@@ -470,7 +491,7 @@
       }
 
       if (!plan || plan.status !== "triggered") {
-        return setInvalid(`BLOCK: No confirmed entry/exit plan. ${plan ? plan.detail : "Intraday plan unavailable."}`);
+        return setInvalid(`BLOCK: No confirmed entry/exit plan. Reason: ${reasonText}`);
       }
 
       if (isLateSignal(plan)) {
@@ -519,6 +540,8 @@
       const quoteTime = quoteTimestamps[symbol];
       const state = evaluateQuote(quote, quoteTime, new Date());
       selectedQuoteState = state;
+      const plan = quote && quote.exit_plan;
+      const reasonText = resolveReason(quote, plan, "No exit-plan result provided.");
 
       if (!quote) {
         quoteStatusEl.textContent = "No Yahoo quote available for this ticker.";
@@ -527,49 +550,48 @@
           ? sar(quote.price)
           : "invalid currency";
         const errPart = quote.error ? ` · ${quote.error}` : "";
-        quoteStatusEl.textContent = `Yahoo quote: ${priceText}${errPart} · quote time ${formatTimestamp(quoteTime)} · ${state.statusLabel}`;
+        quoteStatusEl.textContent = `Yahoo quote: ${priceText}${errPart} · quote time ${formatTimestamp(quoteTime)} · ${state.statusLabel} · reason: ${reasonText}`;
       }
 
-      const plan = quote && quote.exit_plan;
       if (!state.usable) {
         entryEl.value = "";
         stopEl.value = "";
         targetEl.value = "";
         exitPlanStatusEl.textContent = state.blockMessage;
         exitPlanStatusEl.className = state.mode === "opening_window" ? "result warn" : "result block";
-        exitPlanDetailEl.textContent = "No current exit plan available in this state.";
+        exitPlanDetailEl.textContent = `Reason: ${reasonText}. No current exit plan available in this state.`;
       } else if (state.mode === "closed") {
         entryEl.value = "";
         stopEl.value = "";
         targetEl.value = "";
         exitPlanStatusEl.textContent = "MARKET CLOSED: Intraday exit plans require live session bars (Sun–Thu, 10:00–15:00 AST).";
         exitPlanStatusEl.className = "result warn";
-        exitPlanDetailEl.textContent = `Last closing quote shown: ${quote.currency === "SAR" ? sar(quote.price) : "—"} (${formatTimestamp(quoteTime)}).`;
+        exitPlanDetailEl.textContent = `Last closing quote shown: ${quote.currency === "SAR" ? sar(quote.price) : "—"} (${formatTimestamp(quoteTime)}) · Reason: ${reasonText}.`;
       } else if (state.mode === "opening_window") {
         entryEl.value = "";
         stopEl.value = "";
         targetEl.value = "";
         exitPlanStatusEl.textContent = "OPENING WINDOW (10:00–10:15 AST): Waiting for first 15-minute range to complete.";
         exitPlanStatusEl.className = "result warn";
-        exitPlanDetailEl.textContent = "Exit plans appear only after the 10:15 AST opening range and a completed 5-minute close above its high.";
-      } else if (plan && plan.status === "triggered") {
+        exitPlanDetailEl.textContent = `Reason: ${reasonText}. Exit plans appear only after the 10:15 AST opening range and a completed 5-minute close above its high.`;
+      } else if (plan && plan.status === "triggered" && plan.opening_range) {
         const late = isLateSignal(plan);
         const age = signalAgeMinutes(plan);
         entryEl.value = Number(plan.entry).toFixed(2);
         stopEl.value = Number(plan.stop).toFixed(2);
         targetEl.value = Number(plan.target).toFixed(2);
-        exitPlanStatusEl.textContent = `${late ? "LATE SIGNAL" : "TRIGGERED"}: signal close ${sar(plan.entry)} · stop ${sar(plan.stop)} · 2R target ${sar(plan.target)}.`;
+        exitPlanStatusEl.textContent = `${late ? "LATE SIGNAL" : "TRIGGERED"}: signal close ${sar(plan.entry)} · stop ${sar(plan.stop)} · target ${sar(plan.target)} (${reasonText}).`;
         exitPlanStatusEl.className = late ? "result block" : "result pass";
-        exitPlanDetailEl.textContent = `Opening range ${sar(plan.opening_range.low)}-${sar(plan.opening_range.high)} · bar closed ${plan.entry_time_ast} AST · signal age ${age} min · exits are based on the bar close, not your broker fill · stop at range midpoint · ${plan.reward_risk}:1 reward:risk · flat by ${plan.flat_by_ast} AST.`;
+        exitPlanDetailEl.textContent = `Reason: ${reasonText} · Opening range ${sar(plan.opening_range.low)}-${sar(plan.opening_range.high)} · bar closed ${plan.entry_time_ast || "—"} AST · signal age ${age} min · exits are based on the bar close, not your broker fill · stop at range midpoint · ${plan.reward_risk || plan.reward_to_risk || "—"}:1 reward:risk · flat by ${plan.flat_by_ast || "14:55 AST"} AST.`;
       } else {
         entryEl.value = "";
         stopEl.value = "";
         targetEl.value = "";
-        exitPlanStatusEl.textContent = plan ? `NO PLAN: ${plan.detail}` : "NO PLAN: Yahoo did not provide an exit-plan result.";
+        exitPlanStatusEl.textContent = `NO PLAN (${plan?.status || "untriggered"}): ${reasonText}`;
         exitPlanStatusEl.className = "result block";
         exitPlanDetailEl.textContent = plan && plan.opening_range
-          ? `Opening range ${sar(plan.opening_range.low)}-${sar(plan.opening_range.high)}. A plan appears only after a completed close above its high.`
-          : "A valid plan requires complete 5-minute opening-range data and a confirmed breakout.";
+          ? `Reason: ${reasonText} · Opening range ${sar(plan.opening_range.low)}-${sar(plan.opening_range.high)}. A plan appears only after a completed close above its high.`
+          : `Reason: ${reasonText} · A valid plan requires complete 5-minute opening-range data and a confirmed breakout.`;
       }
 
       updateSize();
