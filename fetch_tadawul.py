@@ -267,6 +267,7 @@ def fetch_yahoo_quote(
             return {
                 "symbol": clean_symbol,
                 "yahoo_symbol": yahoo_symbol,
+                "currency": meta.get("currency") or "SAR",
                 "price": round(float(latest_price), 2) if isinstance(latest_price, (int, float)) else None,
                 "prev_close": round(float(prev_close), 2) if isinstance(prev_close, (int, float)) else None,
                 "change_percent": change_pct,
@@ -283,6 +284,7 @@ def fetch_yahoo_quote(
     return {
         "symbol": clean_symbol,
         "yahoo_symbol": yahoo_symbol,
+        "currency": "SAR",
         "price": None,
         "prev_close": None,
         "change_percent": None,
@@ -586,6 +588,7 @@ def compact_snapshot_for_claude(
         eval_info = evaluate_quote_freshness(q, ref)
         quotes_out.append({
             "symbol": q.get("symbol") or q.get("yahoo_symbol"),
+            "currency": q.get("currency") or "SAR",
             "price": q.get("price"),
             "prev_close": q.get("prev_close"),
             "change_percent": q.get("change_percent"),
@@ -656,6 +659,8 @@ def write_snapshot(
         if not quote.get("symbol"):
             quote["symbol"] = item.get("symbol") or yahoo_sym.replace(".SR", "")
         quote["name"] = item.get("name") or quote.get("yahoo_symbol") or yahoo_sym
+        if not quote.get("currency"):
+            quote["currency"] = "SAR"
         quotes.append(quote)
 
     payload: dict[str, Any] = {
