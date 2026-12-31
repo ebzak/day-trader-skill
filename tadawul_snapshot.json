@@ -1,16 +1,16 @@
 {
-  "updated_at_utc": "2026-12-31T10:28:39Z",
+  "updated_at_utc": "2026-12-31T11:11:40Z",
   "flat_by_ast": "14:55 AST",
   "quotes": [
     {
       "symbol": "2222",
       "yahoo_symbol": "2222.SR",
       "currency": "SAR",
-      "price": 26.24,
+      "price": 26.28,
       "prev_close": 26.28,
-      "change_percent": -0.15,
-      "volume": 1224058,
-      "quote_time_utc": "2026-12-31T10:13:20Z",
+      "change_percent": 0.0,
+      "volume": 1709489,
+      "quote_time_utc": "2026-12-31T10:56:24Z",
       "bars": [
         {
           "open": 26.28,
@@ -320,17 +320,89 @@
           "open": 26.24,
           "high": 26.24,
           "low": 26.22,
-          "close": 26.24,
-          "volume": 9959,
+          "close": 26.22,
+          "volume": 13006,
           "time_utc": "2026-12-31T10:10:00Z"
         },
         {
           "open": 26.24,
-          "high": 26.24,
-          "low": 26.24,
+          "high": 26.26,
+          "low": 26.22,
+          "close": 26.26,
+          "volume": 60214,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 26.26,
+          "high": 26.26,
+          "low": 26.22,
+          "close": 26.26,
+          "volume": 53880,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 26.26,
+          "high": 26.28,
+          "low": 26.22,
           "close": 26.24,
+          "volume": 90017,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 26.26,
+          "high": 26.26,
+          "low": 26.22,
+          "close": 26.26,
+          "volume": 39507,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 26.26,
+          "high": 26.28,
+          "low": 26.24,
+          "close": 26.26,
+          "volume": 59654,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 26.28,
+          "high": 26.28,
+          "low": 26.26,
+          "close": 26.26,
+          "volume": 18325,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 26.28,
+          "high": 26.3,
+          "low": 26.26,
+          "close": 26.28,
+          "volume": 106813,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 26.28,
+          "high": 26.3,
+          "low": 26.24,
+          "close": 26.28,
+          "volume": 44903,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 26.26,
+          "high": 26.28,
+          "low": 26.24,
+          "close": 26.28,
+          "volume": 9779,
+          "time_utc": "2026-12-31T10:55:00Z"
+        },
+        {
+          "open": 26.28,
+          "high": 26.28,
+          "low": 26.28,
+          "close": 26.28,
           "volume": 0,
-          "time_utc": "2026-12-31T10:13:20Z"
+          "time_utc": "2026-12-31T10:56:24Z"
         }
       ],
       "source": "yahoo_chart",
@@ -340,13 +412,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 26.24,
-        "stop": 26.08,
+        "entry": 26.28,
+        "stop": 26.12,
         "risk_per_share": 0.16,
         "reward_per_share": 0.48,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 26.72,
+        "target": 26.76,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 26.3,
@@ -354,7 +426,7 @@
         "or_midpoint_stop": 26.28,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:13:20Z"
+        "entry_time_utc": "2026-12-31T10:56:24Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -363,11 +435,11 @@
       "symbol": "1120",
       "yahoo_symbol": "1120.SR",
       "currency": "SAR",
-      "price": 58.3,
+      "price": 58.25,
       "prev_close": 58.55,
-      "change_percent": -0.43,
-      "volume": 865581,
-      "quote_time_utc": "2026-12-31T10:13:38Z",
+      "change_percent": -0.51,
+      "volume": 1048393,
+      "quote_time_utc": "2026-12-31T10:56:36Z",
       "bars": [
         {
           "open": 58.5,
@@ -677,17 +749,89 @@
           "open": 58.2,
           "high": 58.3,
           "low": 58.2,
-          "close": 58.25,
-          "volume": 11537,
+          "close": 58.3,
+          "volume": 14353,
           "time_utc": "2026-12-31T10:10:00Z"
+        },
+        {
+          "open": 58.25,
+          "high": 58.3,
+          "low": 58.25,
+          "close": 58.3,
+          "volume": 14227,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 58.25,
+          "high": 58.3,
+          "low": 58.25,
+          "close": 58.25,
+          "volume": 16287,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 58.25,
+          "high": 58.3,
+          "low": 58.2,
+          "close": 58.25,
+          "volume": 42741,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 58.25,
+          "high": 58.3,
+          "low": 58.2,
+          "close": 58.25,
+          "volume": 18930,
+          "time_utc": "2026-12-31T10:30:00Z"
         },
         {
           "open": 58.3,
           "high": 58.3,
-          "low": 58.3,
-          "close": 58.3,
+          "low": 58.2,
+          "close": 58.25,
+          "volume": 21785,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 58.2,
+          "high": 58.25,
+          "low": 58.2,
+          "close": 58.2,
+          "volume": 7038,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 58.25,
+          "high": 58.25,
+          "low": 58.2,
+          "close": 58.2,
+          "volume": 22340,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 58.2,
+          "high": 58.25,
+          "low": 58.2,
+          "close": 58.2,
+          "volume": 31853,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 58.25,
+          "high": 58.25,
+          "low": 58.2,
+          "close": 58.25,
+          "volume": 722,
+          "time_utc": "2026-12-31T10:55:00Z"
+        },
+        {
+          "open": 58.25,
+          "high": 58.25,
+          "low": 58.25,
+          "close": 58.25,
           "volume": 0,
-          "time_utc": "2026-12-31T10:13:38Z"
+          "time_utc": "2026-12-31T10:56:36Z"
         }
       ],
       "source": "yahoo_chart",
@@ -697,13 +841,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 58.3,
-        "stop": 57.95,
+        "entry": 58.25,
+        "stop": 57.9,
         "risk_per_share": 0.35,
         "reward_per_share": 1.05,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 59.35,
+        "target": 59.3,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 58.55,
@@ -711,7 +855,7 @@
         "or_midpoint_stop": 58.5,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:13:38Z"
+        "entry_time_utc": "2026-12-31T10:56:36Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -723,8 +867,8 @@
       "price": 47.44,
       "prev_close": 48.1,
       "change_percent": -1.37,
-      "volume": 422235,
-      "quote_time_utc": "2026-12-31T10:13:33Z",
+      "volume": 490603,
+      "quote_time_utc": "2026-12-31T10:56:18Z",
       "bars": [
         {
           "open": 48.0,
@@ -1034,9 +1178,81 @@
           "open": 47.4,
           "high": 47.48,
           "low": 47.4,
-          "close": 47.48,
-          "volume": 11194,
+          "close": 47.44,
+          "volume": 13005,
           "time_utc": "2026-12-31T10:10:00Z"
+        },
+        {
+          "open": 47.46,
+          "high": 47.46,
+          "low": 47.4,
+          "close": 47.42,
+          "volume": 7737,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 47.4,
+          "high": 47.48,
+          "low": 47.38,
+          "close": 47.46,
+          "volume": 14310,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 47.46,
+          "high": 47.46,
+          "low": 47.44,
+          "close": 47.46,
+          "volume": 1184,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 47.44,
+          "high": 47.44,
+          "low": 47.36,
+          "close": 47.36,
+          "volume": 8668,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 47.36,
+          "high": 47.42,
+          "low": 47.34,
+          "close": 47.4,
+          "volume": 19136,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 47.4,
+          "high": 47.42,
+          "low": 47.4,
+          "close": 47.42,
+          "volume": 3061,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 47.4,
+          "high": 47.46,
+          "low": 47.38,
+          "close": 47.44,
+          "volume": 11530,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 47.44,
+          "high": 47.44,
+          "low": 47.42,
+          "close": 47.44,
+          "volume": 752,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 47.42,
+          "high": 47.44,
+          "low": 47.42,
+          "close": 47.44,
+          "volume": 61,
+          "time_utc": "2026-12-31T10:55:00Z"
         },
         {
           "open": 47.44,
@@ -1044,7 +1260,7 @@
           "low": 47.44,
           "close": 47.44,
           "volume": 0,
-          "time_utc": "2026-12-31T10:13:33Z"
+          "time_utc": "2026-12-31T10:56:18Z"
         }
       ],
       "source": "yahoo_chart",
@@ -1068,7 +1284,7 @@
         "or_midpoint_stop": 47.89,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:13:33Z"
+        "entry_time_utc": "2026-12-31T10:56:18Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -1077,11 +1293,11 @@
       "symbol": "7010",
       "yahoo_symbol": "7010.SR",
       "currency": "SAR",
-      "price": 40.66,
+      "price": 40.68,
       "prev_close": 40.7,
-      "change_percent": -0.1,
-      "volume": 553689,
-      "quote_time_utc": "2026-12-31T10:13:25Z",
+      "change_percent": -0.05,
+      "volume": 637621,
+      "quote_time_utc": "2026-12-31T10:56:38Z",
       "bars": [
         {
           "open": 40.96,
@@ -1392,16 +1608,88 @@
           "high": 40.66,
           "low": 40.64,
           "close": 40.66,
-          "volume": 3641,
+          "volume": 4747,
           "time_utc": "2026-12-31T10:10:00Z"
         },
         {
           "open": 40.66,
           "high": 40.66,
-          "low": 40.66,
+          "low": 40.64,
+          "close": 40.64,
+          "volume": 9061,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 40.64,
+          "high": 40.68,
+          "low": 40.64,
+          "close": 40.68,
+          "volume": 8450,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 40.68,
+          "high": 40.68,
+          "low": 40.64,
           "close": 40.66,
+          "volume": 4424,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 40.64,
+          "high": 40.66,
+          "low": 40.62,
+          "close": 40.66,
+          "volume": 12051,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 40.64,
+          "high": 40.66,
+          "low": 40.62,
+          "close": 40.64,
+          "volume": 13922,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 40.62,
+          "high": 40.68,
+          "low": 40.62,
+          "close": 40.68,
+          "volume": 5044,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 40.66,
+          "high": 40.68,
+          "low": 40.66,
+          "close": 40.68,
+          "volume": 14538,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 40.66,
+          "high": 40.68,
+          "low": 40.66,
+          "close": 40.68,
+          "volume": 8677,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 40.66,
+          "high": 40.7,
+          "low": 40.66,
+          "close": 40.7,
+          "volume": 5729,
+          "time_utc": "2026-12-31T10:55:00Z"
+        },
+        {
+          "open": 40.68,
+          "high": 40.68,
+          "low": 40.68,
+          "close": 40.68,
           "volume": 0,
-          "time_utc": "2026-12-31T10:13:25Z"
+          "time_utc": "2026-12-31T10:56:38Z"
         }
       ],
       "source": "yahoo_chart",
@@ -1411,13 +1699,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 40.66,
-        "stop": 40.41,
+        "entry": 40.68,
+        "stop": 40.43,
         "risk_per_share": 0.25,
         "reward_per_share": 0.75,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 41.41,
+        "target": 41.43,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 40.96,
@@ -1425,7 +1713,7 @@
         "or_midpoint_stop": 40.84,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:13:25Z"
+        "entry_time_utc": "2026-12-31T10:56:38Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -1434,11 +1722,11 @@
       "symbol": "1180",
       "yahoo_symbol": "1180.SR",
       "currency": "SAR",
-      "price": 35.8,
+      "price": 35.76,
       "prev_close": 36.02,
-      "change_percent": -0.61,
-      "volume": 981845,
-      "quote_time_utc": "2026-12-31T10:13:38Z",
+      "change_percent": -0.72,
+      "volume": 1083388,
+      "quote_time_utc": "2026-12-31T10:56:05Z",
       "bars": [
         {
           "open": 36.08,
@@ -1747,18 +2035,90 @@
         {
           "open": 35.82,
           "high": 35.82,
-          "low": 35.82,
-          "close": 35.82,
-          "volume": 7,
+          "low": 35.8,
+          "close": 35.8,
+          "volume": 5357,
           "time_utc": "2026-12-31T10:10:00Z"
+        },
+        {
+          "open": 35.82,
+          "high": 35.88,
+          "low": 35.8,
+          "close": 35.88,
+          "volume": 29526,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 35.9,
+          "high": 35.9,
+          "low": 35.86,
+          "close": 35.9,
+          "volume": 7012,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 35.86,
+          "high": 35.9,
+          "low": 35.86,
+          "close": 35.86,
+          "volume": 9965,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 35.86,
+          "high": 35.86,
+          "low": 35.8,
+          "close": 35.82,
+          "volume": 20833,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 35.8,
+          "high": 35.82,
+          "low": 35.8,
+          "close": 35.8,
+          "volume": 11986,
+          "time_utc": "2026-12-31T10:35:00Z"
         },
         {
           "open": 35.8,
           "high": 35.8,
-          "low": 35.8,
-          "close": 35.8,
+          "low": 35.78,
+          "close": 35.78,
+          "volume": 5554,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 35.78,
+          "high": 35.8,
+          "low": 35.78,
+          "close": 35.78,
+          "volume": 3291,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 35.78,
+          "high": 35.8,
+          "low": 35.78,
+          "close": 35.78,
+          "volume": 10318,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 35.8,
+          "high": 35.8,
+          "low": 35.78,
+          "close": 35.78,
+          "volume": 1461,
+          "time_utc": "2026-12-31T10:55:00Z"
+        },
+        {
+          "open": 35.76,
+          "high": 35.76,
+          "low": 35.76,
+          "close": 35.76,
           "volume": 0,
-          "time_utc": "2026-12-31T10:13:38Z"
+          "time_utc": "2026-12-31T10:56:05Z"
         }
       ],
       "source": "yahoo_chart",
@@ -1768,13 +2128,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 35.8,
-        "stop": 35.58,
+        "entry": 35.76,
+        "stop": 35.54,
         "risk_per_share": 0.22,
         "reward_per_share": 0.66,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 36.46,
+        "target": 36.42,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 36.08,
@@ -1782,7 +2142,7 @@
         "or_midpoint_stop": 36.01,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:13:38Z"
+        "entry_time_utc": "2026-12-31T10:56:05Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -1791,11 +2151,11 @@
       "symbol": "1211",
       "yahoo_symbol": "1211.SR",
       "currency": "SAR",
-      "price": 53.65,
+      "price": 53.6,
       "prev_close": 53.8,
-      "change_percent": -0.28,
-      "volume": 240007,
-      "quote_time_utc": "2026-12-31T10:13:20Z",
+      "change_percent": -0.37,
+      "volume": 273898,
+      "quote_time_utc": "2026-12-31T10:56:40Z",
       "bars": [
         {
           "open": 53.95,
@@ -2106,16 +2466,88 @@
           "high": 53.65,
           "low": 53.55,
           "close": 53.65,
-          "volume": 1561,
+          "volume": 4566,
           "time_utc": "2026-12-31T10:10:00Z"
         },
         {
           "open": 53.65,
-          "high": 53.65,
+          "high": 53.7,
+          "low": 53.6,
+          "close": 53.7,
+          "volume": 3927,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 53.7,
+          "high": 53.7,
+          "low": 53.65,
+          "close": 53.7,
+          "volume": 2158,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 53.7,
+          "high": 53.8,
+          "low": 53.65,
+          "close": 53.8,
+          "volume": 2902,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 53.8,
+          "high": 53.8,
+          "low": 53.65,
+          "close": 53.7,
+          "volume": 6280,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 53.7,
+          "high": 53.75,
           "low": 53.65,
           "close": 53.65,
+          "volume": 2843,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 53.7,
+          "high": 53.7,
+          "low": 53.65,
+          "close": 53.65,
+          "volume": 2318,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 53.65,
+          "high": 53.7,
+          "low": 53.65,
+          "close": 53.7,
+          "volume": 1342,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 53.7,
+          "high": 53.7,
+          "low": 53.55,
+          "close": 53.6,
+          "volume": 6750,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 53.6,
+          "high": 53.6,
+          "low": 53.55,
+          "close": 53.6,
+          "volume": 2401,
+          "time_utc": "2026-12-31T10:55:00Z"
+        },
+        {
+          "open": 53.6,
+          "high": 53.6,
+          "low": 53.6,
+          "close": 53.6,
           "volume": 0,
-          "time_utc": "2026-12-31T10:13:20Z"
+          "time_utc": "2026-12-31T10:56:40Z"
         }
       ],
       "source": "yahoo_chart",
@@ -2125,13 +2557,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 53.65,
-        "stop": 53.32,
+        "entry": 53.6,
+        "stop": 53.27,
         "risk_per_share": 0.33,
         "reward_per_share": 0.99,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 54.64,
+        "target": 54.59,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 54.5,
@@ -2139,7 +2571,7 @@
         "or_midpoint_stop": 54.22,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:13:20Z"
+        "entry_time_utc": "2026-12-31T10:56:40Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -2148,11 +2580,11 @@
       "symbol": "2350",
       "yahoo_symbol": "2350.SR",
       "currency": "SAR",
-      "price": 4.85,
+      "price": 4.86,
       "prev_close": 4.87,
-      "change_percent": -0.41,
-      "volume": 628019,
-      "quote_time_utc": "2026-12-31T10:12:25Z",
+      "change_percent": -0.21,
+      "volume": 666823,
+      "quote_time_utc": "2026-12-31T10:51:44Z",
       "bars": [
         {
           "open": 4.89,
@@ -2445,18 +2877,82 @@
         {
           "open": 4.86,
           "high": 4.86,
-          "low": 4.86,
-          "close": 4.86,
-          "volume": 52474,
+          "low": 4.85,
+          "close": 4.85,
+          "volume": 52475,
           "time_utc": "2026-12-31T10:10:00Z"
+        },
+        {
+          "open": 4.85,
+          "high": 4.86,
+          "low": 4.85,
+          "close": 4.85,
+          "volume": 1569,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 4.86,
+          "high": 4.86,
+          "low": 4.85,
+          "close": 4.85,
+          "volume": 8504,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 4.86,
+          "high": 4.86,
+          "low": 4.85,
+          "close": 4.86,
+          "volume": 4493,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 4.86,
+          "high": 4.86,
+          "low": 4.85,
+          "close": 4.85,
+          "volume": 3599,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 4.85,
+          "high": 4.86,
+          "low": 4.85,
+          "close": 4.85,
+          "volume": 15499,
+          "time_utc": "2026-12-31T10:35:00Z"
         },
         {
           "open": 4.85,
           "high": 4.85,
           "low": 4.85,
           "close": 4.85,
+          "volume": 1904,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 4.85,
+          "high": 4.85,
+          "low": 4.85,
+          "close": 4.85,
+          "volume": 3201,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 4.85,
+          "high": 4.85,
+          "low": 4.85,
+          "close": 4.85,
+          "volume": 25,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 4.86,
+          "high": 4.86,
+          "low": 4.86,
+          "close": 4.86,
           "volume": 0,
-          "time_utc": "2026-12-31T10:12:25Z"
+          "time_utc": "2026-12-31T10:51:44Z"
         }
       ],
       "source": "yahoo_chart",
@@ -2466,13 +2962,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 4.85,
-        "stop": 4.77,
+        "entry": 4.86,
+        "stop": 4.78,
         "risk_per_share": 0.08,
         "reward_per_share": 0.24,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 5.09,
+        "target": 5.1,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 4.9,
@@ -2480,7 +2976,7 @@
         "or_midpoint_stop": 4.88,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:12:25Z"
+        "entry_time_utc": "2026-12-31T10:51:44Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -2489,11 +2985,11 @@
       "symbol": "4020",
       "yahoo_symbol": "4020.SR",
       "currency": "SAR",
-      "price": 13.96,
+      "price": 14.05,
       "prev_close": 13.99,
-      "change_percent": -0.21,
-      "volume": 610906,
-      "quote_time_utc": "2026-12-31T10:12:18Z",
+      "change_percent": 0.43,
+      "volume": 666970,
+      "quote_time_utc": "2026-12-31T10:53:59Z",
       "bars": [
         {
           "open": 14.15,
@@ -2801,19 +3297,83 @@
         },
         {
           "open": 13.97,
-          "high": 13.97,
-          "low": 13.97,
-          "close": 13.97,
-          "volume": 114,
+          "high": 13.99,
+          "low": 13.96,
+          "close": 13.98,
+          "volume": 3248,
           "time_utc": "2026-12-31T10:10:00Z"
         },
         {
-          "open": 13.96,
-          "high": 13.96,
-          "low": 13.96,
-          "close": 13.96,
+          "open": 13.98,
+          "high": 14.01,
+          "low": 13.98,
+          "close": 14.01,
+          "volume": 36143,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 14.04,
+          "high": 14.05,
+          "low": 14.04,
+          "close": 14.05,
+          "volume": 981,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 14.05,
+          "high": 14.05,
+          "low": 14.03,
+          "close": 14.03,
+          "volume": 3583,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 14.01,
+          "high": 14.01,
+          "low": 13.98,
+          "close": 13.98,
+          "volume": 1803,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 13.98,
+          "high": 14.01,
+          "low": 13.98,
+          "close": 14.01,
+          "volume": 3267,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 14.0,
+          "high": 14.02,
+          "low": 14.0,
+          "close": 14.02,
+          "volume": 1126,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 14.02,
+          "high": 14.05,
+          "low": 14.0,
+          "close": 14.0,
+          "volume": 5780,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 14.02,
+          "high": 14.03,
+          "low": 14.02,
+          "close": 14.03,
+          "volume": 2610,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 14.05,
+          "high": 14.05,
+          "low": 14.05,
+          "close": 14.05,
           "volume": 0,
-          "time_utc": "2026-12-31T10:12:18Z"
+          "time_utc": "2026-12-31T10:53:59Z"
         }
       ],
       "source": "yahoo_chart",
@@ -2823,13 +3383,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 13.96,
-        "stop": 13.87,
+        "entry": 14.05,
+        "stop": 13.96,
         "risk_per_share": 0.09,
         "reward_per_share": 0.27,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 14.23,
+        "target": 14.32,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 14.15,
@@ -2837,7 +3397,7 @@
         "or_midpoint_stop": 14.07,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:12:18Z"
+        "entry_time_utc": "2026-12-31T10:53:59Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -2846,11 +3406,11 @@
       "symbol": "4003",
       "yahoo_symbol": "4003.SR",
       "currency": "SAR",
-      "price": 69.0,
+      "price": 68.35,
       "prev_close": 68.75,
-      "change_percent": 0.36,
-      "volume": 33305,
-      "quote_time_utc": "2026-12-31T10:07:07Z",
+      "change_percent": -0.58,
+      "volume": 46979,
+      "quote_time_utc": "2026-12-31T10:55:43Z",
       "bars": [
         {
           "open": 68.7,
@@ -3153,8 +3713,88 @@
           "high": 69.0,
           "low": 69.0,
           "close": 69.0,
+          "volume": 107,
+          "time_utc": "2026-12-31T10:05:00Z"
+        },
+        {
+          "open": 69.0,
+          "high": 69.0,
+          "low": 69.0,
+          "close": 69.0,
+          "volume": 42,
+          "time_utc": "2026-12-31T10:10:00Z"
+        },
+        {
+          "open": 68.9,
+          "high": 68.95,
+          "low": 68.75,
+          "close": 68.75,
+          "volume": 1187,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 68.75,
+          "high": 68.75,
+          "low": 68.75,
+          "close": 68.75,
+          "volume": 3,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 68.75,
+          "high": 68.75,
+          "low": 68.5,
+          "close": 68.55,
+          "volume": 6496,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 68.55,
+          "high": 68.55,
+          "low": 68.45,
+          "close": 68.45,
+          "volume": 780,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 68.4,
+          "high": 68.45,
+          "low": 68.35,
+          "close": 68.4,
+          "volume": 1241,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 68.35,
+          "high": 68.4,
+          "low": 68.35,
+          "close": 68.35,
+          "volume": 351,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 68.4,
+          "high": 68.4,
+          "low": 68.35,
+          "close": 68.4,
+          "volume": 1529,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 68.4,
+          "high": 68.4,
+          "low": 68.35,
+          "close": 68.35,
+          "volume": 1900,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 68.35,
+          "high": 68.35,
+          "low": 68.35,
+          "close": 68.35,
           "volume": 0,
-          "time_utc": "2026-12-31T10:07:07Z"
+          "time_utc": "2026-12-31T10:55:43Z"
         }
       ],
       "source": "yahoo_chart",
@@ -3164,13 +3804,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 69.0,
-        "stop": 68.97,
-        "risk_per_share": 0.03,
-        "reward_per_share": 0.09,
+        "entry": 68.35,
+        "stop": 67.93,
+        "risk_per_share": 0.42,
+        "reward_per_share": 1.26,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 69.09,
+        "target": 69.61,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 69.25,
@@ -3178,7 +3818,7 @@
         "or_midpoint_stop": 68.97,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:07:07Z"
+        "entry_time_utc": "2026-12-31T10:55:43Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -3187,11 +3827,11 @@
       "symbol": "4190",
       "yahoo_symbol": "4190.SR",
       "currency": "SAR",
-      "price": 14.72,
+      "price": 14.74,
       "prev_close": 14.77,
-      "change_percent": -0.34,
-      "volume": 564185,
-      "quote_time_utc": "2026-12-31T10:13:19Z",
+      "change_percent": -0.2,
+      "volume": 710910,
+      "quote_time_utc": "2026-12-31T10:56:40Z",
       "bars": [
         {
           "open": 14.77,
@@ -3499,19 +4139,91 @@
         },
         {
           "open": 14.72,
-          "high": 14.74,
+          "high": 14.75,
           "low": 14.72,
-          "close": 14.74,
-          "volume": 3955,
+          "close": 14.75,
+          "volume": 70639,
           "time_utc": "2026-12-31T10:10:00Z"
         },
         {
+          "open": 14.75,
+          "high": 14.76,
+          "low": 14.74,
+          "close": 14.75,
+          "volume": 5105,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 14.75,
+          "high": 14.76,
+          "low": 14.74,
+          "close": 14.76,
+          "volume": 14510,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 14.75,
+          "high": 14.77,
+          "low": 14.75,
+          "close": 14.75,
+          "volume": 29793,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 14.76,
+          "high": 14.76,
+          "low": 14.72,
+          "close": 14.73,
+          "volume": 39642,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
           "open": 14.72,
-          "high": 14.72,
+          "high": 14.74,
           "low": 14.72,
           "close": 14.72,
+          "volume": 16958,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 14.73,
+          "high": 14.73,
+          "low": 14.72,
+          "close": 14.73,
+          "volume": 1678,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 14.73,
+          "high": 14.73,
+          "low": 14.72,
+          "close": 14.73,
+          "volume": 2572,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 14.73,
+          "high": 14.74,
+          "low": 14.72,
+          "close": 14.74,
+          "volume": 10849,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 14.73,
+          "high": 14.74,
+          "low": 14.73,
+          "close": 14.74,
+          "volume": 795,
+          "time_utc": "2026-12-31T10:55:00Z"
+        },
+        {
+          "open": 14.74,
+          "high": 14.74,
+          "low": 14.74,
+          "close": 14.74,
           "volume": 0,
-          "time_utc": "2026-12-31T10:13:19Z"
+          "time_utc": "2026-12-31T10:56:40Z"
         }
       ],
       "source": "yahoo_chart",
@@ -3521,13 +4233,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 14.72,
-        "stop": 14.63,
+        "entry": 14.74,
+        "stop": 14.65,
         "risk_per_share": 0.09,
         "reward_per_share": 0.27,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 14.99,
+        "target": 15.01,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 14.83,
@@ -3535,7 +4247,7 @@
         "or_midpoint_stop": 14.79,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:13:19Z"
+        "entry_time_utc": "2026-12-31T10:56:40Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -3544,11 +4256,11 @@
       "symbol": "2082",
       "yahoo_symbol": "2082.SR",
       "currency": "SAR",
-      "price": 165.0,
+      "price": 164.4,
       "prev_close": 166.6,
-      "change_percent": -0.96,
-      "volume": 47597,
-      "quote_time_utc": "2026-12-31T10:13:03Z",
+      "change_percent": -1.32,
+      "volume": 71511,
+      "quote_time_utc": "2026-12-31T10:56:26Z",
       "bars": [
         {
           "open": 166.6,
@@ -3859,16 +4571,88 @@
           "high": 165.0,
           "low": 165.0,
           "close": 165.0,
-          "volume": 45,
+          "volume": 387,
           "time_utc": "2026-12-31T10:10:00Z"
+        },
+        {
+          "open": 164.9,
+          "high": 165.2,
+          "low": 164.9,
+          "close": 165.0,
+          "volume": 2275,
+          "time_utc": "2026-12-31T10:15:00Z"
         },
         {
           "open": 165.0,
           "high": 165.0,
-          "low": 165.0,
-          "close": 165.0,
+          "low": 164.8,
+          "close": 164.9,
+          "volume": 1897,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 164.8,
+          "high": 164.8,
+          "low": 164.6,
+          "close": 164.8,
+          "volume": 3802,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 164.8,
+          "high": 164.9,
+          "low": 164.4,
+          "close": 164.5,
+          "volume": 3106,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 164.5,
+          "high": 164.5,
+          "low": 164.2,
+          "close": 164.2,
+          "volume": 1482,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 164.2,
+          "high": 164.8,
+          "low": 164.2,
+          "close": 164.7,
+          "volume": 4359,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 164.6,
+          "high": 164.6,
+          "low": 164.3,
+          "close": 164.4,
+          "volume": 3004,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 164.4,
+          "high": 164.7,
+          "low": 164.4,
+          "close": 164.5,
+          "volume": 3536,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 164.4,
+          "high": 164.4,
+          "low": 164.4,
+          "close": 164.4,
+          "volume": 451,
+          "time_utc": "2026-12-31T10:55:00Z"
+        },
+        {
+          "open": 164.4,
+          "high": 164.4,
+          "low": 164.4,
+          "close": 164.4,
           "volume": 0,
-          "time_utc": "2026-12-31T10:13:03Z"
+          "time_utc": "2026-12-31T10:56:26Z"
         }
       ],
       "source": "yahoo_chart",
@@ -3878,13 +4662,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 165.0,
-        "stop": 164.01,
+        "entry": 164.4,
+        "stop": 163.41,
         "risk_per_share": 0.99,
         "reward_per_share": 2.97,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 167.97,
+        "target": 167.37,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 167.0,
@@ -3892,7 +4676,7 @@
         "or_midpoint_stop": 166.55,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:13:03Z"
+        "entry_time_utc": "2026-12-31T10:56:26Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -3901,11 +4685,11 @@
       "symbol": "5110",
       "yahoo_symbol": "5110.SR",
       "currency": "SAR",
-      "price": 15.72,
+      "price": 15.7,
       "prev_close": 15.93,
-      "change_percent": -1.32,
-      "volume": 169692,
-      "quote_time_utc": "2026-12-31T10:12:19Z",
+      "change_percent": -1.44,
+      "volume": 185353,
+      "quote_time_utc": "2026-12-31T10:55:44Z",
       "bars": [
         {
           "open": 15.9,
@@ -4214,10 +4998,82 @@
         {
           "open": 15.72,
           "high": 15.72,
+          "low": 15.7,
+          "close": 15.71,
+          "volume": 1950,
+          "time_utc": "2026-12-31T10:10:00Z"
+        },
+        {
+          "open": 15.72,
+          "high": 15.72,
+          "low": 15.71,
+          "close": 15.71,
+          "volume": 633,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 15.72,
+          "high": 15.72,
+          "low": 15.71,
+          "close": 15.72,
+          "volume": 637,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 15.72,
+          "high": 15.73,
           "low": 15.72,
           "close": 15.72,
+          "volume": 4957,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 15.72,
+          "high": 15.72,
+          "low": 15.7,
+          "close": 15.71,
+          "volume": 4371,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 15.7,
+          "high": 15.71,
+          "low": 15.7,
+          "close": 15.7,
+          "volume": 2139,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 15.71,
+          "high": 15.71,
+          "low": 15.7,
+          "close": 15.71,
+          "volume": 122,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 15.71,
+          "high": 15.71,
+          "low": 15.71,
+          "close": 15.71,
+          "volume": 285,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 15.71,
+          "high": 15.71,
+          "low": 15.7,
+          "close": 15.71,
+          "volume": 257,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 15.7,
+          "high": 15.7,
+          "low": 15.7,
+          "close": 15.7,
           "volume": 0,
-          "time_utc": "2026-12-31T10:12:19Z"
+          "time_utc": "2026-12-31T10:55:44Z"
         }
       ],
       "source": "yahoo_chart",
@@ -4227,13 +5083,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 15.72,
-        "stop": 15.62,
+        "entry": 15.7,
+        "stop": 15.6,
         "risk_per_share": 0.1,
         "reward_per_share": 0.3,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 16.02,
+        "target": 16.0,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 15.91,
@@ -4241,7 +5097,7 @@
         "or_midpoint_stop": 15.85,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:12:19Z"
+        "entry_time_utc": "2026-12-31T10:55:44Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -4250,11 +5106,11 @@
       "symbol": "1010",
       "yahoo_symbol": "1010.SR",
       "currency": "SAR",
-      "price": 19.83,
+      "price": 19.8,
       "prev_close": 19.9,
-      "change_percent": -0.35,
-      "volume": 356762,
-      "quote_time_utc": "2026-12-31T10:13:20Z",
+      "change_percent": -0.5,
+      "volume": 413025,
+      "quote_time_utc": "2026-12-31T10:56:40Z",
       "bars": [
         {
           "open": 19.91,
@@ -4564,17 +5420,89 @@
           "open": 19.82,
           "high": 19.85,
           "low": 19.82,
-          "close": 19.83,
-          "volume": 4564,
+          "close": 19.85,
+          "volume": 5109,
           "time_utc": "2026-12-31T10:10:00Z"
         },
         {
           "open": 19.83,
-          "high": 19.83,
+          "high": 19.87,
           "low": 19.83,
-          "close": 19.83,
+          "close": 19.85,
+          "volume": 8246,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 19.82,
+          "high": 19.85,
+          "low": 19.82,
+          "close": 19.82,
+          "volume": 2547,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 19.82,
+          "high": 19.83,
+          "low": 19.81,
+          "close": 19.82,
+          "volume": 2802,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 19.82,
+          "high": 19.82,
+          "low": 19.8,
+          "close": 19.81,
+          "volume": 17198,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 19.81,
+          "high": 19.82,
+          "low": 19.81,
+          "close": 19.81,
+          "volume": 2918,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 19.8,
+          "high": 19.81,
+          "low": 19.79,
+          "close": 19.81,
+          "volume": 15646,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 19.81,
+          "high": 19.82,
+          "low": 19.81,
+          "close": 19.81,
+          "volume": 1371,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 19.81,
+          "high": 19.82,
+          "low": 19.79,
+          "close": 19.79,
+          "volume": 2031,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 19.81,
+          "high": 19.81,
+          "low": 19.79,
+          "close": 19.79,
+          "volume": 2777,
+          "time_utc": "2026-12-31T10:55:00Z"
+        },
+        {
+          "open": 19.8,
+          "high": 19.8,
+          "low": 19.8,
+          "close": 19.8,
           "volume": 0,
-          "time_utc": "2026-12-31T10:13:20Z"
+          "time_utc": "2026-12-31T10:56:40Z"
         }
       ],
       "source": "yahoo_chart",
@@ -4584,13 +5512,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 19.83,
-        "stop": 19.71,
+        "entry": 19.8,
+        "stop": 19.68,
         "risk_per_share": 0.12,
         "reward_per_share": 0.36,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 20.19,
+        "target": 20.16,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 19.93,
@@ -4598,7 +5526,7 @@
         "or_midpoint_stop": 19.86,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:13:20Z"
+        "entry_time_utc": "2026-12-31T10:56:40Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -4607,11 +5535,11 @@
       "symbol": "1060",
       "yahoo_symbol": "1060.SR",
       "currency": "SAR",
-      "price": 31.48,
+      "price": 31.42,
       "prev_close": 31.72,
-      "change_percent": -0.76,
-      "volume": 165601,
-      "quote_time_utc": "2026-12-31T10:13:20Z",
+      "change_percent": -0.95,
+      "volume": 270859,
+      "quote_time_utc": "2026-12-31T10:56:40Z",
       "bars": [
         {
           "open": 31.72,
@@ -4922,16 +5850,88 @@
           "high": 31.52,
           "low": 31.48,
           "close": 31.48,
-          "volume": 1086,
+          "volume": 1952,
           "time_utc": "2026-12-31T10:10:00Z"
+        },
+        {
+          "open": 31.52,
+          "high": 31.52,
+          "low": 31.44,
+          "close": 31.48,
+          "volume": 6881,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 31.46,
+          "high": 31.52,
+          "low": 31.46,
+          "close": 31.46,
+          "volume": 9351,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 31.46,
+          "high": 31.5,
+          "low": 31.46,
+          "close": 31.46,
+          "volume": 728,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 31.46,
+          "high": 31.46,
+          "low": 31.44,
+          "close": 31.44,
+          "volume": 3250,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 31.44,
+          "high": 31.48,
+          "low": 31.44,
+          "close": 31.48,
+          "volume": 1517,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 31.46,
+          "high": 31.48,
+          "low": 31.46,
+          "close": 31.46,
+          "volume": 6200,
+          "time_utc": "2026-12-31T10:40:00Z"
         },
         {
           "open": 31.48,
           "high": 31.48,
-          "low": 31.48,
-          "close": 31.48,
+          "low": 31.42,
+          "close": 31.42,
+          "volume": 49098,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 31.4,
+          "high": 31.44,
+          "low": 31.4,
+          "close": 31.44,
+          "volume": 23221,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 31.44,
+          "high": 31.44,
+          "low": 31.42,
+          "close": 31.42,
+          "volume": 1315,
+          "time_utc": "2026-12-31T10:55:00Z"
+        },
+        {
+          "open": 31.42,
+          "high": 31.42,
+          "low": 31.42,
+          "close": 31.42,
           "volume": 0,
-          "time_utc": "2026-12-31T10:13:20Z"
+          "time_utc": "2026-12-31T10:56:40Z"
         }
       ],
       "source": "yahoo_chart",
@@ -4941,13 +5941,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 31.48,
-        "stop": 31.29,
+        "entry": 31.42,
+        "stop": 31.23,
         "risk_per_share": 0.19,
         "reward_per_share": 0.57,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 32.05,
+        "target": 31.99,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 31.72,
@@ -4955,7 +5955,7 @@
         "or_midpoint_stop": 31.61,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:13:20Z"
+        "entry_time_utc": "2026-12-31T10:56:40Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -4964,11 +5964,11 @@
       "symbol": "1150",
       "yahoo_symbol": "1150.SR",
       "currency": "SAR",
-      "price": 20.57,
+      "price": 20.56,
       "prev_close": 20.55,
-      "change_percent": 0.1,
-      "volume": 1044211,
-      "quote_time_utc": "2026-12-31T10:13:20Z",
+      "change_percent": 0.05,
+      "volume": 1360954,
+      "quote_time_utc": "2026-12-31T10:56:40Z",
       "bars": [
         {
           "open": 20.57,
@@ -5279,16 +6279,88 @@
           "high": 20.58,
           "low": 20.57,
           "close": 20.57,
-          "volume": 14285,
+          "volume": 15411,
           "time_utc": "2026-12-31T10:10:00Z"
         },
         {
           "open": 20.57,
-          "high": 20.57,
+          "high": 20.58,
+          "low": 20.55,
+          "close": 20.58,
+          "volume": 82995,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 20.58,
+          "high": 20.6,
+          "low": 20.56,
+          "close": 20.56,
+          "volume": 39756,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 20.55,
+          "high": 20.6,
+          "low": 20.55,
+          "close": 20.58,
+          "volume": 32800,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 20.57,
+          "high": 20.58,
+          "low": 20.53,
+          "close": 20.56,
+          "volume": 31770,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 20.56,
+          "high": 20.59,
+          "low": 20.53,
+          "close": 20.57,
+          "volume": 84509,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 20.55,
+          "high": 20.59,
+          "low": 20.55,
+          "close": 20.59,
+          "volume": 8917,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 20.58,
+          "high": 20.59,
+          "low": 20.55,
+          "close": 20.58,
+          "volume": 25278,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 20.57,
+          "high": 20.58,
           "low": 20.57,
           "close": 20.57,
+          "volume": 5279,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 20.58,
+          "high": 20.58,
+          "low": 20.57,
+          "close": 20.57,
+          "volume": 2025,
+          "time_utc": "2026-12-31T10:55:00Z"
+        },
+        {
+          "open": 20.56,
+          "high": 20.56,
+          "low": 20.56,
+          "close": 20.56,
           "volume": 0,
-          "time_utc": "2026-12-31T10:13:20Z"
+          "time_utc": "2026-12-31T10:56:40Z"
         }
       ],
       "source": "yahoo_chart",
@@ -5298,13 +6370,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 20.57,
-        "stop": 20.44,
+        "entry": 20.56,
+        "stop": 20.43,
         "risk_per_share": 0.13,
         "reward_per_share": 0.39,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 20.96,
+        "target": 20.95,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 20.62,
@@ -5312,7 +6384,7 @@
         "or_midpoint_stop": 20.59,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:13:20Z"
+        "entry_time_utc": "2026-12-31T10:56:40Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -5321,11 +6393,11 @@
       "symbol": "2280",
       "yahoo_symbol": "2280.SR",
       "currency": "SAR",
-      "price": 39.82,
+      "price": 39.78,
       "prev_close": 40.12,
-      "change_percent": -0.75,
-      "volume": 178221,
-      "quote_time_utc": "2026-12-31T10:12:05Z",
+      "change_percent": -0.85,
+      "volume": 215309,
+      "quote_time_utc": "2026-12-31T10:56:33Z",
       "bars": [
         {
           "open": 40.0,
@@ -5634,18 +6706,90 @@
         {
           "open": 39.88,
           "high": 39.88,
-          "low": 39.84,
-          "close": 39.86,
-          "volume": 5062,
+          "low": 39.82,
+          "close": 39.82,
+          "volume": 5265,
           "time_utc": "2026-12-31T10:10:00Z"
         },
         {
           "open": 39.82,
-          "high": 39.82,
+          "high": 39.84,
           "low": 39.82,
+          "close": 39.84,
+          "volume": 1999,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 39.84,
+          "high": 40.0,
+          "low": 39.8,
+          "close": 39.88,
+          "volume": 17111,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 39.88,
+          "high": 39.9,
+          "low": 39.86,
+          "close": 39.9,
+          "volume": 372,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 39.9,
+          "high": 39.9,
+          "low": 39.78,
+          "close": 39.78,
+          "volume": 6917,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 39.78,
+          "high": 39.8,
+          "low": 39.76,
+          "close": 39.8,
+          "volume": 3612,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 39.8,
+          "high": 39.8,
+          "low": 39.78,
+          "close": 39.8,
+          "volume": 1327,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 39.8,
+          "high": 39.8,
+          "low": 39.8,
+          "close": 39.8,
+          "volume": 1176,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 39.8,
+          "high": 39.82,
+          "low": 39.8,
           "close": 39.82,
+          "volume": 1448,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 39.8,
+          "high": 39.8,
+          "low": 39.8,
+          "close": 39.8,
+          "volume": 2417,
+          "time_utc": "2026-12-31T10:55:00Z"
+        },
+        {
+          "open": 39.78,
+          "high": 39.78,
+          "low": 39.78,
+          "close": 39.78,
           "volume": 0,
-          "time_utc": "2026-12-31T10:12:05Z"
+          "time_utc": "2026-12-31T10:56:33Z"
         }
       ],
       "source": "yahoo_chart",
@@ -5655,13 +6799,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 39.82,
-        "stop": 39.58,
+        "entry": 39.78,
+        "stop": 39.54,
         "risk_per_share": 0.24,
         "reward_per_share": 0.72,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 40.54,
+        "target": 40.5,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 40.12,
@@ -5669,7 +6813,7 @@
         "or_midpoint_stop": 40.05,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:12:05Z"
+        "entry_time_utc": "2026-12-31T10:56:33Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -5681,8 +6825,8 @@
       "price": 107.9,
       "prev_close": 108.4,
       "change_percent": -0.46,
-      "volume": 43291,
-      "quote_time_utc": "2026-12-31T10:13:20Z",
+      "volume": 46374,
+      "quote_time_utc": "2026-12-31T10:56:40Z",
       "bars": [
         {
           "open": 107.8,
@@ -5992,9 +7136,81 @@
           "open": 107.8,
           "high": 107.9,
           "low": 107.7,
-          "close": 107.7,
-          "volume": 108,
+          "close": 107.9,
+          "volume": 165,
           "time_utc": "2026-12-31T10:10:00Z"
+        },
+        {
+          "open": 107.8,
+          "high": 107.8,
+          "low": 107.7,
+          "close": 107.8,
+          "volume": 176,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 107.8,
+          "high": 108.0,
+          "low": 107.7,
+          "close": 108.0,
+          "volume": 1354,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 107.9,
+          "high": 108.1,
+          "low": 107.9,
+          "close": 107.9,
+          "volume": 161,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 108.1,
+          "high": 108.1,
+          "low": 107.8,
+          "close": 107.9,
+          "volume": 420,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 107.9,
+          "high": 107.9,
+          "low": 107.7,
+          "close": 107.7,
+          "volume": 166,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 107.9,
+          "high": 107.9,
+          "low": 107.7,
+          "close": 107.9,
+          "volume": 216,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 107.8,
+          "high": 107.9,
+          "low": 107.7,
+          "close": 107.8,
+          "volume": 183,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 107.8,
+          "high": 107.9,
+          "low": 107.7,
+          "close": 107.9,
+          "volume": 179,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 107.9,
+          "high": 107.9,
+          "low": 107.7,
+          "close": 107.9,
+          "volume": 154,
+          "time_utc": "2026-12-31T10:55:00Z"
         },
         {
           "open": 107.9,
@@ -6002,7 +7218,7 @@
           "low": 107.9,
           "close": 107.9,
           "volume": 0,
-          "time_utc": "2026-12-31T10:13:20Z"
+          "time_utc": "2026-12-31T10:56:40Z"
         }
       ],
       "source": "yahoo_chart",
@@ -6026,7 +7242,7 @@
         "or_midpoint_stop": 108.3,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:13:20Z"
+        "entry_time_utc": "2026-12-31T10:56:40Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -6035,11 +7251,11 @@
       "symbol": "6010",
       "yahoo_symbol": "6010.SR",
       "currency": "SAR",
-      "price": 11.05,
+      "price": 11.06,
       "prev_close": 11.05,
-      "change_percent": 0.0,
-      "volume": 469112,
-      "quote_time_utc": "2026-12-31T10:12:43Z",
+      "change_percent": 0.09,
+      "volume": 523714,
+      "quote_time_utc": "2026-12-31T10:56:20Z",
       "bars": [
         {
           "open": 11.03,
@@ -6349,17 +7565,81 @@
           "open": 11.05,
           "high": 11.06,
           "low": 11.05,
-          "close": 11.06,
-          "volume": 351,
+          "close": 11.05,
+          "volume": 2001,
           "time_utc": "2026-12-31T10:10:00Z"
         },
         {
           "open": 11.05,
-          "high": 11.05,
+          "high": 11.07,
           "low": 11.05,
           "close": 11.05,
+          "volume": 5924,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 11.06,
+          "high": 11.08,
+          "low": 11.06,
+          "close": 11.06,
+          "volume": 7371,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 11.07,
+          "high": 11.09,
+          "low": 11.07,
+          "close": 11.09,
+          "volume": 16624,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 11.09,
+          "high": 11.09,
+          "low": 11.06,
+          "close": 11.08,
+          "volume": 9202,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 11.07,
+          "high": 11.09,
+          "low": 11.06,
+          "close": 11.09,
+          "volume": 5508,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 11.08,
+          "high": 11.08,
+          "low": 11.08,
+          "close": 11.08,
+          "volume": 2005,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 11.06,
+          "high": 11.06,
+          "low": 11.04,
+          "close": 11.04,
+          "volume": 2383,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 11.04,
+          "high": 11.04,
+          "low": 11.03,
+          "close": 11.04,
+          "volume": 5385,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 11.06,
+          "high": 11.06,
+          "low": 11.06,
+          "close": 11.06,
           "volume": 0,
-          "time_utc": "2026-12-31T10:12:43Z"
+          "time_utc": "2026-12-31T10:56:20Z"
         }
       ],
       "source": "yahoo_chart",
@@ -6369,13 +7649,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 11.05,
-        "stop": 10.97,
+        "entry": 11.06,
+        "stop": 10.98,
         "risk_per_share": 0.08,
         "reward_per_share": 0.24,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 11.29,
+        "target": 11.3,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 11.09,
@@ -6383,7 +7663,7 @@
         "or_midpoint_stop": 11.06,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:12:43Z"
+        "entry_time_utc": "2026-12-31T10:56:20Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -6392,11 +7672,11 @@
       "symbol": "2380",
       "yahoo_symbol": "2380.SR",
       "currency": "SAR",
-      "price": 12.45,
+      "price": 12.42,
       "prev_close": 12.48,
-      "change_percent": -0.24,
-      "volume": 603865,
-      "quote_time_utc": "2026-12-31T10:13:31Z",
+      "change_percent": -0.48,
+      "volume": 730197,
+      "quote_time_utc": "2026-12-31T10:52:17Z",
       "bars": [
         {
           "open": 12.52,
@@ -6704,19 +7984,83 @@
         },
         {
           "open": 12.42,
-          "high": 12.44,
+          "high": 12.46,
           "low": 12.42,
-          "close": 12.44,
-          "volume": 3502,
+          "close": 12.46,
+          "volume": 8415,
           "time_utc": "2026-12-31T10:10:00Z"
         },
         {
           "open": 12.45,
-          "high": 12.45,
+          "high": 12.48,
           "low": 12.45,
-          "close": 12.45,
+          "close": 12.47,
+          "volume": 29988,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 12.46,
+          "high": 12.47,
+          "low": 12.46,
+          "close": 12.46,
+          "volume": 1802,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 12.46,
+          "high": 12.48,
+          "low": 12.42,
+          "close": 12.43,
+          "volume": 35127,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 12.44,
+          "high": 12.44,
+          "low": 12.43,
+          "close": 12.43,
+          "volume": 8211,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 12.44,
+          "high": 12.45,
+          "low": 12.42,
+          "close": 12.43,
+          "volume": 24679,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 12.44,
+          "high": 12.44,
+          "low": 12.43,
+          "close": 12.43,
+          "volume": 13552,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 12.43,
+          "high": 12.43,
+          "low": 12.43,
+          "close": 12.43,
+          "volume": 1541,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 12.43,
+          "high": 12.43,
+          "low": 12.43,
+          "close": 12.43,
+          "volume": 6474,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 12.42,
+          "high": 12.42,
+          "low": 12.42,
+          "close": 12.42,
           "volume": 0,
-          "time_utc": "2026-12-31T10:13:31Z"
+          "time_utc": "2026-12-31T10:52:17Z"
         }
       ],
       "source": "yahoo_chart",
@@ -6726,13 +8070,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 12.45,
-        "stop": 12.37,
+        "entry": 12.42,
+        "stop": 12.34,
         "risk_per_share": 0.08,
         "reward_per_share": 0.24,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 12.69,
+        "target": 12.66,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 12.53,
@@ -6740,7 +8084,7 @@
         "or_midpoint_stop": 12.48,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:13:31Z"
+        "entry_time_utc": "2026-12-31T10:52:17Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -6749,11 +8093,11 @@
       "symbol": "1830",
       "yahoo_symbol": "1830.SR",
       "currency": "SAR",
-      "price": 74.7,
+      "price": 74.6,
       "prev_close": 74.65,
-      "change_percent": 0.07,
-      "volume": 35021,
-      "quote_time_utc": "2026-12-31T10:12:12Z",
+      "change_percent": -0.07,
+      "volume": 39152,
+      "quote_time_utc": "2026-12-31T10:52:53Z",
       "bars": [
         {
           "open": 75.8,
@@ -7038,10 +8382,74 @@
         {
           "open": 74.7,
           "high": 74.7,
-          "low": 74.7,
-          "close": 74.7,
+          "low": 74.6,
+          "close": 74.6,
+          "volume": 154,
+          "time_utc": "2026-12-31T10:10:00Z"
+        },
+        {
+          "open": 74.6,
+          "high": 74.6,
+          "low": 74.55,
+          "close": 74.55,
+          "volume": 120,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 74.55,
+          "high": 74.75,
+          "low": 74.55,
+          "close": 74.75,
+          "volume": 577,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 74.65,
+          "high": 74.65,
+          "low": 74.55,
+          "close": 74.55,
+          "volume": 691,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 74.55,
+          "high": 74.55,
+          "low": 74.55,
+          "close": 74.55,
+          "volume": 186,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 74.55,
+          "high": 74.55,
+          "low": 74.55,
+          "close": 74.55,
+          "volume": 893,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 74.55,
+          "high": 74.65,
+          "low": 74.55,
+          "close": 74.65,
+          "volume": 1372,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 74.65,
+          "high": 74.7,
+          "low": 74.65,
+          "close": 74.65,
+          "volume": 167,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 74.6,
+          "high": 74.6,
+          "low": 74.6,
+          "close": 74.6,
           "volume": 0,
-          "time_utc": "2026-12-31T10:12:12Z"
+          "time_utc": "2026-12-31T10:52:53Z"
         }
       ],
       "source": "yahoo_chart",
@@ -7051,13 +8459,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 74.7,
-        "stop": 74.25,
+        "entry": 74.6,
+        "stop": 74.15,
         "risk_per_share": 0.45,
         "reward_per_share": 1.35,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 76.05,
+        "target": 75.95,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 75.8,
@@ -7065,7 +8473,7 @@
         "or_midpoint_stop": 75.42,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:12:12Z"
+        "entry_time_utc": "2026-12-31T10:52:53Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -7077,8 +8485,8 @@
       "price": 35.8,
       "prev_close": 35.8,
       "change_percent": 0.0,
-      "volume": 834140,
-      "quote_time_utc": "2026-12-31T10:13:30Z",
+      "volume": 940578,
+      "quote_time_utc": "2026-12-31T10:56:40Z",
       "bars": [
         {
           "open": 35.9,
@@ -7387,10 +8795,82 @@
         {
           "open": 35.8,
           "high": 35.8,
+          "low": 35.76,
+          "close": 35.8,
+          "volume": 10093,
+          "time_utc": "2026-12-31T10:10:00Z"
+        },
+        {
+          "open": 35.8,
+          "high": 35.82,
+          "low": 35.76,
+          "close": 35.8,
+          "volume": 12961,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 35.82,
+          "high": 35.82,
+          "low": 35.78,
+          "close": 35.82,
+          "volume": 18409,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 35.8,
+          "high": 35.82,
+          "low": 35.74,
+          "close": 35.78,
+          "volume": 10060,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 35.78,
+          "high": 35.8,
+          "low": 35.78,
+          "close": 35.8,
+          "volume": 4637,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 35.8,
+          "high": 35.8,
+          "low": 35.76,
+          "close": 35.78,
+          "volume": 6041,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 35.8,
+          "high": 35.8,
           "low": 35.78,
           "close": 35.78,
-          "volume": 4855,
-          "time_utc": "2026-12-31T10:10:00Z"
+          "volume": 7082,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 35.78,
+          "high": 35.82,
+          "low": 35.76,
+          "close": 35.78,
+          "volume": 10373,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 35.78,
+          "high": 35.86,
+          "low": 35.78,
+          "close": 35.82,
+          "volume": 29755,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 35.8,
+          "high": 35.82,
+          "low": 35.8,
+          "close": 35.8,
+          "volume": 2867,
+          "time_utc": "2026-12-31T10:55:00Z"
         },
         {
           "open": 35.8,
@@ -7398,7 +8878,7 @@
           "low": 35.8,
           "close": 35.8,
           "volume": 0,
-          "time_utc": "2026-12-31T10:13:30Z"
+          "time_utc": "2026-12-31T10:56:40Z"
         }
       ],
       "source": "yahoo_chart",
@@ -7422,7 +8902,7 @@
         "or_midpoint_stop": 35.83,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:13:30Z"
+        "entry_time_utc": "2026-12-31T10:56:40Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -7431,11 +8911,11 @@
       "symbol": "2050",
       "yahoo_symbol": "2050.SR",
       "currency": "SAR",
-      "price": 20.62,
+      "price": 20.65,
       "prev_close": 20.94,
-      "change_percent": -1.53,
-      "volume": 133000,
-      "quote_time_utc": "2026-12-31T10:13:20Z",
+      "change_percent": -1.38,
+      "volume": 158791,
+      "quote_time_utc": "2026-12-31T10:56:40Z",
       "bars": [
         {
           "open": 20.94,
@@ -7746,16 +9226,88 @@
           "high": 20.62,
           "low": 20.62,
           "close": 20.62,
-          "volume": 31,
+          "volume": 370,
           "time_utc": "2026-12-31T10:10:00Z"
         },
         {
           "open": 20.62,
-          "high": 20.62,
+          "high": 20.64,
+          "low": 20.62,
+          "close": 20.63,
+          "volume": 535,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 20.63,
+          "high": 20.64,
           "low": 20.62,
           "close": 20.62,
+          "volume": 1728,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 20.62,
+          "high": 20.66,
+          "low": 20.62,
+          "close": 20.65,
+          "volume": 1574,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 20.65,
+          "high": 20.66,
+          "low": 20.65,
+          "close": 20.66,
+          "volume": 669,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 20.65,
+          "high": 20.74,
+          "low": 20.65,
+          "close": 20.67,
+          "volume": 14929,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 20.66,
+          "high": 20.67,
+          "low": 20.65,
+          "close": 20.65,
+          "volume": 3430,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 20.64,
+          "high": 20.65,
+          "low": 20.63,
+          "close": 20.65,
+          "volume": 2446,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 20.65,
+          "high": 20.65,
+          "low": 20.65,
+          "close": 20.65,
+          "volume": 70,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 20.65,
+          "high": 20.65,
+          "low": 20.65,
+          "close": 20.65,
+          "volume": 65,
+          "time_utc": "2026-12-31T10:55:00Z"
+        },
+        {
+          "open": 20.65,
+          "high": 20.65,
+          "low": 20.65,
+          "close": 20.65,
           "volume": 0,
-          "time_utc": "2026-12-31T10:13:20Z"
+          "time_utc": "2026-12-31T10:56:40Z"
         }
       ],
       "source": "yahoo_chart",
@@ -7765,13 +9317,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 20.62,
-        "stop": 20.49,
+        "entry": 20.65,
+        "stop": 20.52,
         "risk_per_share": 0.13,
         "reward_per_share": 0.39,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 21.01,
+        "target": 21.04,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 20.94,
@@ -7779,7 +9331,7 @@
         "or_midpoint_stop": 20.85,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:13:20Z"
+        "entry_time_utc": "2026-12-31T10:56:40Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -7791,8 +9343,8 @@
       "price": 16.1,
       "prev_close": 16.5,
       "change_percent": -2.42,
-      "volume": 205006,
-      "quote_time_utc": "2026-12-31T10:11:14Z",
+      "volume": 209768,
+      "quote_time_utc": "2026-12-31T10:52:12Z",
       "bars": [
         {
           "open": 16.66,
@@ -8103,8 +9655,64 @@
           "high": 16.1,
           "low": 16.1,
           "close": 16.1,
+          "volume": 65,
+          "time_utc": "2026-12-31T10:10:00Z"
+        },
+        {
+          "open": 16.11,
+          "high": 16.12,
+          "low": 16.11,
+          "close": 16.12,
+          "volume": 1272,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 16.11,
+          "high": 16.14,
+          "low": 16.11,
+          "close": 16.14,
+          "volume": 134,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 16.14,
+          "high": 16.14,
+          "low": 16.13,
+          "close": 16.13,
+          "volume": 21,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 16.11,
+          "high": 16.12,
+          "low": 16.1,
+          "close": 16.1,
+          "volume": 1289,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 16.1,
+          "high": 16.11,
+          "low": 16.09,
+          "close": 16.11,
+          "volume": 1978,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 16.1,
+          "high": 16.1,
+          "low": 16.1,
+          "close": 16.1,
+          "volume": 5,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 16.1,
+          "high": 16.1,
+          "low": 16.1,
+          "close": 16.1,
           "volume": 0,
-          "time_utc": "2026-12-31T10:11:14Z"
+          "time_utc": "2026-12-31T10:52:12Z"
         }
       ],
       "source": "yahoo_chart",
@@ -8128,7 +9736,7 @@
         "or_midpoint_stop": 16.61,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:11:14Z"
+        "entry_time_utc": "2026-12-31T10:52:12Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
@@ -8137,11 +9745,11 @@
       "symbol": "2320",
       "yahoo_symbol": "2320.SR",
       "currency": "SAR",
-      "price": 47.28,
+      "price": 47.26,
       "prev_close": 47.86,
-      "change_percent": -1.21,
-      "volume": 89127,
-      "quote_time_utc": "2026-12-31T10:12:35Z",
+      "change_percent": -1.25,
+      "volume": 101406,
+      "quote_time_utc": "2026-12-31T10:55:03Z",
       "bars": [
         {
           "open": 47.78,
@@ -8448,12 +10056,84 @@
           "time_utc": "2026-12-31T10:05:00Z"
         },
         {
+          "open": 47.22,
+          "high": 47.28,
+          "low": 47.22,
+          "close": 47.28,
+          "volume": 29,
+          "time_utc": "2026-12-31T10:10:00Z"
+        },
+        {
           "open": 47.28,
           "high": 47.28,
-          "low": 47.28,
+          "low": 47.2,
+          "close": 47.2,
+          "volume": 525,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 47.24,
+          "high": 47.26,
+          "low": 47.24,
+          "close": 47.26,
+          "volume": 174,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 47.26,
+          "high": 47.32,
+          "low": 47.26,
           "close": 47.28,
+          "volume": 1467,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 47.24,
+          "high": 47.24,
+          "low": 47.2,
+          "close": 47.22,
+          "volume": 3068,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 47.22,
+          "high": 47.22,
+          "low": 47.2,
+          "close": 47.22,
+          "volume": 188,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 47.24,
+          "high": 47.24,
+          "low": 47.24,
+          "close": 47.24,
+          "volume": 2515,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 47.24,
+          "high": 47.24,
+          "low": 47.2,
+          "close": 47.24,
+          "volume": 2201,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 47.24,
+          "high": 47.26,
+          "low": 47.2,
+          "close": 47.26,
+          "volume": 1689,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 47.26,
+          "high": 47.26,
+          "low": 47.26,
+          "close": 47.26,
           "volume": 0,
-          "time_utc": "2026-12-31T10:12:35Z"
+          "time_utc": "2026-12-31T10:55:03Z"
         }
       ],
       "source": "yahoo_chart",
@@ -8463,13 +10143,13 @@
         "status": "eligible",
         "reason": "opening-range midpoint exit plan",
         "mode": "full_day_target",
-        "entry": 47.28,
-        "stop": 46.99,
+        "entry": 47.26,
+        "stop": 46.97,
         "risk_per_share": 0.29,
         "reward_per_share": 0.87,
         "r_multiple": 3.0,
         "reward_to_risk": 3.0,
-        "target": 48.15,
+        "target": 48.13,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "or_high": 48.1,
@@ -8477,7 +10157,7 @@
         "or_midpoint_stop": 47.89,
         "vol_ratio": 0.0,
         "execution_eligible": true,
-        "entry_time_utc": "2026-12-31T10:12:35Z"
+        "entry_time_utc": "2026-12-31T10:55:03Z"
       },
       "status": "eligible",
       "reason": "opening-range midpoint exit plan"
