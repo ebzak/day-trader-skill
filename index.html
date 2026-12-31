@@ -182,6 +182,13 @@
 
         <div class="form-row">
           <div>
+            <label for="maxSignalAgeMin">Signal freshness window (min)</label>
+            <input id="maxSignalAgeMin" type="number" value="30" min="1" max="720" step="1" inputmode="numeric" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div>
             <label for="entryPrice">Signal entry (bar close, not your fill)</label>
             <input id="entryPrice" type="number" step="0.01" readonly />
           </div>
@@ -225,7 +232,7 @@
           Check the quote timestamp and confirm prices with your broker before acting.
           When Tadawul is closed, the latest snapshot quote is treated as the last closing price.
         </p>
-        <p class="note">
+        <p id="planningRulesNote" class="note">
           Eligibility requires a valid plan with entry strictly above the opening-range high,
           signal age at or below 30 minutes, and quote age at or below 45 minutes, with
           same-session exit by 14:55 AST. The Tadawul session is normally Sunday-Thursday,
@@ -243,6 +250,8 @@
     const REFRESH_INTERVAL_MS = 60 * 1000;
     const MAX_LIVE_DATA_AGE_MS = 45 * 60 * 1000;
     const MAX_OPENING_PREV_AGE_MS = 18 * 60 * 60 * 1000;
+    const DEFAULT_SIGNAL_AGE_MINUTES = 30;
+    const SIGNAL_AGE_STORAGE_KEY = "tadawul_max_signal_age_minutes";
 
     const tickerEl = document.getElementById("ticker");
     const budgetEl = document.getElementById("budget");
@@ -251,6 +260,7 @@
     const maxPositionPctEl = document.getElementById("maxPositionPct");
     const cashBufferPctEl = document.getElementById("cashBufferPct");
     const minRewardRiskEl = document.getElementById("minRewardRisk");
+    const maxSignalAgeMinEl = document.getElementById("maxSignalAgeMin");
     const entryEl = document.getElementById("entryPrice");
     const stopEl = document.getElementById("stopPrice");
     const targetEl = document.getElementById("targetPrice");
@@ -268,6 +278,7 @@
     const orderValueEl = document.getElementById("orderValue");
     const eligibleStatusEl = document.getElementById("eligibleStatus");
     const eligibleListEl = document.getElementById("eligibleList");
+    const planningRulesNoteEl = document.getElementById("planningRulesNote");
 
     let quotesBySymbol = {};
     let quoteTimestamps = {};
@@ -284,6 +295,44 @@
       return typeof value !== "boolean" && value !== null && value !== "" && Number.isFinite(num)
         ? num
         : null;
+    }
+
+    function getMaxSignalAgeMinutes() {
+      const raw = Number(maxSignalAgeMinEl && maxSignalAgeMinEl.value);
+      if (Number.isFinite(raw) && raw >= 1 && raw <= 720) {
+        return Math.round(raw);
+      }
+      return DEFAULT_SIGNAL_AGE_MINUTES;
+    }
+
+    function syncSignalWindowUI() {
+      const maxMin = getMaxSignalAgeMinutes();
+      try {
+        localStorage.setItem(SIGNAL_AGE_STORAGE_KEY, String(maxMin));
+      } catch (_) {
+        // Ignore storage restrictions
+      }
+      if (planningRulesNoteEl) {
+        planningRulesNoteEl.textContent =
+          `Eligibility requires a valid plan with entry strictly above the opening-range high, ` +
+          `signal age at or below ${maxMin} minutes, and quote age at or below 45 minutes, with ` +
+          `same-session exit by 14:55 AST. The Tadawul session is normally Sunday-Thursday, ` +
+          `10:00-15:00 AST; new entries stop at 14:30 AST. This is informational, long-only ` +
+          `planning, not a recommendation or order. Stops are not guaranteed fills. Sizing excludes ` +
+          `fees, slippage, holidays, and broker restrictions.`;
+      }
+    }
+
+    function restoreSavedSignalWindow() {
+      try {
+        const saved = Number(localStorage.getItem(SIGNAL_AGE_STORAGE_KEY));
+        if (Number.isFinite(saved) && saved >= 1 && saved <= 720) {
+          maxSignalAgeMinEl.value = String(Math.round(saved));
+        }
+      } catch (_) {
+        // Ignore storage restrictions
+      }
+      syncSignalWindowUI();
     }
 
     function sar(value) {
@@ -343,7 +392,7 @@
     }
 
     function isLateSignal(plan) {
-      return Boolean(plan && plan.late_trigger) || signalAgeMinutes(plan) > 30;
+      return Boolean(plan && plan.late_trigger) || signalAgeMinutes(plan) > getMaxSignalAgeMinutes();
     }
 
     function resolveReason(quote, plan, fallback = "No reason provided in snapshot.") {
@@ -421,6 +470,7 @@
 
     function updateEligibleStocks(now = new Date()) {
       const phase = getSessionPhase(now);
+      const maxMin = getMaxSignalAgeMinutes();
       eligibleListEl.replaceChildren();
 
       if (phase === "closed") {
@@ -441,11 +491,11 @@
       });
 
       if (eligible.length === 0) {
-        eligibleStatusEl.textContent = "No stocks currently have entry above the opening-range high and within the 30-minute freshness rule.";
+        eligibleStatusEl.textContent = `No stocks currently have entry above the opening-range high and within the ${maxMin}-minute freshness rule.`;
         return;
       }
 
-      eligibleStatusEl.textContent = `${eligible.length} eligible stock${eligible.length === 1 ? "" : "s"} · entry above OR high · signal age at or below 30 minutes`;
+      eligibleStatusEl.textContent = `${eligible.length} eligible stock${eligible.length === 1 ? "" : "s"} · entry above OR high · signal age at or below ${maxMin} minutes`;
       for (const quote of eligible) {
         const button = document.createElement("button");
         button.type = "button";
@@ -539,6 +589,7 @@
       const plan = selected && selected.exit_plan;
       const reasonText = resolveReason(selected, plan, "Intraday plan unavailable.");
       const rangeInfo = getOpeningRange(plan);
+      const maxMin = getMaxSignalAgeMinutes();
       const entry = finiteOrNull(plan && plan.entry);
       const stop = finiteOrNull(plan && plan.stop);
       const target = finiteOrNull(plan && plan.target);
@@ -561,7 +612,7 @@
       }
 
       if (isLateSignal(plan)) {
-        return setInvalid(`BLOCK: Signal is ${signalAgeMinutes(plan)} minutes old. Exit levels use the signal close, not your actual fill.`);
+        return setInvalid(`BLOCK: Signal is ${signalAgeMinutes(plan)} minutes old (window: ${maxMin}m). Exit levels use the signal close, not your actual fill.`);
       }
 
       if ([entry, stop, target, budget, maxLoss, maxOrder, positionPct, cashPct, minRR]
@@ -609,6 +660,7 @@
       const plan = quote && quote.exit_plan;
       const reasonText = resolveReason(quote, plan, "No exit-plan result provided.");
       const rangeInfo = getOpeningRange(plan);
+      const maxMin = getMaxSignalAgeMinutes();
 
       if (!quote) {
         quoteStatusEl.textContent = "No Yahoo quote available for this ticker.";
@@ -664,7 +716,7 @@
         exitPlanStatusEl.className = late ? "result block" : "result pass";
         const rrVal = finiteOrNull(plan.reward_risk ?? plan.reward_to_risk);
         const rrText = rrVal !== null ? `${rrVal}:1` : `${((Number(plan.target) - Number(plan.entry)) / (Number(plan.entry) - Number(plan.stop))).toFixed(2)}:1`;
-        exitPlanDetailEl.textContent = `Reason: ${reasonText} · ${rangeSummary} · bar closed ${plan.entry_time_ast || plan.entry_time_utc || "—"} · signal age ${age} min · ${rrText} reward:risk · flat by ${plan.flat_by_ast || "14:55 AST"}.`;
+        exitPlanDetailEl.textContent = `Reason: ${reasonText} · ${rangeSummary} · bar closed ${plan.entry_time_ast || plan.entry_time_utc || "—"} · signal age ${age} min (limit ${maxMin}m) · ${rrText} reward:risk · flat by ${plan.flat_by_ast || "14:55 AST"}.`;
       } else {
         entryEl.value = "";
         stopEl.value = "";
@@ -768,7 +820,14 @@
       checkStatusEl.textContent = `Last checked ${formatTimestamp(checkedAt.toISOString())} · checks every 60 seconds`;
     }
 
+    restoreSavedSignalWindow();
+
     tickerEl.addEventListener("change", refreshSelectedQuote);
+    maxSignalAgeMinEl.addEventListener("input", () => {
+      syncSignalWindowUI();
+      updateEligibleStocks(new Date());
+      refreshSelectedQuote();
+    });
     [budgetEl, maxLossEl, maxOrderEl, maxPositionPctEl, cashBufferPctEl, minRewardRiskEl]
       .forEach((el) => el.addEventListener("input", updateSize));
 
