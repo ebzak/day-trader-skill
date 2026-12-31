@@ -136,7 +136,7 @@
     <div class="grid">
       <section class="card eligible-card" aria-labelledby="eligibleTitle">
         <h2 id="eligibleTitle">Eligible stocks</h2>
-        <div id="eligibleStatus" class="meta">Checking confirmed breakout &amp; eligible full-day plans…</div>
+        <div id="eligibleStatus" class="meta">Checking confirmed breakout signals above opening-range high…</div>
         <div id="eligibleList" class="eligible-list"></div>
       </section>
 
@@ -196,7 +196,7 @@
         </div>
 
         <div id="calcOutput" class="result" role="status" aria-live="polite">
-          A valid Yahoo quote and your account limits are required before sizing.
+          A valid Yahoo quote, entry above opening-range high, and your account limits are required before sizing.
         </div>
 
         <div class="metrics">
@@ -226,12 +226,12 @@
           When Tadawul is closed, the latest snapshot quote is treated as the last closing price.
         </p>
         <p class="note">
-          Exit plans support full-day R-multiple targets and 15-minute opening-range setups with
+          Eligibility requires a valid plan with entry strictly above the opening-range high,
+          signal age at or below 30 minutes, and quote age at or below 45 minutes, with
           same-session exit by 14:55 AST. The Tadawul session is normally Sunday-Thursday,
           10:00-15:00 AST; new entries stop at 14:30 AST. This is informational, long-only
-          planning, not a recommendation or order. Sizing allows signals up to 30 minutes old to
-          account for Yahoo quote delays. Stops are not guaranteed fills. Sizing excludes fees,
-          slippage, holidays, and broker restrictions.
+          planning, not a recommendation or order. Stops are not guaranteed fills. Sizing excludes
+          fees, slippage, holidays, and broker restrictions.
         </p>
       </section>
     </div>
@@ -383,10 +383,28 @@
           source: nested ? "opening_range" : "or_low/or_high"
         };
       }
+      if (high !== null) {
+        return {
+          low: null,
+          high,
+          midpoint: mid,
+          source: nested ? "opening_range.high" : "or_high"
+        };
+      }
       if (mid !== null) {
         return { low: null, high: null, midpoint: mid, source: "or_midpoint_stop" };
       }
       return null;
+    }
+
+    function isAboveOpeningRangeHigh(plan) {
+      if (!plan || typeof plan !== "object") return false;
+      const entry = finiteOrNull(plan.entry);
+      const rangeInfo = getOpeningRange(plan);
+      if (entry === null || entry <= 0 || !rangeInfo || rangeInfo.high === null) {
+        return false;
+      }
+      return entry > rangeInfo.high;
     }
 
     function hasActionablePlan(plan) {
@@ -396,7 +414,9 @@
       const entry = finiteOrNull(plan.entry);
       const stop = finiteOrNull(plan.stop);
       const target = finiteOrNull(plan.target);
-      return entry !== null && stop !== null && target !== null && entry > 0 && stop > 0 && target > entry && stop < entry;
+      if (entry === null || stop === null || target === null) return false;
+      if (entry <= 0 || stop <= 0 || target <= entry || stop >= entry) return false;
+      return isAboveOpeningRangeHigh(plan);
     }
 
     function updateEligibleStocks(now = new Date()) {
@@ -421,11 +441,11 @@
       });
 
       if (eligible.length === 0) {
-        eligibleStatusEl.textContent = "No stocks currently meet the confirmed-breakout / eligible plan and 30-minute freshness rules.";
+        eligibleStatusEl.textContent = "No stocks currently have entry above the opening-range high and within the 30-minute freshness rule.";
         return;
       }
 
-      eligibleStatusEl.textContent = `${eligible.length} eligible stock${eligible.length === 1 ? "" : "s"} · signal age at or below 30 minutes`;
+      eligibleStatusEl.textContent = `${eligible.length} eligible stock${eligible.length === 1 ? "" : "s"} · entry above OR high · signal age at or below 30 minutes`;
       for (const quote of eligible) {
         const button = document.createElement("button");
         button.type = "button";
@@ -497,7 +517,7 @@
             : "opening window · 15m range forming",
           blockMessage: stuckOnPriorClose
             ? "BLOCK: Opening window active; awaiting fresh intraday quote."
-            : "Opening range forms at 10:15 AST; exit plans require first 15m range and a valid trigger or eligible plan."
+            : "Opening range forms at 10:15 AST; eligibility requires entry strictly above the opening-range high."
         };
       }
 
@@ -518,6 +538,7 @@
       const state = selectedQuoteState;
       const plan = selected && selected.exit_plan;
       const reasonText = resolveReason(selected, plan, "Intraday plan unavailable.");
+      const rangeInfo = getOpeningRange(plan);
       const entry = finiteOrNull(plan && plan.entry);
       const stop = finiteOrNull(plan && plan.stop);
       const target = finiteOrNull(plan && plan.target);
@@ -533,7 +554,10 @@
       }
 
       if (!hasActionablePlan(plan)) {
-        return setInvalid(`BLOCK: No confirmed or eligible entry/exit plan. Reason: ${reasonText}`);
+        const orHighText = rangeInfo && rangeInfo.high !== null
+          ? `Entry (${entry !== null ? sar(entry) : "—"}) is not above OR high (${sar(rangeInfo.high)}).`
+          : "Missing opening-range high.";
+        return setInvalid(`BLOCK: Not eligible (requires entry above OR high). ${orHighText} Reason: ${reasonText}`);
       }
 
       if (isLateSignal(plan)) {
@@ -542,7 +566,7 @@
 
       if ([entry, stop, target, budget, maxLoss, maxOrder, positionPct, cashPct, minRR]
         .some((v) => v === null || !Number.isFinite(v) || v <= 0)) {
-        return setInvalid("BLOCK: Enter valid account limits; entry, stop, and target require a valid plan.");
+        return setInvalid("BLOCK: Enter valid account limits; entry, stop, and target require a qualifying breakout above OR high.");
       }
 
       if (positionPct > 100 || cashPct >= 100) {
@@ -598,9 +622,11 @@
 
       const rangeSummary = rangeInfo && rangeInfo.low !== null && rangeInfo.high !== null
         ? `Opening range (${rangeInfo.source}) ${sar(rangeInfo.low)}-${sar(rangeInfo.high)}`
-        : (rangeInfo && rangeInfo.midpoint !== null
-            ? `OR midpoint ${sar(rangeInfo.midpoint)}`
-            : "No opening-range bounds in plan");
+        : (rangeInfo && rangeInfo.high !== null
+            ? `OR high (${rangeInfo.source}) ${sar(rangeInfo.high)}`
+            : (rangeInfo && rangeInfo.midpoint !== null
+                ? `OR midpoint ${sar(rangeInfo.midpoint)}`
+                : "No opening-range bounds in plan"));
 
       if (!state.usable) {
         entryEl.value = "";
@@ -629,13 +655,12 @@
       } else if (hasActionablePlan(plan)) {
         const late = isLateSignal(plan);
         const age = signalAgeMinutes(plan);
-        const statusUpper = String(plan.status || "ELIGIBLE").toUpperCase();
         const rMult = finiteOrNull(plan.r_multiple);
         entryEl.value = Number(plan.entry).toFixed(2);
         stopEl.value = Number(plan.stop).toFixed(2);
         targetEl.value = Number(plan.target).toFixed(2);
         targetLabelEl.textContent = rMult ? `Target (${rMult}R)` : "Target (plan)";
-        exitPlanStatusEl.textContent = `${late ? "LATE SIGNAL" : statusUpper}: signal close ${sar(Number(plan.entry))} · stop ${sar(Number(plan.stop))} · target ${sar(Number(plan.target))} (${reasonText}).`;
+        exitPlanStatusEl.textContent = `${late ? "LATE SIGNAL" : "ELIGIBLE BREAKOUT"}: entry ${sar(Number(plan.entry))} (> OR high ${sar(rangeInfo.high)}) · stop ${sar(Number(plan.stop))} · target ${sar(Number(plan.target))} (${reasonText}).`;
         exitPlanStatusEl.className = late ? "result block" : "result pass";
         const rrVal = finiteOrNull(plan.reward_risk ?? plan.reward_to_risk);
         const rrText = rrVal !== null ? `${rrVal}:1` : `${((Number(plan.target) - Number(plan.entry)) / (Number(plan.entry) - Number(plan.stop))).toFixed(2)}:1`;
@@ -645,9 +670,13 @@
         stopEl.value = "";
         targetEl.value = "";
         targetLabelEl.textContent = "Target (R-multiple)";
-        exitPlanStatusEl.textContent = `NO PLAN (${plan?.status || "untriggered"}): ${reasonText}`;
+        const pEntry = finiteOrNull(plan && plan.entry);
+        const belowHighNote = pEntry !== null && rangeInfo && rangeInfo.high !== null && pEntry <= rangeInfo.high
+          ? `Entry ${sar(pEntry)} is not above OR high ${sar(rangeInfo.high)}`
+          : "No breakout above OR high";
+        exitPlanStatusEl.textContent = `NOT ELIGIBLE (${belowHighNote}): ${reasonText}`;
         exitPlanStatusEl.className = "result block";
-        exitPlanDetailEl.textContent = `Reason: ${reasonText} · ${rangeSummary}.`;
+        exitPlanDetailEl.textContent = `Reason: ${reasonText} · ${rangeSummary} · ${belowHighNote}.`;
       }
 
       updateSize();
