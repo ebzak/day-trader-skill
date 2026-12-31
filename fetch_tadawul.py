@@ -352,6 +352,7 @@ def build_full_day_target(
     rr = round(reward_per_share / risk_per_share, 2)
     return {
         "status": "eligible",
+        "reason": "full-day R-multiple target plan",
         "mode": "full_day_target",
         "entry": round(entry, 2),
         "stop": round(stop, 2),
@@ -393,6 +394,12 @@ def full_day_stretch_from_or(
     plan = build_full_day_target(entry=entry, stop=stop, r_multiple=r_mult)
     if plan is None:
         return None
+    plan["status"] = "eligible"
+    plan["reason"] = (
+        "opening-range breakout above OR high"
+        if entry > or_high
+        else "opening-range midpoint exit plan"
+    )
     plan["or_high"] = round(or_high, 2)
     plan["or_low"] = round(or_low, 2)
     plan["or_midpoint_stop"] = or_mid
@@ -486,13 +493,15 @@ def _calculate_exit_plan_from_bars(
             is_fresh_and_confirmed=True,
         )
         if plan is not None:
-            plan["status"] = "active"
+            plan["status"] = "eligible"
+            plan.setdefault("reason", "opening-range exit plan")
             return plan
 
     stop = floor_halala(last_close - max(0.08, 0.006 * last_close))
     plan = build_full_day_target(entry=last_close, stop=stop, r_multiple=r_multiple)
     if plan is not None:
-        plan["status"] = "active"
+        plan["status"] = "eligible"
+        plan.setdefault("reason", "fallback stop/target exit plan")
         return plan
 
     return {
@@ -638,6 +647,7 @@ def compact_snapshot_for_claude(
             "quote_stale_over_45m": eval_info["quote_stale_over_45m"],
             "quote_status_reason": eval_info["reason"],
             "status": plan.get("status") or q.get("status"),
+            "reason": plan.get("reason") or q.get("reason"),
             "opening_range": plan.get("opening_range"),
             "entry_time_utc": plan.get("entry_time_utc"),
             "entry": plan.get("entry"),
@@ -709,6 +719,7 @@ def write_snapshot(
                 plan["entry_time_utc"] = quote["quote_time_utc"]
             quote["exit_plan"] = plan
             quote["status"] = plan.get("status")
+            quote["reason"] = plan.get("reason")
 
         quotes.append(quote)
 
