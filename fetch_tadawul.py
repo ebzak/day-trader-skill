@@ -1,6 +1,6 @@
 """Complete Tadawul (.SR) watchlist loader, Yahoo chart/quote fetcher, freshness evaluator,
-full-day R-multiple exit target builder (`calculate_exit_plan`), and Claude/Ollama snapshot
-compactor (`fetch_tadawul.py`).
+full-day R-multiple exit target builder (`calculate_exit_plan`), snapshot writer, and
+Claude/Ollama snapshot compactor (`fetch_tadawul.py`).
 """
 
 from __future__ import annotations
@@ -38,6 +38,7 @@ DEFAULT_WATCHLIST = [
     {"symbol": "4030", "yahoo_symbol": "4030.SR", "name": "Bahri"},
     {"symbol": "2050", "yahoo_symbol": "2050.SR", "name": "Savola Group"},
     {"symbol": "3010", "yahoo_symbol": "3010.SR", "name": "Arabian Cement"},
+    {"symbol": "2320", "yahoo_symbol": "2320.SR", "name": "Al Babtain Power and Telecom"},
 ]
 
 YAHOO_USER_AGENT = "Mozilla/5.0 (compatible; DayTraderSkill/1.0)"
@@ -640,18 +641,73 @@ def build_claude_prompt(snapshot_path: str, reference_utc: str) -> str:
     )
 
 
+def write_snapshot(
+    output_path: str | Path = "tadawul_snapshot.json",
+    watchlist_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Fetch Yahoo Finance quotes for the watchlist and write tadawul_snapshot.json."""
+    items = load_watchlist(watchlist_path)
+    now_utc = datetime.datetime.now(datetime.timezone.utc)
+    quotes: list[dict[str, Any]] = []
+
+    for item in items:
+        yahoo_sym = item.get("yahoo_symbol") or f"{item.get('symbol', '')}.SR"
+        quote = fetch_yahoo_quote(yahoo_sym)
+        if not quote.get("symbol"):
+            quote["symbol"] = item.get("symbol") or yahoo_sym.replace(".SR", "")
+        quote["name"] = item.get("name") or quote.get("yahoo_symbol") or yahoo_sym
+        quotes.append(quote)
+
+    payload: dict[str, Any] = {
+        "updated_at_utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "flat_by_ast": "14:55 AST",
+        "quotes": quotes,
+    }
+    Path(output_path).write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    return payload
+
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Complete Tadawul watchlist, Yahoo quote, snapshot & full-day target script.")
+    parser = argparse.ArgumentParser(
+        description="Complete Tadawul watchlist, Yahoo quote, snapshot & full-day target script."
+    )
     parser.add_argument("--watchlist", default=None, help="Optional path to watchlist JSON")
     parser.add_argument("--snapshot", default=None, help="Optional snapshot JSON path")
-    parser.add_argument("--reference-utc", default=None, help="Reference UTC timestamp, e.g. 2026-12-30T09:14:00Z")
+    parser.add_argument(
+        "--reference-utc",
+        default=None,
+        help="Reference UTC timestamp, e.g. 2026-12-30T09:14:00Z",
+    )
     parser.add_argument("--output", default=None, help="Optional output file path for compact JSON")
     parser.add_argument("--prompt", action="store_true", help="Print full read-only Claude/Ollama prompt")
+    parser.add_argument(
+        "--print-watchlist",
+        action="store_true",
+        help="Print normalized watchlist JSON instead of updating snapshot",
+    )
     args = parser.parse_args()
+
     if args.snapshot and args.reference_utc:
         if args.prompt:
             print(build_claude_prompt(args.snapshot, args.reference_utc))
         else:
             print(compact_snapshot_for_claude(args.snapshot, args.reference_utc, args.output))
+    elif args.print_watchlist:
+        print(json.dumps(load_watchlist(args.watchlist), indent=2, ensure_ascii=False))
     else:
-        print(json.dumps(load_watchlist(args.watchlist), indent=2))
+        snap = write_snapshot(
+            output_path=args.output or "tadawul_snapshot.json",
+            watchlist_path=args.watchlist,
+        )
+        print(
+            json.dumps(
+                {
+                    "updated_at_utc": snap["updated_at_utc"],
+                    "quote_count": len(snap["quotes"]),
+                },
+                indent=2,
+            )
+        )
