@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tadawul Paper Trader &amp; Backtest Chart</title>
+  <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .stat-box {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 6px 10px;
+    }
+    .stat-label { color: #94a3b8; font-size: 11px; display: block; }
+    .stat-val { font-weight: 600; font-size: 14px; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      align-items: center;
+      background: #1e293b;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+    }
+    input, select, button {
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 13px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    .btn-buy { background: #16a34a; border-color: #16a34a; }
+    .btn-sell { background: #dc2626; border-color: #dc2626; }
+    .btn-reset { background: #475569; border-color: #475569; margin-left: auto; }
+    .btn-export { background: #2563eb; border-color: #2563eb; }
+    #chart {
+      width: 100%;
+      height: 380px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #334155;
+      margin-bottom: 14px;
+    }
+    .panel {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    th, td {
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid #334155;
+    }
+    th { color: #94a3b8; font-weight: 600; }
+    .buy-text { color: #4ade80; font-weight: 600; }
+    .sell-text { color: #f87171; font-weight: 600; }
+    #status { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h2 style="margin:0;">Tadawul Paper Trader &amp; Backtest</h2>
+      <div id="status">Loading chart data...</div>
+    </div>
+    <div class="stats">
+      <div class="stat-box">
+        <span class="stat-label">Paper Cash (SAR)</span>
+        <span class="stat-val" id="stat-cash">100,000.00</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Position (<span id="stat-ticker">4250.SR</span>)</span>
+        <span class="stat-val" id="stat-pos">0 sh @ 0.00</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Realized P&amp;L (SAR)</span>
+        <span class="stat-val" id="stat-pnl">0.00</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <select id="ticker">
+      <option value="4250.SR">4250.SR</option>
+      <option value="2222.SR">2222.SR</option>
+      <option value="2320.SR">2320.SR</option>
+      <option value="4030.SR">4030.SR</option>
+      <option value="1180.SR">1180.SR</option>
+    </select>
+    <input id="qty" type="number" min="1" value="100" placeholder="Shares" style="width:90px;" />
+    <input id="price" type="number" step="0.01" value="17.10" placeholder="Price" style="width:100px;" />
+    <button class="btn-buy" onclick="placePaperOrder('BUY')">Buy (Paper)</button>
+    <button class="btn-sell" onclick="placePaperOrder('SELL')">Sell (Paper)</button>
+    <button class="btn-export" onclick="exportPaperState()">Export JSON</button>
+    <button class="btn-reset" onclick="resetPaperAccount()">Reset Account</button>
+  </div>
+
+  <div id="chart"></div>
+
+  <div class="panel">
+    <strong>Saved Paper &amp; Backtest Trades (Persists Across Sessions)</strong>
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Ticker</th>
+          <th>Side</th>
+          <th>Qty</th>
+          <th>Price (SAR)</th>
+          <th>Realized P&amp;L</th>
+          <th>Source</th>
+        </tr>
+      </thead>
+      <tbody id="trade-log"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "tadawul_paper_trader_v1";
+    const DEFAULT_CASH = 100000.0;
+
+    // Fallback sample candles if ./data/backtest_results.json is not yet created
+    const FALLBACK_DATA = {
+      "4250.SR": {
+        bars: [
+          { time: "2026-12-24", open: 17.20, high: 17.45, low: 17.05, close: 17.35 },
+          { time: "2026-12-27", open: 17.35, high: 17.50, low: 17.10, close: 17.18 },
+          { time: "2026-12-28", open: 17.18, high: 17.30, low: 16.95, close: 17.02 },
+          { time: "2026-12-29", open: 17.02, high: 17.25, low: 16.90, close: 17.15 },
+          { time: "2026-12-30", open: 17.15, high: 17.48, low: 17.10, close: 17.42 },
+          { time: "2026-12-31", open: 17.40, high: 17.44, low: 16.90, close: 17.10 },
+        ],
+        trades: [],
+      },
+      "2222.SR": {
+        bars: [
+          { time: "2026-12-24", open: 26.10, high: 26.35, low: 26.00, close: 26.20 },
+          { time: "2026-12-27", open: 26.20, high: 26.40, low: 26.12, close: 26.30 },
+          { time: "2026-12-28", open: 26.30, high: 26.36, low: 26.10, close: 26.18 },
+          { time: "2026-12-29", open: 26.18, high: 26.32, low: 26.05, close: 26.22 },
+          { time: "2026-12-30", open: 26.22, high: 26.44, low: 26.18, close: 26.38 },
+          { time: "2026-12-31", open: 26.38, high: 26.46, low: 26.20, close: 26.26 },
+        ],
+        trades: [],
+      },
+      "2320.SR": {
+        bars: [
+          { time: "2026-12-24", open: 47.80, high: 48.20, low: 47.60, close: 48.00 },
+          { time: "2026-12-27", open: 48.00, high: 48.40, low: 47.90, close: 48.25 },
+          { time: "2026-12-28", open: 48.25, high: 48.30, low: 47.70, close: 47.86 },
+          { time: "2026-12-29", open: 47.86, high: 48.10, low: 47.65, close: 47.95 },
+          { time: "2026-12-30", open: 47.95, high: 48.35, low: 47.85, close: 48.18 },
+          { time: "2026-12-31", open: 48.18, high: 48.38, low: 48.00, close: 48.22 },
+        ],
+        trades: [],
+      },
+    };
+
+    let backtestTickers = FALLBACK_DATA;
+    let activePriceLines = [];
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return {
+        cash: DEFAULT_CASH,
+        realizedPnl: 0.0,
+        positions: {}, // { "4250.SR": { qty: 100, avgCost: 17.10 } }
+        trades: [],    // saved paper fills across all sessions
+      };
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    let state = loadState();
+
+    // Initialize TradingView Lightweight Chart
+    const chartContainer = document.getElementById("chart");
+    const chart = LightweightCharts.createChart(chartContainer, {
+      layout: { background: { color: "#0f172a" }, textColor: "#cbd5e1" },
+      grid: { vertLines: { color: "#1e293b" }, horzLines: { color: "#1e293b" } },
+      rightPriceScale: { borderColor: "#334155" },
+      timeScale: { borderColor: "#334155" },
+    });
+
+    const candleSeries = chart.addCandlestickSeries({
+      upColor: "#16a34a",
+      downColor: "#dc2626",
+      borderVisible: false,
+      wickUpColor: "#16a34a",
+      wickDownColor: "#dc2626",
+    });
+
+    window.addEventListener("resize", () => {
+      chart.applyOptions({ width: chartContainer.clientWidth });
+    });
+
+    function clearPriceLines() {
+      activePriceLines.forEach((line) => candleSeries.removePriceLine(line));
+      activePriceLines = [];
+    }
+
+    function renderAll() {
+      const ticker = document.getElementById("ticker").value;
+      const entry = backtestTickers[ticker] || { bars: [], trades: [] };
+
+      // 1. Candles
+      candleSeries.setData(entry.bars);
+      if (entry.bars.length > 0) {
+        const lastClose = entry.bars[entry.bars.length - 1].close;
+        document.getElementById("price").value = Number(lastClose).toFixed(2);
+      }
+
+      // 2. Combine backtest trades + saved paper trades for markers on this ticker
+      const btTrades = (entry.trades || []).map((t) => ({ ...t, ticker, source: "Backtest" }));
+      const paperTrades = state.trades.filter((t) => t.ticker === ticker);
+      const combinedMarkers = [...btTrades, ...paperTrades]
+        .filter((t) => t.barTime)
+        .sort((a, b) => (a.barTime > b.barTime ? 1 : a.barTime < b.barTime ? -1 : 0))
+        .map((t) => ({
+          time: t.barTime,
+          position: t.side === "BUY" ? "belowBar" : "aboveBar",
+          color: t.side === "BUY" ? "#16a34a" : "#dc2626",
+          shape: t.side === "BUY" ? "arrowUp" : "arrowDown",
+          text: `${t.side} ${t.qty}`,
+        }));
+      candleSeries.setMarkers(combinedMarkers);
+
+      // 3. Draw average cost line if holding position in this ticker
+      clearPriceLines();
+      const pos = state.positions[ticker] || { qty: 0, avgCost: 0 };
+      if (pos.qty > 0) {
+        const line = candleSeries.createPriceLine({
+          price: pos.avgCost,
+          color: "#eab308",
+          lineWidth: 2,
+          lineStyle: LightweightCharts.LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: `AVG ${pos.qty}`,
+        });
+        activePriceLines.push(line);
+      }
+
+      // 4. Update stats bar
+      document.getElementById("stat-cash").textContent = state.cash.toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+      document.getElementById("stat-ticker").textContent = ticker;
+      document.getElementById("stat-pos").textContent = `${pos.qty} sh @ ${pos.avgCost.toFixed(2)}`;
+      document.getElementById("stat-pnl").textContent = state.realizedPnl.toFixed(2);
+      document.getElementById("stat-pnl").style.color =
+        state.realizedPnl > 0 ? "#4ade80" : state.realizedPnl < 0 ? "#f87171" : "#f8fafc";
+
+      // 5. Render trade blotter table (newest first)
+      const tbody = document.getElementById("trade-log");
+      tbody.innerHTML = "";
+      const allRows = [...state.trades.slice().reverse(), ...btTrades];
+      allRows.forEach((t) => {
+        const tr = document.createElement("tr");
+        const sideCls = t.side === "BUY" ? "buy-text" : "sell-text";
+        tr.innerHTML = `
+          <td>${t.timestamp || t.time || t.barTime}</td>
+          <td>${t.ticker}</td>
+          <td class="${sideCls}">${t.side}</td>
+          <td>${t.qty}</td>
+          <td>${Number(t.price).toFixed(2)}</td>
+          <td>${Number(t.realizedPnl || 0).toFixed(2)}</td>
+          <td>${t.source || "Paper"}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function placePaperOrder(side) {
+      const ticker = document.getElementById("ticker").value;
+      const qty = Math.floor(Number(document.getElementById("qty").value));
+      const price = Number(document.getElementById("price").value);
+      if (!qty || qty <= 0 || !price || price <= 0) return alert("Enter valid qty and price.");
+
+      const entry = backtestTickers[ticker] || { bars: [] };
+      const barTime = entry.bars.length > 0 ? entry.bars[entry.bars.length - 1].time : null;
+      const pos = state.positions[ticker] || { qty: 0, avgCost: 0 };
+      let realized = 0.0;
+
+      if (side === "BUY") {
+        const cost = qty * price;
+        if (cost > state.cash) return alert(`Insufficient paper cash. Need ${cost.toFixed(2)} SAR.`);
+        const totalBasis = pos.qty * pos.avgCost + cost;
+        pos.qty += qty;
+        pos.avgCost = totalBasis / pos.qty;
+        state.cash -= cost;
+      } else {
+        if (qty > pos.qty) return alert(`Cannot sell ${qty} shares; you hold ${pos.qty}.`);
+        realized = (price - pos.avgCost) * qty;
+        state.realizedPnl += realized;
+        state.cash += qty * price;
+        pos.qty -= qty;
+        if (pos.qty === 0) pos.avgCost = 0;
+      }
+
+      state.positions[ticker] = pos;
+      state.trades.push({
+        timestamp: new Date().toLocaleString(),
+        barTime,
+        ticker,
+        side,
+        qty,
+        price,
+        realizedPnl: realized,
+        source: "Paper",
+      });
+
+      saveState();
+      renderAll();
+    }
+
+    function exportPaperState() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "paper_trades_backup.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function resetPaperAccount() {
+      if (!confirm("Reset paper cash to 100,000 SAR and clear all saved paper trades?")) return;
+      state = { cash: DEFAULT_CASH, realizedPnl: 0.0, positions: {}, trades: [] };
+      saveState();
+      renderAll();
+    }
+
+    async function init() {
+      try {
+        const res = await fetch(`./data/backtest_results.json?t=${Date.now()}`);
+        if (!res.ok) throw new Error("No JSON file found yet");
+        const data = await res.json();
+        if (data && data.tickers && Object.keys(data.tickers).length > 0) {
+          backtestTickers = data.tickers;
+          const select = document.getElementById("ticker");
+          select.innerHTML = "";
+          Object.keys(backtestTickers).forEach((sym) => {
+            const opt = document.createElement("option");
+            opt.value = sym;
+            opt.textContent = sym;
+            select.appendChild(opt);
+          });
+          document.getElementById("status").textContent =
+            `Loaded ./data/backtest_results.json (${data.generated_at || "updated"})`;
+        }
+      } catch (e) {
+        document.getElementById("status").textContent =
+          "Using sample bars (add ./data/backtest_results.json to load real backtest data). Paper trades still save across sessions.";
+      }
+
+      document.getElementById("ticker").addEventListener("change", renderAll);
+      renderAll();
+    }
+
+    init();
+  </script>
+</body>
+</html>
