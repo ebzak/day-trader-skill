@@ -1,13 +1,22 @@
 import json
+from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 import yfinance as yf
 
+# Set to ("5m", "60d") for exact 10:00-10:15 AST opening range,
+# or ("1h", "1y") for a full 1-year backtest approximation.
 INTERVAL = "1h"
 PERIOD = "1y"
+
 EMA_FAST = 9
 EMA_SLOW = 21
 INITIAL_CAPITAL = 100000.0
+MAX_POSITION_PCT = 0.75   # 75% max position size
+CASH_BUFFER_PCT = 0.10    # 10% cash buffer
+TARGET_R = 2.0            # 2R target
+AST = ZoneInfo("Asia/Riyadh")
 OUT_PATH = Path("data/backtest_results.json")
 
 
@@ -15,9 +24,7 @@ def normalize_sr_symbol(raw_sym: str) -> str:
     sym = str(raw_sym).strip().upper()
     if not sym:
         return ""
-    if not sym.endswith(".SR"):
-        sym = f"{sym}.SR"
-    return sym
+    return sym if sym.endswith(".SR") else f"{sym}.SR"
 
 
 def load_tickers():
@@ -40,112 +47,167 @@ def load_tickers():
         if s and s not in cleaned:
             cleaned.append(s)
 
-    return cleaned or ["4250.SR", "2222.SR", "2320.SR", "4030.SR", "1180.SR"]
+    return cleaned or ["2222.SR", "2010.SR", "2320.SR", "4250.SR", "1180.SR"]
 
 
-def run_ema_crossover_backtest(bars, fast_len=EMA_FAST, slow_len=EMA_SLOW, initial_cash=INITIAL_CAPITAL):
+def run_combined_day_trader_backtest(bars, interval=INTERVAL):
     """
-    Long-only EMA crossover backtest.
-    Buys when EMA(fast) crosses above EMA(slow).
-    Sells when EMA(fast) crosses below EMA(slow).
-    Returns: trades, equity_curve, summary
+    Combined Day-Trader Flow:
+    1. Opening Range (first 15m on 5m bars, or first bar on 1h bars)
+    2. Entry only if: close > OR high AND EMA 9 > EMA 21 AND before 14:30 AST
+    3. Stop = OR midpoint, Target = 2R, Position capped at 75% with 10% cash buffer
+    4. Flat by end of session (no overnight holds)
     """
-    if len(bars) < slow_len + 2:
+    if len(bars) < EMA_SLOW + 2:
         return [], [], {
-            "strategy": f"EMA {fast_len}/{slow_len}",
+            "strategy": "ORB + EMA 9/21",
             "tradeCount": 0,
+            "closedTrades": 0,
             "winRatePct": 0.0,
-            "finalEquity": round(initial_cash, 2),
+            "finalEquity": round(INITIAL_CAPITAL, 2),
             "totalReturnPct": 0.0,
         }
 
-    k_fast = 2.0 / (fast_len + 1.0)
-    k_slow = 2.0 / (slow_len + 1.0)
-
+    k_fast = 2.0 / (EMA_FAST + 1.0)
+    k_slow = 2.0 / (EMA_SLOW + 1.0)
     ema_fast = bars[0]["close"]
     ema_slow = bars[0]["close"]
 
-    cash = float(initial_cash)
-    qty = 0
-    avg_cost = 0.0
+    # Group bars by local Riyadh session date
+    sessions = defaultdict(list)
+    ema_map = {}
+    for i, bar in enumerate(bars):
+        price = float(bar["close"])
+        ema_fast = price if i == 0 else (price - ema_fast) * k_fast + ema_fast
+        ema_slow = price if i == 0 else (price - ema_slow) * k_slow + ema_slow
+        ema_map[bar["time"]] = (ema_fast, ema_slow)
+
+        dt_ast = datetime.fromtimestamp(bar["time"], tz=AST)
+        sessions[dt_ast.strftime("%Y-%m-%d")].append((bar, dt_ast))
+
+    cash = float(INITIAL_CAPITAL)
     trades = []
     equity_curve = []
     closed_trades = 0
     winning_trades = 0
 
-    for i, bar in enumerate(bars):
-        price = float(bar["close"])
-        prev_fast = ema_fast
-        prev_slow = ema_slow
+    for _, session_bars in sorted(sessions.items()):
+        if len(session_bars) < 2:
+            for b, _ in session_bars:
+                equity_curve.append({"time": b["time"], "value": round(cash, 2)})
+            continue
 
-        ema_fast = (price - ema_fast) * k_fast + ema_fast
-        ema_slow = (price - ema_slow) * k_slow + ema_slow
+        # Define opening range bars (first 15m for 5m data, first bar for 1h data)
+        if interval == "5m":
+            or_bars = [b for b, dt in session_bars if (dt.hour == 10 and dt.minute < 15)]
+            if not or_bars:
+                or_bars = [session_bars[0][0]]
+        else:
+            or_bars = [session_bars[0][0]]
 
-        if i >= slow_len:
-            crossed_up = prev_fast <= prev_slow and ema_fast > ema_slow
-            crossed_down = prev_fast >= prev_slow and ema_fast < ema_slow
+        or_high = max(b["high"] for b in or_bars)
+        or_low = min(b["low"] for b in or_bars)
+        or_mid = (or_high + or_low) / 2.0
+        or_end_time = or_bars[-1]["time"]
 
-            if crossed_up and qty == 0 and price > 0:
-                buy_qty = int(cash // price)
-                if buy_qty > 0:
-                    cost = buy_qty * price
-                    cash -= cost
-                    qty = buy_qty
-                    avg_cost = price
+        qty = 0
+        entry_price = 0.0
+        stop_price = 0.0
+        target_price = 0.0
+        entered_today = False
+
+        for idx, (bar, dt_ast) in enumerate(session_bars):
+            is_last_bar = idx == len(session_bars) - 1
+            ef, es = ema_map[bar["time"]]
+            close_p = float(bar["close"])
+            low_p = float(bar["low"])
+            high_p = float(bar["high"])
+
+            # Check exits first if in a trade
+            if qty > 0:
+                exit_price = None
+                exit_reason = None
+
+                if low_p <= stop_price:
+                    exit_price = stop_price
+                    exit_reason = "ORB+EMA Stop"
+                elif high_p >= target_price:
+                    exit_price = target_price
+                    exit_reason = "ORB+EMA 2R Target"
+                elif is_last_bar or (dt_ast.hour == 14 and dt_ast.minute >= 55):
+                    exit_price = close_p
+                    exit_reason = "ORB+EMA Flat-by Close"
+
+                if exit_price is not None:
+                    proceeds = qty * exit_price
+                    realized = (exit_price - entry_price) * qty
+                    cash += proceeds
+                    closed_trades += 1
+                    if realized > 0:
+                        winning_trades += 1
                     trades.append({
                         "barTime": bar["time"],
-                        "time": datetime.fromtimestamp(bar["time"], tz=timezone.utc).strftime("%Y-%m-%d %H:%M"),
-                        "side": "BUY",
-                        "qty": buy_qty,
-                        "price": round(price, 2),
-                        "realizedPnl": 0.0,
-                        "source": f"EMA {fast_len}/{slow_len}",
+                        "time": dt_ast.strftime("%Y-%m-%d %H:%M"),
+                        "side": "SELL",
+                        "qty": qty,
+                        "price": round(exit_price, 2),
+                        "realizedPnl": round(realized, 2),
+                        "source": exit_reason,
                     })
+                    qty = 0
 
-            elif crossed_down and qty > 0:
-                proceeds = qty * price
-                realized = (price - avg_cost) * qty
-                cash += proceeds
-                closed_trades += 1
-                if realized > 0:
-                    winning_trades += 1
-                trades.append({
-                    "barTime": bar["time"],
-                    "time": datetime.fromtimestamp(bar["time"], tz=timezone.utc).strftime("%Y-%m-%d %H:%M"),
-                    "side": "SELL",
-                    "qty": qty,
-                    "price": round(price, 2),
-                    "realizedPnl": round(realized, 2),
-                    "source": f"EMA {fast_len}/{slow_len}",
-                })
-                qty = 0
-                avg_cost = 0.0
+            # Check entry if flat and opening range is complete
+            elif (
+                not entered_today
+                and bar["time"] > or_end_time
+                and not is_last_bar
+                and (dt_ast.hour < 14 or (dt_ast.hour == 14 and dt_ast.minute < 30))
+            ):
+                # Combined Gate: Close > OR High AND EMA 9 > EMA 21
+                if close_p > or_high and ef > es and close_p > or_mid:
+                    risk_per_share = close_p - or_mid
+                    deployable_cash = cash * min(MAX_POSITION_PCT, 1.0 - CASH_BUFFER_PCT)
+                    buy_qty = int(deployable_cash // close_p)
 
-        equity = cash + (qty * price)
-        equity_curve.append({
-            "time": bar["time"],
-            "value": round(equity, 2),
-        })
+                    if buy_qty > 0 and risk_per_share > 0:
+                        cost = buy_qty * close_p
+                        cash -= cost
+                        qty = buy_qty
+                        entry_price = close_p
+                        stop_price = round(or_mid, 2)
+                        target_price = round(close_p + (TARGET_R * risk_per_share), 2)
+                        entered_today = True
 
-    final_equity = equity_curve[-1]["value"] if equity_curve else initial_cash
-    total_return_pct = ((final_equity - initial_cash) / initial_cash) * 100.0 if initial_cash else 0.0
+                        trades.append({
+                            "barTime": bar["time"],
+                            "time": dt_ast.strftime("%Y-%m-%d %H:%M"),
+                            "side": "BUY",
+                            "qty": buy_qty,
+                            "price": round(close_p, 2),
+                            "realizedPnl": 0.0,
+                            "source": f"ORB+EMA (SL {stop_price} / TP {target_price})",
+                        })
+
+            equity = cash + (qty * close_p)
+            equity_curve.append({"time": bar["time"], "value": round(equity, 2)})
+
+    final_equity = equity_curve[-1]["value"] if equity_curve else INITIAL_CAPITAL
+    total_return_pct = ((final_equity - INITIAL_CAPITAL) / INITIAL_CAPITAL) * 100.0
     win_rate_pct = (winning_trades / closed_trades) * 100.0 if closed_trades else 0.0
 
     summary = {
-        "strategy": f"EMA {fast_len}/{slow_len}",
+        "strategy": "ORB + EMA 9/21 Flow",
         "tradeCount": len(trades),
         "closedTrades": closed_trades,
         "winRatePct": round(win_rate_pct, 2),
         "finalEquity": round(final_equity, 2),
         "totalReturnPct": round(total_return_pct, 2),
     }
-
     return trades, equity_curve, summary
 
 
 def main():
     tickers = load_tickers()
-
     existing = {}
     if OUT_PATH.exists():
         try:
@@ -180,7 +242,7 @@ def main():
             }
 
         bars = [merged[k] for k in sorted(merged.keys())]
-        trades, equity_curve, summary = run_ema_crossover_backtest(bars)
+        trades, equity_curve, summary = run_combined_day_trader_backtest(bars, interval=INTERVAL)
 
         results[sym] = {
             "bars": bars,
@@ -190,7 +252,8 @@ def main():
         }
         print(
             f"Loaded {len(bars)} {INTERVAL} bars for {sym} | "
-            f"{summary['tradeCount']} trades | Return: {summary['totalReturnPct']}%"
+            f"{summary['tradeCount']} trades | Win: {summary['winRatePct']}% | "
+            f"Return: {summary['totalReturnPct']}%"
         )
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -200,7 +263,7 @@ def main():
         "tickers": results,
     }
     OUT_PATH.write_text(json.dumps(payload, allow_nan=False), encoding="utf-8")
-    print(f"Saved {INTERVAL} bars + EMA backtest for {len(results)} tickers to {OUT_PATH}")
+    print(f"Saved combined ORB + EMA 9/21 backtest for {len(results)} tickers to {OUT_PATH}")
 
 
 if __name__ == "__main__":
