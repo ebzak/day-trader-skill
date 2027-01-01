@@ -74,6 +74,58 @@
     }
     .dot-ema20 { width: 10px; height: 3px; background: #f59e0b; display: inline-block; border-radius: 2px; }
     .dot-ema50 { width: 10px; height: 3px; background: #38bdf8; display: inline-block; border-radius: 2px; }
+
+    /* Weekly Signal Banner */
+    .signal-banner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      border: 1px solid #334155;
+      background: #1e293b;
+    }
+    .signal-banner.sig-buy {
+      background: rgba(22, 163, 74, 0.16);
+      border-color: #22c55e;
+    }
+    .signal-banner.sig-watch {
+      background: rgba(234, 179, 8, 0.14);
+      border-color: #eab308;
+    }
+    .signal-banner.sig-wait {
+      background: #1e293b;
+      border-color: #334155;
+    }
+    .sig-badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      margin-right: 8px;
+    }
+    .sig-buy .sig-badge { background: #16a34a; color: #ffffff; }
+    .sig-watch .sig-badge { background: #eab308; color: #0f172a; }
+    .sig-wait .sig-badge { background: #475569; color: #f8fafc; }
+    .sig-levels {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .sig-lvl {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 4px 9px;
+    }
+    .sig-lvl span { color: #94a3b8; font-size: 11px; margin-right: 4px; }
+
     #chart {
       width: 100%;
       height: 380px;
@@ -136,6 +188,19 @@
       border-bottom: 1px solid #334155;
     }
     th { color: #94a3b8; font-weight: 600; }
+    .scanner-row { cursor: pointer; }
+    .scanner-row:hover { background: rgba(51, 65, 85, 0.45); }
+    .scanner-row.active-row { background: rgba(56, 189, 248, 0.14); }
+    .pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .pill-buy { background: #16a34a; color: #fff; }
+    .pill-watch { background: #eab308; color: #0f172a; }
+    .pill-wait { background: #334155; color: #cbd5e1; }
     .buy-text { color: #4ade80; font-weight: 600; }
     .sell-text { color: #f87171; font-weight: 600; }
     #status { font-size: 12px; color: #94a3b8; margin-top: 4px; }
@@ -213,6 +278,21 @@
     <button class="btn-danger" onclick="deleteSelectedTemplate()">Delete</button>
   </div>
 
+  <!-- Weekly Signal Banner -->
+  <div id="signal-banner" class="signal-banner sig-wait">
+    <div>
+      <span id="sig-badge" class="sig-badge">WAIT</span>
+      <strong id="sig-headline">Weekly Signal (1W Pullback)</strong>
+      <span id="sig-detail" style="font-size:12px; color:#cbd5e1; margin-left:6px;"></span>
+    </div>
+    <div class="sig-levels">
+      <div class="sig-lvl"><span>Entry:</span><strong id="sig-entry">--</strong></div>
+      <div class="sig-lvl"><span>Stop-Loss:</span><strong id="sig-sl" style="color:#f87171;">--</strong></div>
+      <div class="sig-lvl"><span>1.5R Target:</span><strong id="sig-tp" style="color:#4ade80;">--</strong></div>
+      <button id="btn-apply-levels" class="btn-tool" style="display:none;" onclick="applySignalLevels()">Plot SL / TP Lines</button>
+    </div>
+  </div>
+
   <div id="chart"></div>
   <div id="hline-list" style="margin-bottom: 10px;"></div>
 
@@ -240,6 +320,26 @@
       </div>
     </div>
     <div id="equity-chart"></div>
+  </div>
+
+  <!-- Watchlist Scanner Table -->
+  <div class="panel">
+    <div class="bt-header">
+      <strong>Watchlist Scanner — Weekly Signals &amp; Backtest Stats (Click Row to Load Chart)</strong>
+      <span id="scanner-counts" style="font-size:12px; color:#94a3b8;"></span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Ticker</th>
+          <th>Signal Now</th>
+          <th>Win Rate</th>
+          <th>Total Return</th>
+          <th>Final Equity (SAR)</th>
+        </tr>
+      </thead>
+      <tbody id="scanner-log"></tbody>
+    </table>
   </div>
 
   <div class="panel">
@@ -278,13 +378,14 @@
         ],
         trades: [],
         equityCurve: [],
-        summary: { strategy: "1W Pullback (EMA 20/50 + RSI 40-60)", tradeCount: 0, closedTrades: 0, winRatePct: 0, finalEquity: 100000, totalReturnPct: 0 },
+        summary: { strategy: "1W Pullback (EMA 20/50 + RSI 40-60)", tradeCount: 0, closedTrades: 0, winRatePct: 0, finalEquity: 100000, totalReturnPct: 0, signalNow: "WAIT" },
       },
     };
 
     let backtestTickers = FALLBACK_DATA;
     let activePriceLines = [];
     let drawHLineMode = false;
+    let currentSignalLevels = { sl: null, tp: null };
 
     function loadJson(key, fallback) {
       try {
@@ -310,6 +411,189 @@
         ema = i === 0 ? b.close : (b.close - ema) * k + ema;
         return { time: b.time, value: Number(ema.toFixed(4)) };
       });
+    }
+
+    function computeRSI(bars, period = 14) {
+      if (!bars || bars.length < period + 1) return 50;
+      let gains = 0, losses = 0;
+      for (let i = 1; i <= period; i++) {
+        const diff = bars[i].close - bars[i - 1].close;
+        if (diff > 0) gains += diff; else losses += Math.abs(diff);
+      }
+      let avgGain = gains / period;
+      let avgLoss = losses / period;
+      for (let i = period + 1; i < bars.length; i++) {
+        const diff = bars[i].close - bars[i - 1].close;
+        const g = diff > 0 ? diff : 0;
+        const l = diff < 0 ? Math.abs(diff) : 0;
+        avgGain = (avgGain * (period - 1) + g) / period;
+        avgLoss = (avgLoss * (period - 1) + l) / period;
+      }
+      if (avgLoss === 0) return 100;
+      const rs = avgGain / avgLoss;
+      return 100 - (100 / (1 + rs));
+    }
+
+    function computeATR(bars, period = 14) {
+      if (!bars || bars.length === 0) return 0;
+      const trs = bars.map((b, i) => {
+        if (i === 0) return b.high - b.low;
+        const prevC = bars[i - 1].close;
+        return Math.max(b.high - b.low, Math.abs(b.high - prevC), Math.abs(b.low - prevC));
+      });
+      const slice = trs.slice(-period);
+      return slice.reduce((a, b) => a + b, 0) / slice.length;
+    }
+
+    function evaluateWeeklySignal(ticker, entry) {
+      const bars = entry.bars || [];
+      const rawSig = (entry.summary && entry.summary.signalNow) || "WAIT";
+      const lastBar = bars.length > 0 ? bars[bars.length - 1] : null;
+      const ema20Arr = computeEMA(bars, 20);
+      const ema50Arr = computeEMA(bars, 50);
+      const ema20 = ema20Arr.length ? ema20Arr[ema20Arr.length - 1].value : 0;
+      const ema50 = ema50Arr.length ? ema50Arr[ema50Arr.length - 1].value : 0;
+      const rsi14 = computeRSI(bars, 14);
+      const atr14 = computeATR(bars, 14);
+
+      let badge = "WAIT";
+      let cls = "sig-wait";
+      let headline = `${ticker} — No Weekly Buy Setup`;
+      let detail = `EMA20 ${ema20.toFixed(2)} vs EMA50 ${ema50.toFixed(2)} | RSI14 ${rsi14.toFixed(1)}`;
+      let entryTxt = lastBar ? Number(lastBar.close).toFixed(2) : "--";
+      let slTxt = "--";
+      let tpTxt = "--";
+      currentSignalLevels = { sl: null, tp: null };
+
+      const slMatch = rawSig.match(/SL\s+([0-9.]+)/i);
+      const tpMatch = rawSig.match(/TP\s+([0-9.]+)/i);
+
+      if (rawSig.toUpperCase().startsWith("BUY NOW")) {
+        badge = "BUY NOW";
+        cls = "sig-buy";
+        headline = `${ticker} — Weekly Pullback Buy Signal (5-Day Hold)`;
+        detail = `EMA20 > EMA50 & RSI14 (${rsi14.toFixed(1)}) in 40–60 zone`;
+        if (slMatch) slTxt = Number(slMatch[1]).toFixed(2);
+        if (tpMatch) tpTxt = Number(tpMatch[1]).toFixed(2);
+        if (!slMatch && lastBar && atr14 > 0) {
+          const swingLow = Math.min(...bars.slice(-3).map((b) => b.low));
+          const risk = Math.max(lastBar.close - swingLow, 0.75 * atr14);
+          slTxt = (lastBar.close - risk).toFixed(2);
+          tpTxt = (lastBar.close + 1.5 * risk).toFixed(2);
+        }
+        currentSignalLevels = {
+          sl: slTxt !== "--" ? Number(slTxt) : null,
+          tp: tpTxt !== "--" ? Number(tpTxt) : null,
+        };
+      } else if (rawSig.toUpperCase().startsWith("WATCH") || (ema20 > ema50 && rsi14 >= 40 && rsi14 <= 60)) {
+        badge = "WATCH";
+        cls = "sig-watch";
+        headline = `${ticker} — Uptrend Watch (Awaiting Pullback to EMA 20)`;
+        detail = rawSig.toUpperCase().startsWith("WATCH")
+          ? rawSig
+          : `EMA20 (${ema20.toFixed(2)}) > EMA50 (${ema50.toFixed(2)}) | RSI14 ${rsi14.toFixed(1)} | Wait for green pullback candle`;
+        if (lastBar && atr14 > 0) {
+          const estEntry = Number(lastBar.close);
+          const swingLow = Math.min(...bars.slice(-3).map((b) => b.low));
+          const risk = Math.max(estEntry - swingLow, 0.75 * atr14);
+          entryTxt = estEntry.toFixed(2);
+          slTxt = (estEntry - risk).toFixed(2);
+          tpTxt = (estEntry + 1.5 * risk).toFixed(2);
+          currentSignalLevels = { sl: Number(slTxt), tp: Number(tpTxt) };
+        }
+      } else {
+        detail = `${detail} (Tadawul closed Fri; next session Sun)`;
+      }
+
+      const bannerEl = document.getElementById("signal-banner");
+      bannerEl.className = `signal-banner ${cls}`;
+      document.getElementById("sig-badge").textContent = badge;
+      document.getElementById("sig-headline").textContent = headline;
+      document.getElementById("sig-detail").textContent = detail;
+      document.getElementById("sig-entry").textContent = entryTxt;
+      document.getElementById("sig-sl").textContent = slTxt;
+      document.getElementById("sig-tp").textContent = tpTxt;
+      document.getElementById("btn-apply-levels").style.display =
+        currentSignalLevels.sl !== null && currentSignalLevels.tp !== null ? "inline-block" : "none";
+    }
+
+    function applySignalLevels() {
+      const ticker = document.getElementById("ticker").value;
+      if (!hlinesByTicker[ticker]) hlinesByTicker[ticker] = [];
+      if (currentSignalLevels.sl) hlinesByTicker[ticker].push(Number(currentSignalLevels.sl.toFixed(2)));
+      if (currentSignalLevels.tp) hlinesByTicker[ticker].push(Number(currentSignalLevels.tp.toFixed(2)));
+      saveJson(HLINE_KEY, hlinesByTicker);
+      renderAll();
+    }
+
+    function selectTickerFromScanner(sym) {
+      const select = document.getElementById("ticker");
+      if (backtestTickers[sym]) {
+        select.value = sym;
+        renderAll();
+      }
+    }
+
+    function renderScanner(activeTicker) {
+      const tbody = document.getElementById("scanner-log");
+      tbody.innerHTML = "";
+
+      const symbols = Object.keys(backtestTickers);
+      let buyCount = 0;
+      let watchCount = 0;
+
+      // Sort BUY NOW first, then WATCH, then WAIT
+      const rankSignal = (sigStr) => {
+        const u = (sigStr || "WAIT").toUpperCase();
+        if (u.startsWith("BUY NOW")) return 0;
+        if (u.startsWith("WATCH")) return 1;
+        return 2;
+      };
+
+      const sorted = symbols.slice().sort((a, b) => {
+        const sigA = (backtestTickers[a]?.summary?.signalNow) || "WAIT";
+        const sigB = (backtestTickers[b]?.summary?.signalNow) || "WAIT";
+        const rA = rankSignal(sigA);
+        const rB = rankSignal(sigB);
+        if (rA !== rB) return rA - rB;
+        const retA = Number(backtestTickers[a]?.summary?.totalReturnPct || 0);
+        const retB = Number(backtestTickers[b]?.summary?.totalReturnPct || 0);
+        return retB - retA;
+      });
+
+      sorted.forEach((sym) => {
+        const sum = backtestTickers[sym]?.summary || {};
+        const sigText = sum.signalNow || "WAIT";
+        const upper = sigText.toUpperCase();
+        let pillCls = "pill-wait";
+        if (upper.startsWith("BUY NOW")) {
+          pillCls = "pill-buy";
+          buyCount++;
+        } else if (upper.startsWith("WATCH")) {
+          pillCls = "pill-watch";
+          watchCount++;
+        }
+
+        const winPct = Number(sum.winRatePct || 0);
+        const retPct = Number(sum.totalReturnPct || 0);
+        const eqVal = Number(sum.finalEquity || DEFAULT_CASH);
+        const retColor = retPct > 0 ? "#4ade80" : retPct < 0 ? "#f87171" : "#f8fafc";
+
+        const tr = document.createElement("tr");
+        tr.className = `scanner-row ${sym === activeTicker ? "active-row" : ""}`;
+        tr.onclick = () => selectTickerFromScanner(sym);
+        tr.innerHTML = `
+          <td><strong>${sym}</strong></td>
+          <td><span class="pill ${pillCls}">${sigText}</span></td>
+          <td>${winPct.toFixed(2)}%</td>
+          <td style="color:${retColor}; font-weight:600;">${retPct >= 0 ? "+" : ""}${retPct.toFixed(2)}%</td>
+          <td>${eqVal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById("scanner-counts").textContent =
+        `${symbols.length} tickers · ${buyCount} BUY NOW · ${watchCount} WATCH`;
     }
 
     // 1. Initialize Candlestick + EMA 20 / EMA 50 Chart (v4.2.1)
@@ -474,6 +758,9 @@
       const entry = backtestTickers[ticker] || { bars: [], trades: [], equityCurve: [], summary: {} };
       const bars = entry.bars || [];
 
+      // 0. Weekly Signal Banner
+      evaluateWeeklySignal(ticker, entry);
+
       // 1. Candles + EMA 20 / EMA 50
       candleSeries.setData(bars);
       ema20Series.setData(document.getElementById("toggle-ema20").checked ? computeEMA(bars, 20) : []);
@@ -509,7 +796,10 @@
       equitySeries.setData(entry.equityCurve || []);
       equityChart.timeScale().fitContent();
 
-      // 3. Trade markers
+      // 3. Watchlist Scanner Table
+      renderScanner(ticker);
+
+      // 4. Trade markers
       const btTrades = (entry.trades || []).map((t) => ({ ...t, ticker, source: t.source || "Backtest" }));
       const paperTrades = state.trades.filter((t) => t.ticker === ticker);
       const combinedMarkers = [...btTrades, ...paperTrades]
@@ -525,7 +815,7 @@
         }));
       candleSeries.setMarkers(combinedMarkers);
 
-      // 4. Price lines: Average Cost + User Horizontal Lines
+      // 5. Price lines: Average Cost + User Horizontal Lines
       clearPriceLines();
       const pos = state.positions[ticker] || { qty: 0, avgCost: 0 };
       if (pos.qty > 0) {
@@ -557,7 +847,7 @@
         hlineListEl.appendChild(chip);
       });
 
-      // 5. Paper stats bar
+      // 6. Paper stats bar
       document.getElementById("stat-cash").textContent = state.cash.toLocaleString("en-US", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
@@ -568,7 +858,7 @@
       document.getElementById("stat-pnl").style.color =
         state.realizedPnl > 0 ? "#4ade80" : state.realizedPnl < 0 ? "#f87171" : "#f8fafc";
 
-      // 6. Trade blotter table
+      // 7. Trade blotter table
       const tbody = document.getElementById("trade-log");
       tbody.innerHTML = "";
       const allRows = [...state.trades.slice().reverse(), ...btTrades.slice().reverse()];
