@@ -46,7 +46,7 @@
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
       gap: 16px;
     }
     .card {
@@ -58,7 +58,7 @@
     .eligible-card { grid-column: 1 / -1; }
     .eligible-list {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
       gap: 8px;
       margin-top: 8px;
     }
@@ -77,7 +77,7 @@
     .eligible-stock span { color: var(--muted); font-size: 0.82rem; }
     .form-row {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
       gap: 10px;
     }
     label {
@@ -123,6 +123,25 @@
     .meta { margin-top: 7px; font-size: 0.85rem; overflow-wrap: anywhere; }
     .note { margin-top: 18px; font-size: 0.86rem; }
     code { color: #bae6fd; }
+
+    /* Phones: keep every block inside the screen and make touch targets usable. */
+    .grid > * { min-width: 0; }
+    .form-row > * { min-width: 0; }
+    .eligible-stock { min-height: 44px; }
+    input, select { min-height: 44px; font-size: 16px; }
+    label { overflow-wrap: anywhere; }
+    @media (max-width: 720px) {
+      body { padding: 14px; }
+      h1 { font-size: 1.4rem; }
+      .grid { grid-template-columns: minmax(0, 1fr); }
+      .form-row { grid-template-columns: minmax(0, 1fr); }
+      .eligible-list { grid-template-columns: minmax(0, 1fr); }
+      .card { padding: 14px; }
+      .pill { font-size: 0.72rem; }
+    }
+    @media (max-width: 380px) {
+      .metrics { grid-template-columns: minmax(0, 1fr); }
+    }
   </style>
 </head>
 <body>
