@@ -1,5 +1,5 @@
 {
-  "updated_at_utc": "2027-01-01T12:02:26Z",
+  "updated_at_utc": "2027-01-01T12:12:52Z",
   "flat_by_ast": "14:55 AST",
   "quotes": [
     {
@@ -506,14 +506,14 @@
       "name": "Saudi Aramco",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 26.44,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:18:47Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "1120",
@@ -1019,14 +1019,14 @@
       "name": "Al Rajhi Bank",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 58.7,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:31Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "2010",
@@ -1532,14 +1532,14 @@
       "name": "SABIC",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 47.9,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:57Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "7010",
@@ -2045,14 +2045,14 @@
       "name": "STC",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 40.98,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:44Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "1180",
@@ -2558,14 +2558,14 @@
       "name": "SNB",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 36.18,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:13:37Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "1211",
@@ -3071,14 +3071,14 @@
       "name": "Ma'aden",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 53.95,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:13:49Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "2350",
@@ -3568,14 +3568,14 @@
       "name": "Saudi Kayan",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 4.85,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:48Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "4020",
@@ -4081,14 +4081,14 @@
       "name": "Saudi Real Estate",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 13.87,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:18:56Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "4003",
@@ -4594,14 +4594,14 @@
       "name": "Extra",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 69.0,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:18:02Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "4190",
@@ -5107,14 +5107,14 @@
       "name": "Jarir Marketing",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 14.85,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:42Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "2082",
@@ -5620,14 +5620,14 @@
       "name": "ACWA Power",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 165.9,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:32Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "5110",
@@ -6133,14 +6133,14 @@
       "name": "Saudi Electricity",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 15.83,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:10:20Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "1010",
@@ -6646,14 +6646,14 @@
       "name": "Riyad Bank",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 19.92,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:15:13Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "1060",
@@ -7159,14 +7159,14 @@
       "name": "SAB",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 31.68,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:15:46Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "1150",
@@ -7672,14 +7672,14 @@
       "name": "Alinma Bank",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 20.74,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:55Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "2280",
@@ -8185,14 +8185,14 @@
       "name": "Almarai",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 39.8,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:32Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "4200",
@@ -8698,14 +8698,14 @@
       "name": "Aldrees",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 108.2,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:48Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "6010",
@@ -9211,14 +9211,14 @@
       "name": "NADEC",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 11.0,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:17:59Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "2380",
@@ -9724,14 +9724,14 @@
       "name": "Petro Rabigh",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 12.6,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:15:43Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "1830",
@@ -10205,14 +10205,14 @@
       "name": "Leejam Sports",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 74.95,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:10:18Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "4030",
@@ -10718,14 +10718,14 @@
       "name": "Bahri",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 35.84,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:19Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "2050",
@@ -11231,14 +11231,14 @@
       "name": "Savola Group",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 20.8,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:42Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "3010",
@@ -11736,14 +11736,14 @@
       "name": "Arabian Cement",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 16.16,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:18:06Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     },
     {
       "symbol": "2320",
@@ -12249,14 +12249,14 @@
       "name": "Al Babtain Power and Telecom",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 1442.4m exceeds 45m limit",
+        "reason": "bar age 1452.9m exceeds 45m limit",
         "entry": 48.22,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:18:44Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 1442.4m exceeds 45m limit"
+      "reason": "bar age 1452.9m exceeds 45m limit"
     }
   ]
 }
