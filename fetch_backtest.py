@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 import yfinance as yf
 
-INTERVAL = "5m"
-PERIOD = "60d"  # Yahoo Finance max allowed for 5m interval
+INTERVAL = "1h"
+PERIOD = "1y"  # Yahoo Finance max allowed for 5m interval
 OUT_PATH = Path("data/backtest_results.json")
 
 def load_tickers():
