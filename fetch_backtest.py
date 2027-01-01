@@ -5,14 +5,15 @@ import yfinance as yf
 
 INTERVAL = "1d"
 PERIOD = "2y"
-EMA_FAST = 9
-EMA_SLOW = 21
-LOOKBACK_HIGH = 10      # Breakout above prior 10-day high
+EMA_FAST = 20
+EMA_SLOW = 50
+RSI_MIN = 40.0
+RSI_MAX = 60.0
 MAX_HOLD_DAYS = 5       # 1 full Tadawul trading week (Sun-Thu)
 INITIAL_CAPITAL = 100000.0
 MAX_POSITION_PCT = 0.75
 CASH_BUFFER_PCT = 0.10
-TARGET_R = 2.0
+TARGET_R = 1.5
 OUT_PATH = Path("data/backtest_results.json")
 
 
@@ -92,10 +93,10 @@ def compute_atr(bars, period=14):
     return atrs
 
 
-def run_weekly_swing_backtest(bars):
-    if len(bars) < max(EMA_SLOW, LOOKBACK_HIGH) + 5:
+def run_ema_pullback_swing_backtest(bars):
+    if len(bars) < EMA_SLOW + 5:
         return [], [], {
-            "strategy": "Weekly Swing (1W)",
+            "strategy": "1W Pullback (EMA 20/50 + RSI)",
             "tradeCount": 0,
             "closedTrades": 0,
             "winRatePct": 0.0,
@@ -127,11 +128,13 @@ def run_weekly_swing_backtest(bars):
     latest_signal = "WAIT"
 
     for i, bar in enumerate(bars):
-        price = float(bar["close"])
+        open_p = float(bar["open"])
+        close_p = float(bar["close"])
         high_p = float(bar["high"])
         low_p = float(bar["low"])
-        ema_fast = price if i == 0 else (price - ema_fast) * k_fast + ema_fast
-        ema_slow = price if i == 0 else (price - ema_slow) * k_slow + ema_slow
+
+        ema_fast = close_p if i == 0 else (close_p - ema_fast) * k_fast + ema_fast
+        ema_slow = close_p if i == 0 else (close_p - ema_slow) * k_slow + ema_slow
 
         if qty > 0:
             days_held += 1
@@ -140,13 +143,13 @@ def run_weekly_swing_backtest(bars):
 
             if low_p <= stop_price:
                 exit_price = stop_price
-                exit_reason = "Swing Stop"
+                exit_reason = "Pullback Stop"
             elif high_p >= target_price:
                 exit_price = target_price
-                exit_reason = "Swing 2R Target"
+                exit_reason = "Pullback 1.5R Target"
             elif days_held >= MAX_HOLD_DAYS:
-                exit_price = price
-                exit_reason = "1-Week Time Exit"
+                exit_price = close_p
+                exit_reason = "5-Day Time Exit"
 
             if exit_price is not None:
                 proceeds = qty * exit_price
@@ -167,23 +170,27 @@ def run_weekly_swing_backtest(bars):
                 qty = 0
                 days_held = 0
 
-        elif i >= max(EMA_SLOW, LOOKBACK_HIGH):
-            prior_high = max(b["high"] for b in bars[i - LOOKBACK_HIGH : i])
-            rsi_ok = 50.0 <= rsis[i] <= 70.0
+        elif i >= EMA_SLOW:
             trend_ok = ema_fast > ema_slow
-            breakout_ok = price >= prior_high
+            rsi_ok = RSI_MIN <= rsis[i] <= RSI_MAX
+            green_candle = close_p > open_p
+            # Pullback zone: bar's low dipped near/below EMA 20 and closed back near/above it
+            near_ema20 = (low_p <= ema_fast * 1.015) and (close_p >= ema_fast * 0.99)
 
-            if trend_ok and breakout_ok and rsi_ok and atrs[i] > 0:
-                risk_per_share = 1.5 * atrs[i]
-                sl = round(price - risk_per_share, 2)
-                tp = round(price + (TARGET_R * risk_per_share), 2)
+            if trend_ok and rsi_ok and green_candle and near_ema20 and atrs[i] > 0:
+                swing_low = min(b["low"] for b in bars[max(0, i - 2) : i + 1])
+                raw_risk = close_p - swing_low
+                risk_per_share = max(raw_risk, 0.75 * atrs[i])
+                sl = round(close_p - risk_per_share, 2)
+                tp = round(close_p + (TARGET_R * risk_per_share), 2)
+
                 deployable = cash * min(MAX_POSITION_PCT, 1.0 - CASH_BUFFER_PCT)
-                buy_qty = int(deployable // price)
+                buy_qty = int(deployable // close_p)
 
                 if buy_qty > 0 and sl > 0:
-                    cash -= buy_qty * price
+                    cash -= buy_qty * close_p
                     qty = buy_qty
-                    entry_price = price
+                    entry_price = close_p
                     stop_price = sl
                     target_price = tp
                     days_held = 0
@@ -192,16 +199,16 @@ def run_weekly_swing_backtest(bars):
                         "time": bar["time"],
                         "side": "BUY",
                         "qty": buy_qty,
-                        "price": round(price, 2),
+                        "price": round(close_p, 2),
                         "realizedPnl": 0.0,
-                        "source": f"1W Swing (SL {sl} / TP {tp})",
+                        "source": f"EMA20/50 Pullback (SL {sl} / TP {tp})",
                     })
                     if i == len(bars) - 1:
                         latest_signal = f"BUY NOW (SL {sl} / TP {tp})"
             elif i == len(bars) - 1 and trend_ok and rsi_ok:
-                latest_signal = f"WATCH (near {prior_high:.2f})"
+                latest_signal = f"WATCH (pullback near EMA20 {ema_fast:.2f})"
 
-        equity = cash + (qty * price)
+        equity = cash + (qty * close_p)
         equity_curve.append({"time": bar["time"], "value": round(equity, 2)})
 
     final_equity = equity_curve[-1]["value"] if equity_curve else INITIAL_CAPITAL
@@ -209,7 +216,7 @@ def run_weekly_swing_backtest(bars):
     win_rate_pct = (winning_trades / closed_trades) * 100.0 if closed_trades else 0.0
 
     summary = {
-        "strategy": "Weekly Swing (1W EMA+RSI)",
+        "strategy": "1W Pullback (EMA 20/50 + RSI 40-60)",
         "tradeCount": len(trades),
         "closedTrades": closed_trades,
         "winRatePct": round(win_rate_pct, 2),
@@ -243,7 +250,7 @@ def main():
                 "close": round(float(row["Close"]), 2),
             })
 
-        trades, equity_curve, summary = run_weekly_swing_backtest(bars)
+        trades, equity_curve, summary = run_ema_pullback_swing_backtest(bars)
         results[sym] = {
             "bars": bars,
             "trades": trades,
@@ -252,6 +259,7 @@ def main():
         }
         print(
             f"{sym}: {summary['signalNow']} | "
+            f"Trades: {summary['closedTrades']} | "
             f"Win: {summary['winRatePct']}% | Return: {summary['totalReturnPct']}%"
         )
 
@@ -262,7 +270,7 @@ def main():
         "tickers": results,
     }
     OUT_PATH.write_text(json.dumps(payload, allow_nan=False), encoding="utf-8")
-    print(f"Saved Weekly Swing backtest for {len(results)} tickers to {OUT_PATH}")
+    print(f"Saved EMA 20/50 pullback weekly swing backtest for {len(results)} tickers to {OUT_PATH}")
 
 
 if __name__ == "__main__":
