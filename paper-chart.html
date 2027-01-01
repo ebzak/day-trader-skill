@@ -72,8 +72,8 @@
       font-size: 13px;
       cursor: pointer;
     }
-    .dot-ema9 { width: 10px; height: 3px; background: #f59e0b; display: inline-block; border-radius: 2px; }
-    .dot-ema21 { width: 10px; height: 3px; background: #38bdf8; display: inline-block; border-radius: 2px; }
+    .dot-ema20 { width: 10px; height: 3px; background: #f59e0b; display: inline-block; border-radius: 2px; }
+    .dot-ema50 { width: 10px; height: 3px; background: #38bdf8; display: inline-block; border-radius: 2px; }
     #chart {
       width: 100%;
       height: 380px;
@@ -154,7 +154,7 @@
         <span class="stat-val" id="stat-cash">100,000.00</span>
       </div>
       <div class="stat-box">
-        <span class="stat-label">Position (<span id="stat-ticker">4250.SR</span>)</span>
+        <span class="stat-label">Position (<span id="stat-ticker">2222.SR</span>)</span>
         <span class="stat-val" id="stat-pos">0 sh @ 0.00</span>
       </div>
       <div class="stat-box">
@@ -167,14 +167,14 @@
   <!-- Paper Trading Toolbar -->
   <div class="toolbar">
     <select id="ticker">
-      <option value="2320.SR">2320.SR</option>
       <option value="2222.SR">2222.SR</option>
+      <option value="2320.SR">2320.SR</option>
       <option value="4250.SR">4250.SR</option>
       <option value="4030.SR">4030.SR</option>
       <option value="1180.SR">1180.SR</option>
     </select>
     <input id="qty" type="number" min="1" value="100" placeholder="Shares" style="width:85px;" />
-    <input id="price" type="number" step="0.01" value="47.48" placeholder="Price" style="width:95px;" />
+    <input id="price" type="number" step="0.01" value="26.44" placeholder="Price" style="width:95px;" />
     <button class="btn-buy" onclick="placePaperOrder('BUY')">Buy (Paper)</button>
     <button class="btn-sell" onclick="placePaperOrder('SELL')">Sell (Paper)</button>
     <button class="btn-export" onclick="exportPaperState()">Export JSON</button>
@@ -184,12 +184,12 @@
   <!-- EMA, Horizontal Line & Template Toolbar -->
   <div class="toolbar">
     <label class="chk-label">
-      <input type="checkbox" id="toggle-ema9" checked onchange="renderAll()" />
-      <span class="dot-ema9"></span> EMA 9
+      <input type="checkbox" id="toggle-ema20" checked onchange="renderAll()" />
+      <span class="dot-ema20"></span> EMA 20
     </label>
     <label class="chk-label">
-      <input type="checkbox" id="toggle-ema21" checked onchange="renderAll()" />
-      <span class="dot-ema21"></span> EMA 21
+      <input type="checkbox" id="toggle-ema50" checked onchange="renderAll()" />
+      <span class="dot-ema50"></span> EMA 50
     </label>
 
     <span style="color:#475569;">|</span>
@@ -204,7 +204,7 @@
   <!-- Saved Templates Toolbar -->
   <div class="toolbar">
     <strong style="font-size:12px; color:#94a3b8;">Templates:</strong>
-    <input id="tpl-name" type="text" placeholder="Template name (e.g. Swing EMA)" style="width:190px;" />
+    <input id="tpl-name" type="text" placeholder="Template name (e.g. 1W Pullback)" style="width:190px;" />
     <button class="btn-export" onclick="saveTemplate()">Save Template</button>
     <select id="tpl-select" style="min-width:150px;">
       <option value="">-- Select template --</option>
@@ -219,7 +219,7 @@
   <!-- Backtest Equity Curve Panel -->
   <div class="panel">
     <div class="bt-header">
-      <strong id="bt-title">EMA 9/21 Backtest Equity Curve (SAR)</strong>
+      <strong id="bt-title">1W Pullback (EMA 20/50 + RSI 40-60) Backtest Equity Curve (SAR)</strong>
       <div class="stats">
         <div class="stat-box">
           <span class="stat-label">Total Return</span>
@@ -267,18 +267,18 @@
     const DEFAULT_CASH = 100000.0;
 
     const FALLBACK_DATA = {
-      "2320.SR": {
+      "2222.SR": {
         bars: [
-          { time: "2026-12-24", open: 47.80, high: 48.20, low: 47.60, close: 48.00 },
-          { time: "2026-12-27", open: 48.00, high: 48.40, low: 47.90, close: 48.25 },
-          { time: "2026-12-28", open: 48.25, high: 48.30, low: 47.70, close: 47.86 },
-          { time: "2026-12-29", open: 47.86, high: 48.10, low: 47.65, close: 47.95 },
-          { time: "2026-12-30", open: 47.95, high: 48.35, low: 47.85, close: 48.18 },
-          { time: "2026-12-31", open: 48.18, high: 48.38, low: 47.30, close: 47.48 },
+          { time: "2026-12-24", open: 26.10, high: 26.35, low: 26.00, close: 26.20 },
+          { time: "2026-12-27", open: 26.20, high: 26.40, low: 26.12, close: 26.30 },
+          { time: "2026-12-28", open: 26.30, high: 26.36, low: 26.10, close: 26.18 },
+          { time: "2026-12-29", open: 26.18, high: 26.32, low: 26.05, close: 26.22 },
+          { time: "2026-12-30", open: 26.22, high: 26.44, low: 26.18, close: 26.38 },
+          { time: "2026-12-31", open: 26.38, high: 26.50, low: 26.20, close: 26.44 },
         ],
         trades: [],
         equityCurve: [],
-        summary: { strategy: "EMA 9/21", tradeCount: 0, closedTrades: 0, winRatePct: 0, finalEquity: 100000, totalReturnPct: 0 },
+        summary: { strategy: "1W Pullback (EMA 20/50 + RSI 40-60)", tradeCount: 0, closedTrades: 0, winRatePct: 0, finalEquity: 100000, totalReturnPct: 0 },
       },
     };
 
@@ -302,7 +302,6 @@
     let hlinesByTicker = loadJson(HLINE_KEY, {});
     let templates = loadJson(TPL_KEY, {});
 
-    // Compute EMA series from bars
     function computeEMA(bars, period) {
       if (!bars || bars.length === 0) return [];
       const k = 2 / (period + 1);
@@ -313,7 +312,7 @@
       });
     }
 
-    // 1. Initialize Candlestick + EMA Chart (v4.2.1)
+    // 1. Initialize Candlestick + EMA 20 / EMA 50 Chart (v4.2.1)
     const chartContainer = document.getElementById("chart");
     const chart = LightweightCharts.createChart(chartContainer, {
       layout: { background: { color: "#0f172a" }, textColor: "#cbd5e1" },
@@ -330,21 +329,20 @@
       wickDownColor: "#dc2626",
     });
 
-    const ema9Series = chart.addLineSeries({
+    const ema20Series = chart.addLineSeries({
       color: "#f59e0b",
       lineWidth: 2,
-      title: "EMA 9",
+      title: "EMA 20",
       priceLineVisible: false,
     });
 
-    const ema21Series = chart.addLineSeries({
+    const ema50Series = chart.addLineSeries({
       color: "#38bdf8",
       lineWidth: 2,
-      title: "EMA 21",
+      title: "EMA 50",
       priceLineVisible: false,
     });
 
-    // Click handler to place horizontal line
     chart.subscribeClick((param) => {
       if (!drawHLineMode || !param.point) return;
       const clickedPrice = candleSeries.coordinateToPrice(param.point.y);
@@ -415,7 +413,6 @@
       renderAll();
     }
 
-    // Template Management
     function refreshTemplateDropdown() {
       const sel = document.getElementById("tpl-select");
       const current = sel.value;
@@ -435,8 +432,8 @@
       const ticker = document.getElementById("ticker").value;
       templates[name] = {
         ticker,
-        showEma9: document.getElementById("toggle-ema9").checked,
-        showEma21: document.getElementById("toggle-ema21").checked,
+        showEma20: document.getElementById("toggle-ema20").checked,
+        showEma50: document.getElementById("toggle-ema50").checked,
         hlines: [...(hlinesByTicker[ticker] || [])],
       };
       saveJson(TPL_KEY, templates);
@@ -453,8 +450,8 @@
       if (tpl.ticker && backtestTickers[tpl.ticker]) {
         document.getElementById("ticker").value = tpl.ticker;
       }
-      document.getElementById("toggle-ema9").checked = Boolean(tpl.showEma9);
-      document.getElementById("toggle-ema21").checked = Boolean(tpl.showEma21);
+      document.getElementById("toggle-ema20").checked = Boolean(tpl.showEma20 ?? tpl.showEma9 ?? true);
+      document.getElementById("toggle-ema50").checked = Boolean(tpl.showEma50 ?? tpl.showEma21 ?? true);
       const activeTicker = document.getElementById("ticker").value;
       hlinesByTicker[activeTicker] = [...(tpl.hlines || [])];
       saveJson(HLINE_KEY, hlinesByTicker);
@@ -477,10 +474,10 @@
       const entry = backtestTickers[ticker] || { bars: [], trades: [], equityCurve: [], summary: {} };
       const bars = entry.bars || [];
 
-      // 1. Candles + EMA 9 / EMA 21
+      // 1. Candles + EMA 20 / EMA 50
       candleSeries.setData(bars);
-      ema9Series.setData(document.getElementById("toggle-ema9").checked ? computeEMA(bars, 9) : []);
-      ema21Series.setData(document.getElementById("toggle-ema21").checked ? computeEMA(bars, 21) : []);
+      ema20Series.setData(document.getElementById("toggle-ema20").checked ? computeEMA(bars, 20) : []);
+      ema50Series.setData(document.getElementById("toggle-ema50").checked ? computeEMA(bars, 50) : []);
       chart.timeScale().fitContent();
 
       if (bars.length > 0) {
@@ -495,7 +492,7 @@
       const tradeCount = Number(summary.tradeCount || (entry.trades ? entry.trades.length : 0));
       const closedTrades = Number(summary.closedTrades || 0);
       const finalEquity = Number(summary.finalEquity || DEFAULT_CASH);
-      const strategyName = summary.strategy || "EMA 9/21";
+      const strategyName = summary.strategy || "1W Pullback (EMA 20/50 + RSI 40-60)";
 
       document.getElementById("bt-title").textContent = `${strategyName} Backtest Equity Curve — ${ticker}`;
       const retEl = document.getElementById("bt-return");
