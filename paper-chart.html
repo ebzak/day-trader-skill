@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tadawul Paper Trader &amp; Backtest Chart</title>
-  <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -202,8 +202,8 @@
       return {
         cash: DEFAULT_CASH,
         realizedPnl: 0.0,
-        positions: {}, // { "4250.SR": { qty: 100, avgCost: 17.10 } }
-        trades: [],    // saved paper fills across all sessions
+        positions: {},
+        trades: [],
       };
     }
 
@@ -213,7 +213,7 @@
 
     let state = loadState();
 
-    // Initialize TradingView Lightweight Chart
+    // Initialize TradingView Lightweight Chart (v4.2.1)
     const chartContainer = document.getElementById("chart");
     const chart = LightweightCharts.createChart(chartContainer, {
       layout: { background: { color: "#0f172a" }, textColor: "#cbd5e1" },
@@ -245,6 +245,8 @@
 
       // 1. Candles
       candleSeries.setData(entry.bars);
+      chart.timeScale().fitContent();
+
       if (entry.bars.length > 0) {
         const lastClose = entry.bars[entry.bars.length - 1].close;
         document.getElementById("price").value = Number(lastClose).toFixed(2);
@@ -254,10 +256,11 @@
       const btTrades = (entry.trades || []).map((t) => ({ ...t, ticker, source: "Backtest" }));
       const paperTrades = state.trades.filter((t) => t.ticker === ticker);
       const combinedMarkers = [...btTrades, ...paperTrades]
-        .filter((t) => t.barTime)
-        .sort((a, b) => (a.barTime > b.barTime ? 1 : a.barTime < b.barTime ? -1 : 0))
+        .filter((t) => t.barTime || t.time)
+        .map((t) => ({ ...t, markerTime: t.barTime || t.time }))
+        .sort((a, b) => (a.markerTime > b.markerTime ? 1 : a.markerTime < b.markerTime ? -1 : 0))
         .map((t) => ({
-          time: t.barTime,
+          time: t.markerTime,
           position: t.side === "BUY" ? "belowBar" : "aboveBar",
           color: t.side === "BUY" ? "#16a34a" : "#dc2626",
           shape: t.side === "BUY" ? "arrowUp" : "arrowDown",
@@ -391,7 +394,7 @@
         }
       } catch (e) {
         document.getElementById("status").textContent =
-          "Using sample bars (add ./data/backtest_results.json to load real backtest data). Paper trades still save across sessions.";
+          "Using sample bars (run fetch_backtest.py to load 1-year history). Paper trades still save across sessions.";
       }
 
       document.getElementById("ticker").addEventListener("change", renderAll);
