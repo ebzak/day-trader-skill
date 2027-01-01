@@ -33,6 +33,7 @@
       border: 1px solid #334155;
       border-radius: 6px;
       padding: 6px 10px;
+      min-width: 105px;
     }
     .stat-label { color: #94a3b8; font-size: 11px; display: block; }
     .stat-val { font-weight: 600; font-size: 14px; }
@@ -40,15 +41,15 @@
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       align-items: center;
       background: #1e293b;
-      padding: 10px;
+      padding: 9px 10px;
       border-radius: 8px;
       border: 1px solid #334155;
     }
     input, select, button {
-      padding: 7px 10px;
+      padding: 6px 10px;
       border-radius: 6px;
       border: 1px solid #334155;
       background: #0f172a;
@@ -56,17 +57,39 @@
       font-size: 13px;
     }
     button { cursor: pointer; font-weight: 600; }
+    button:hover { opacity: 0.92; }
     .btn-buy { background: #16a34a; border-color: #16a34a; }
     .btn-sell { background: #dc2626; border-color: #dc2626; }
     .btn-reset { background: #475569; border-color: #475569; margin-left: auto; }
     .btn-export { background: #2563eb; border-color: #2563eb; }
+    .btn-tool { background: #334155; border-color: #475569; }
+    .btn-tool.active { background: #eab308; border-color: #eab308; color: #0f172a; }
+    .btn-danger { background: #7f1d1d; border-color: #991b1b; }
+    .chk-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .dot-ema9 { width: 10px; height: 3px; background: #f59e0b; display: inline-block; border-radius: 2px; }
+    .dot-ema21 { width: 10px; height: 3px; background: #38bdf8; display: inline-block; border-radius: 2px; }
     #chart {
       width: 100%;
       height: 380px;
       border-radius: 8px;
       overflow: hidden;
       border: 1px solid #334155;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
+      cursor: crosshair;
+    }
+    #equity-chart {
+      width: 100%;
+      height: 170px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #334155;
+      margin-top: 8px;
     }
     .panel {
       background: #1e293b;
@@ -74,6 +97,32 @@
       border-radius: 8px;
       padding: 12px;
       margin-bottom: 12px;
+    }
+    .bt-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .hline-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #0f172a;
+      border: 1px solid #475569;
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 12px;
+      margin: 4px 4px 0 0;
+    }
+    .hline-chip button {
+      background: none;
+      border: none;
+      color: #f87171;
+      padding: 0 2px;
+      font-size: 13px;
+      line-height: 1;
     }
     table {
       width: 100%;
@@ -90,6 +139,7 @@
     .buy-text { color: #4ade80; font-weight: 600; }
     .sell-text { color: #f87171; font-weight: 600; }
     #status { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+    #draw-hint { font-size: 12px; color: #eab308; margin-left: 6px; display: none; }
   </style>
 </head>
 <body>
@@ -114,23 +164,83 @@
     </div>
   </div>
 
+  <!-- Paper Trading Toolbar -->
   <div class="toolbar">
     <select id="ticker">
-      <option value="4250.SR">4250.SR</option>
-      <option value="2222.SR">2222.SR</option>
       <option value="2320.SR">2320.SR</option>
+      <option value="2222.SR">2222.SR</option>
+      <option value="4250.SR">4250.SR</option>
       <option value="4030.SR">4030.SR</option>
       <option value="1180.SR">1180.SR</option>
     </select>
-    <input id="qty" type="number" min="1" value="100" placeholder="Shares" style="width:90px;" />
-    <input id="price" type="number" step="0.01" value="17.10" placeholder="Price" style="width:100px;" />
+    <input id="qty" type="number" min="1" value="100" placeholder="Shares" style="width:85px;" />
+    <input id="price" type="number" step="0.01" value="47.48" placeholder="Price" style="width:95px;" />
     <button class="btn-buy" onclick="placePaperOrder('BUY')">Buy (Paper)</button>
     <button class="btn-sell" onclick="placePaperOrder('SELL')">Sell (Paper)</button>
     <button class="btn-export" onclick="exportPaperState()">Export JSON</button>
     <button class="btn-reset" onclick="resetPaperAccount()">Reset Account</button>
   </div>
 
+  <!-- EMA, Horizontal Line & Template Toolbar -->
+  <div class="toolbar">
+    <label class="chk-label">
+      <input type="checkbox" id="toggle-ema9" checked onchange="renderAll()" />
+      <span class="dot-ema9"></span> EMA 9
+    </label>
+    <label class="chk-label">
+      <input type="checkbox" id="toggle-ema21" checked onchange="renderAll()" />
+      <span class="dot-ema21"></span> EMA 21
+    </label>
+
+    <span style="color:#475569;">|</span>
+
+    <button id="btn-draw-hline" class="btn-tool" onclick="toggleDrawHLine()">+ Horizontal Line</button>
+    <input id="hline-price" type="number" step="0.01" placeholder="Price" style="width:85px;" />
+    <button class="btn-tool" onclick="addHLineFromInput()">Add</button>
+    <button class="btn-danger" onclick="clearTickerHLines()">Clear Lines</button>
+    <span id="draw-hint">Click on chart to place line</span>
+  </div>
+
+  <!-- Saved Templates Toolbar -->
+  <div class="toolbar">
+    <strong style="font-size:12px; color:#94a3b8;">Templates:</strong>
+    <input id="tpl-name" type="text" placeholder="Template name (e.g. Swing EMA)" style="width:190px;" />
+    <button class="btn-export" onclick="saveTemplate()">Save Template</button>
+    <select id="tpl-select" style="min-width:150px;">
+      <option value="">-- Select template --</option>
+    </select>
+    <button class="btn-tool" onclick="loadSelectedTemplate()">Load</button>
+    <button class="btn-danger" onclick="deleteSelectedTemplate()">Delete</button>
+  </div>
+
   <div id="chart"></div>
+  <div id="hline-list" style="margin-bottom: 10px;"></div>
+
+  <!-- Backtest Equity Curve Panel -->
+  <div class="panel">
+    <div class="bt-header">
+      <strong id="bt-title">EMA 9/21 Backtest Equity Curve (SAR)</strong>
+      <div class="stats">
+        <div class="stat-box">
+          <span class="stat-label">Total Return</span>
+          <span class="stat-val" id="bt-return">0.00%</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Win Rate</span>
+          <span class="stat-val" id="bt-winrate">0.00%</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Trades (Closed)</span>
+          <span class="stat-val" id="bt-trades">0 (0)</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Final Equity (SAR)</span>
+          <span class="stat-val" id="bt-equity">100,000.00</span>
+        </div>
+      </div>
+    </div>
+    <div id="equity-chart"></div>
+  </div>
 
   <div class="panel">
     <strong>Saved Paper &amp; Backtest Trades (Persists Across Sessions)</strong>
@@ -152,32 +262,11 @@
 
   <script>
     const STORAGE_KEY = "tadawul_paper_trader_v1";
+    const HLINE_KEY = "tadawul_hlines_v1";
+    const TPL_KEY = "tadawul_templates_v1";
     const DEFAULT_CASH = 100000.0;
 
-    // Fallback sample candles if ./data/backtest_results.json is not yet created
     const FALLBACK_DATA = {
-      "4250.SR": {
-        bars: [
-          { time: "2026-12-24", open: 17.20, high: 17.45, low: 17.05, close: 17.35 },
-          { time: "2026-12-27", open: 17.35, high: 17.50, low: 17.10, close: 17.18 },
-          { time: "2026-12-28", open: 17.18, high: 17.30, low: 16.95, close: 17.02 },
-          { time: "2026-12-29", open: 17.02, high: 17.25, low: 16.90, close: 17.15 },
-          { time: "2026-12-30", open: 17.15, high: 17.48, low: 17.10, close: 17.42 },
-          { time: "2026-12-31", open: 17.40, high: 17.44, low: 16.90, close: 17.10 },
-        ],
-        trades: [],
-      },
-      "2222.SR": {
-        bars: [
-          { time: "2026-12-24", open: 26.10, high: 26.35, low: 26.00, close: 26.20 },
-          { time: "2026-12-27", open: 26.20, high: 26.40, low: 26.12, close: 26.30 },
-          { time: "2026-12-28", open: 26.30, high: 26.36, low: 26.10, close: 26.18 },
-          { time: "2026-12-29", open: 26.18, high: 26.32, low: 26.05, close: 26.22 },
-          { time: "2026-12-30", open: 26.22, high: 26.44, low: 26.18, close: 26.38 },
-          { time: "2026-12-31", open: 26.38, high: 26.46, low: 26.20, close: 26.26 },
-        ],
-        trades: [],
-      },
       "2320.SR": {
         bars: [
           { time: "2026-12-24", open: 47.80, high: 48.20, low: 47.60, close: 48.00 },
@@ -185,41 +274,52 @@
           { time: "2026-12-28", open: 48.25, high: 48.30, low: 47.70, close: 47.86 },
           { time: "2026-12-29", open: 47.86, high: 48.10, low: 47.65, close: 47.95 },
           { time: "2026-12-30", open: 47.95, high: 48.35, low: 47.85, close: 48.18 },
-          { time: "2026-12-31", open: 48.18, high: 48.38, low: 48.00, close: 48.22 },
+          { time: "2026-12-31", open: 48.18, high: 48.38, low: 47.30, close: 47.48 },
         ],
         trades: [],
+        equityCurve: [],
+        summary: { strategy: "EMA 9/21", tradeCount: 0, closedTrades: 0, winRatePct: 0, finalEquity: 100000, totalReturnPct: 0 },
       },
     };
 
     let backtestTickers = FALLBACK_DATA;
     let activePriceLines = [];
+    let drawHLineMode = false;
 
-    function loadState() {
+    function loadJson(key, fallback) {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(key);
         if (raw) return JSON.parse(raw);
       } catch (e) {}
-      return {
-        cash: DEFAULT_CASH,
-        realizedPnl: 0.0,
-        positions: {},
-        trades: [],
-      };
+      return fallback;
     }
 
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    function saveJson(key, val) {
+      localStorage.setItem(key, JSON.stringify(val));
     }
 
-    let state = loadState();
+    let state = loadJson(STORAGE_KEY, { cash: DEFAULT_CASH, realizedPnl: 0.0, positions: {}, trades: [] });
+    let hlinesByTicker = loadJson(HLINE_KEY, {});
+    let templates = loadJson(TPL_KEY, {});
 
-    // Initialize TradingView Lightweight Chart (v4.2.1)
+    // Compute EMA series from bars
+    function computeEMA(bars, period) {
+      if (!bars || bars.length === 0) return [];
+      const k = 2 / (period + 1);
+      let ema = bars[0].close;
+      return bars.map((b, i) => {
+        ema = i === 0 ? b.close : (b.close - ema) * k + ema;
+        return { time: b.time, value: Number(ema.toFixed(4)) };
+      });
+    }
+
+    // 1. Initialize Candlestick + EMA Chart (v4.2.1)
     const chartContainer = document.getElementById("chart");
     const chart = LightweightCharts.createChart(chartContainer, {
       layout: { background: { color: "#0f172a" }, textColor: "#cbd5e1" },
       grid: { vertLines: { color: "#1e293b" }, horzLines: { color: "#1e293b" } },
       rightPriceScale: { borderColor: "#334155" },
-      timeScale: { borderColor: "#334155" },
+      timeScale: { borderColor: "#334155", timeVisible: true },
     });
 
     const candleSeries = chart.addCandlestickSeries({
@@ -230,8 +330,47 @@
       wickDownColor: "#dc2626",
     });
 
+    const ema9Series = chart.addLineSeries({
+      color: "#f59e0b",
+      lineWidth: 2,
+      title: "EMA 9",
+      priceLineVisible: false,
+    });
+
+    const ema21Series = chart.addLineSeries({
+      color: "#38bdf8",
+      lineWidth: 2,
+      title: "EMA 21",
+      priceLineVisible: false,
+    });
+
+    // Click handler to place horizontal line
+    chart.subscribeClick((param) => {
+      if (!drawHLineMode || !param.point) return;
+      const clickedPrice = candleSeries.coordinateToPrice(param.point.y);
+      if (clickedPrice === null || isNaN(clickedPrice)) return;
+      addHorizontalLine(Number(clickedPrice.toFixed(2)));
+      toggleDrawHLine(false);
+    });
+
+    // 2. Initialize Equity Curve Line Chart (v4.2.1)
+    const equityContainer = document.getElementById("equity-chart");
+    const equityChart = LightweightCharts.createChart(equityContainer, {
+      layout: { background: { color: "#0f172a" }, textColor: "#cbd5e1" },
+      grid: { vertLines: { color: "#1e293b" }, horzLines: { color: "#1e293b" } },
+      rightPriceScale: { borderColor: "#334155" },
+      timeScale: { borderColor: "#334155", timeVisible: true },
+    });
+
+    const equitySeries = equityChart.addLineSeries({
+      color: "#38bdf8",
+      lineWidth: 2,
+      priceFormat: { type: "price", precision: 2, minMove: 0.01 },
+    });
+
     window.addEventListener("resize", () => {
       chart.applyOptions({ width: chartContainer.clientWidth });
+      equityChart.applyOptions({ width: equityContainer.clientWidth });
     });
 
     function clearPriceLines() {
@@ -239,21 +378,142 @@
       activePriceLines = [];
     }
 
+    function toggleDrawHLine(forceState) {
+      drawHLineMode = typeof forceState === "boolean" ? forceState : !drawHLineMode;
+      document.getElementById("btn-draw-hline").classList.toggle("active", drawHLineMode);
+      document.getElementById("draw-hint").style.display = drawHLineMode ? "inline" : "none";
+    }
+
+    function addHorizontalLine(price) {
+      const ticker = document.getElementById("ticker").value;
+      if (!price || isNaN(price) || price <= 0) return;
+      if (!hlinesByTicker[ticker]) hlinesByTicker[ticker] = [];
+      hlinesByTicker[ticker].push(Number(price.toFixed(2)));
+      saveJson(HLINE_KEY, hlinesByTicker);
+      renderAll();
+    }
+
+    function addHLineFromInput() {
+      const val = Number(document.getElementById("hline-price").value);
+      if (!val || val <= 0) return alert("Enter a valid price for the horizontal line.");
+      addHorizontalLine(val);
+      document.getElementById("hline-price").value = "";
+    }
+
+    function removeHLine(index) {
+      const ticker = document.getElementById("ticker").value;
+      if (!hlinesByTicker[ticker]) return;
+      hlinesByTicker[ticker].splice(index, 1);
+      saveJson(HLINE_KEY, hlinesByTicker);
+      renderAll();
+    }
+
+    function clearTickerHLines() {
+      const ticker = document.getElementById("ticker").value;
+      hlinesByTicker[ticker] = [];
+      saveJson(HLINE_KEY, hlinesByTicker);
+      renderAll();
+    }
+
+    // Template Management
+    function refreshTemplateDropdown() {
+      const sel = document.getElementById("tpl-select");
+      const current = sel.value;
+      sel.innerHTML = '<option value="">-- Select template --</option>';
+      Object.keys(templates).sort().forEach((name) => {
+        const opt = document.createElement("option");
+        opt.value = name;
+        opt.textContent = name;
+        sel.appendChild(opt);
+      });
+      if (templates[current]) sel.value = current;
+    }
+
+    function saveTemplate() {
+      const name = document.getElementById("tpl-name").value.trim();
+      if (!name) return alert("Enter a template name.");
+      const ticker = document.getElementById("ticker").value;
+      templates[name] = {
+        ticker,
+        showEma9: document.getElementById("toggle-ema9").checked,
+        showEma21: document.getElementById("toggle-ema21").checked,
+        hlines: [...(hlinesByTicker[ticker] || [])],
+      };
+      saveJson(TPL_KEY, templates);
+      refreshTemplateDropdown();
+      document.getElementById("tpl-select").value = name;
+      document.getElementById("tpl-name").value = "";
+      document.getElementById("status").textContent = `Saved template "${name}"`;
+    }
+
+    function loadSelectedTemplate() {
+      const name = document.getElementById("tpl-select").value;
+      if (!name || !templates[name]) return alert("Select a saved template first.");
+      const tpl = templates[name];
+      if (tpl.ticker && backtestTickers[tpl.ticker]) {
+        document.getElementById("ticker").value = tpl.ticker;
+      }
+      document.getElementById("toggle-ema9").checked = Boolean(tpl.showEma9);
+      document.getElementById("toggle-ema21").checked = Boolean(tpl.showEma21);
+      const activeTicker = document.getElementById("ticker").value;
+      hlinesByTicker[activeTicker] = [...(tpl.hlines || [])];
+      saveJson(HLINE_KEY, hlinesByTicker);
+      renderAll();
+      document.getElementById("status").textContent = `Loaded template "${name}"`;
+    }
+
+    function deleteSelectedTemplate() {
+      const name = document.getElementById("tpl-select").value;
+      if (!name || !templates[name]) return;
+      if (!confirm(`Delete template "${name}"?`)) return;
+      delete templates[name];
+      saveJson(TPL_KEY, templates);
+      refreshTemplateDropdown();
+      document.getElementById("status").textContent = `Deleted template "${name}"`;
+    }
+
     function renderAll() {
       const ticker = document.getElementById("ticker").value;
-      const entry = backtestTickers[ticker] || { bars: [], trades: [] };
+      const entry = backtestTickers[ticker] || { bars: [], trades: [], equityCurve: [], summary: {} };
+      const bars = entry.bars || [];
 
-      // 1. Candles
-      candleSeries.setData(entry.bars);
+      // 1. Candles + EMA 9 / EMA 21
+      candleSeries.setData(bars);
+      ema9Series.setData(document.getElementById("toggle-ema9").checked ? computeEMA(bars, 9) : []);
+      ema21Series.setData(document.getElementById("toggle-ema21").checked ? computeEMA(bars, 21) : []);
       chart.timeScale().fitContent();
 
-      if (entry.bars.length > 0) {
-        const lastClose = entry.bars[entry.bars.length - 1].close;
+      if (bars.length > 0) {
+        const lastClose = bars[bars.length - 1].close;
         document.getElementById("price").value = Number(lastClose).toFixed(2);
       }
 
-      // 2. Combine backtest trades + saved paper trades for markers on this ticker
-      const btTrades = (entry.trades || []).map((t) => ({ ...t, ticker, source: "Backtest" }));
+      // 2. Backtest Equity Curve & Summary Stats
+      const summary = entry.summary || {};
+      const returnPct = Number(summary.totalReturnPct || 0);
+      const winRatePct = Number(summary.winRatePct || 0);
+      const tradeCount = Number(summary.tradeCount || (entry.trades ? entry.trades.length : 0));
+      const closedTrades = Number(summary.closedTrades || 0);
+      const finalEquity = Number(summary.finalEquity || DEFAULT_CASH);
+      const strategyName = summary.strategy || "EMA 9/21";
+
+      document.getElementById("bt-title").textContent = `${strategyName} Backtest Equity Curve — ${ticker}`;
+      const retEl = document.getElementById("bt-return");
+      retEl.textContent = `${returnPct >= 0 ? "+" : ""}${returnPct.toFixed(2)}%`;
+      retEl.style.color = returnPct > 0 ? "#4ade80" : returnPct < 0 ? "#f87171" : "#f8fafc";
+
+      document.getElementById("bt-winrate").textContent = `${winRatePct.toFixed(2)}%`;
+      document.getElementById("bt-trades").textContent = `${tradeCount} (${closedTrades})`;
+      document.getElementById("bt-equity").textContent = finalEquity.toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+
+      equitySeries.setData(entry.equityCurve || []);
+      equityChart.timeScale().fitContent();
+
+      // 3. Trade markers
+      const btTrades = (entry.trades || []).map((t) => ({ ...t, ticker, source: t.source || "Backtest" }));
       const paperTrades = state.trades.filter((t) => t.ticker === ticker);
       const combinedMarkers = [...btTrades, ...paperTrades]
         .filter((t) => t.barTime || t.time)
@@ -268,22 +528,39 @@
         }));
       candleSeries.setMarkers(combinedMarkers);
 
-      // 3. Draw average cost line if holding position in this ticker
+      // 4. Price lines: Average Cost + User Horizontal Lines
       clearPriceLines();
       const pos = state.positions[ticker] || { qty: 0, avgCost: 0 };
       if (pos.qty > 0) {
-        const line = candleSeries.createPriceLine({
+        activePriceLines.push(candleSeries.createPriceLine({
           price: pos.avgCost,
-          color: "#eab308",
+          color: "#22c55e",
           lineWidth: 2,
           lineStyle: LightweightCharts.LineStyle.Dashed,
           axisLabelVisible: true,
           title: `AVG ${pos.qty}`,
-        });
-        activePriceLines.push(line);
+        }));
       }
 
-      // 4. Update stats bar
+      const lines = hlinesByTicker[ticker] || [];
+      const hlineListEl = document.getElementById("hline-list");
+      hlineListEl.innerHTML = "";
+      lines.forEach((p, idx) => {
+        activePriceLines.push(candleSeries.createPriceLine({
+          price: p,
+          color: "#eab308",
+          lineWidth: 2,
+          lineStyle: LightweightCharts.LineStyle.Solid,
+          axisLabelVisible: true,
+          title: `H-LINE ${p.toFixed(2)}`,
+        }));
+        const chip = document.createElement("span");
+        chip.className = "hline-chip";
+        chip.innerHTML = `Line @ ${p.toFixed(2)} <button title="Remove" onclick="removeHLine(${idx})">&times;</button>`;
+        hlineListEl.appendChild(chip);
+      });
+
+      // 5. Paper stats bar
       document.getElementById("stat-cash").textContent = state.cash.toLocaleString("en-US", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
@@ -294,10 +571,10 @@
       document.getElementById("stat-pnl").style.color =
         state.realizedPnl > 0 ? "#4ade80" : state.realizedPnl < 0 ? "#f87171" : "#f8fafc";
 
-      // 5. Render trade blotter table (newest first)
+      // 6. Trade blotter table
       const tbody = document.getElementById("trade-log");
       tbody.innerHTML = "";
-      const allRows = [...state.trades.slice().reverse(), ...btTrades];
+      const allRows = [...state.trades.slice().reverse(), ...btTrades.slice().reverse()];
       allRows.forEach((t) => {
         const tr = document.createElement("tr");
         const sideCls = t.side === "BUY" ? "buy-text" : "sell-text";
@@ -353,16 +630,16 @@
         source: "Paper",
       });
 
-      saveState();
+      saveJson(STORAGE_KEY, state);
       renderAll();
     }
 
     function exportPaperState() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify({ state, hlinesByTicker, templates }, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "paper_trades_backup.json";
+      a.download = "paper_trades_and_templates.json";
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -370,11 +647,12 @@
     function resetPaperAccount() {
       if (!confirm("Reset paper cash to 100,000 SAR and clear all saved paper trades?")) return;
       state = { cash: DEFAULT_CASH, realizedPnl: 0.0, positions: {}, trades: [] };
-      saveState();
+      saveJson(STORAGE_KEY, state);
       renderAll();
     }
 
     async function init() {
+      refreshTemplateDropdown();
       try {
         const res = await fetch(`./data/backtest_results.json?t=${Date.now()}`);
         if (!res.ok) throw new Error("No JSON file found yet");
@@ -394,7 +672,7 @@
         }
       } catch (e) {
         document.getElementById("status").textContent =
-          "Using sample bars (run fetch_backtest.py to load 1-year history). Paper trades still save across sessions.";
+          "Using sample bars (run fetch_backtest.py to load 1-year history).";
       }
 
       document.getElementById("ticker").addEventListener("change", renderAll);
