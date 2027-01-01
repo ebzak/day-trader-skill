@@ -1,4 +1,5 @@
-name: Update Tadawul Snapshot
+- name: Fetch 1Y historical data for backtesting
+  run: python fetch_backtest.py
 
 on:
   schedule:
@@ -42,7 +43,7 @@ jobs:
 
       - name: Commit and push tadawul_snapshot.json
         run: |
-          git add tadawul_snapshot.json
+          git add data/backtest_results.json
           if git diff --staged --quiet; then
             echo "No changes to tadawul_snapshot.json."
             exit 0
