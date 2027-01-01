@@ -3,7 +3,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 import yfinance as yf
 
-# Loads your existing watchlist automatically if present
+INTERVAL = "5m"
+PERIOD = "60d"  # Yahoo Finance max allowed for 5m interval
+OUT_PATH = Path("data/backtest_results.json")
+
 def load_tickers():
     wl = Path("tadawul_watchlist.json")
     if wl.exists():
@@ -16,40 +19,52 @@ def load_tickers():
 
 def main():
     tickers = load_tickers()
+
+    # Load existing saved bars so history accumulates over time
+    existing = {}
+    if OUT_PATH.exists():
+        try:
+            existing = json.loads(OUT_PATH.read_text(encoding="utf-8")).get("tickers", {})
+        except Exception:
+            existing = {}
+
     results = {}
 
     for sym in tickers:
-        df = yf.download(sym, period="1y", interval="1d", progress=False, auto_adjust=False)
+        df = yf.download(sym, period=PERIOD, interval=INTERVAL, progress=False, auto_adjust=False)
         if df is None or df.empty:
             continue
 
-        # Handle MultiIndex columns from newer yfinance versions
         if hasattr(df.columns, "levels"):
             df.columns = [c[0] for c in df.columns]
 
-        bars = []
+        # Merge old + new bars keyed by Unix timestamp (int seconds)
+        merged = {b["time"]: b for b in existing.get(sym, {}).get("bars", []) if isinstance(b.get("time"), int)}
+
         for idx, row in df.iterrows():
-            bars.append({
-                "time": idx.strftime("%Y-%m-%d"),
+            ts = int(idx.timestamp())  # Lightweight Charts requires int Unix seconds for intraday
+            merged[ts] = {
+                "time": ts,
                 "open": round(float(row["Open"]), 2),
                 "high": round(float(row["High"]), 2),
                 "low": round(float(row["Low"]), 2),
                 "close": round(float(row["Close"]), 2),
-            })
+            }
 
+        bars = [merged[k] for k in sorted(merged.keys())]
         results[sym] = {
             "bars": bars,
-            "trades": [],  # Plug trader-ema-signal backtest trades here next
+            "trades": existing.get(sym, {}).get("trades", []),
         }
 
-    out = Path("data/backtest_results.json")
-    out.parent.mkdir(parents=True, exist_ok=True)
+    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "interval": INTERVAL,
         "tickers": results,
     }
-    out.write_text(json.dumps(payload, indent=2, allow_nan=False), encoding="utf-8")
-    print(f"Saved 1y history for {len(results)} tickers to {out}")
+    OUT_PATH.write_text(json.dumps(payload, allow_nan=False), encoding="utf-8")
+    print(f"Saved {INTERVAL} bars for {len(results)} tickers to {OUT_PATH}")
 
 if __name__ == "__main__":
     main()
