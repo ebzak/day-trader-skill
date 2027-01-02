@@ -1,5 +1,5 @@
 {
-  "updated_at_utc": "2027-01-02T09:14:32Z",
+  "updated_at_utc": "2027-01-02T11:02:30Z",
   "flat_by_ast": "14:55 AST",
   "quotes": [
     {
@@ -506,14 +506,14 @@
       "name": "Saudi Aramco",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 26.44,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:18:47Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "1120",
@@ -1019,14 +1019,14 @@
       "name": "Al Rajhi Bank",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 58.7,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:31Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "2010",
@@ -1532,14 +1532,14 @@
       "name": "SABIC",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 47.9,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:57Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "7010",
@@ -2045,14 +2045,14 @@
       "name": "STC",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 40.98,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:44Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "1180",
@@ -2558,14 +2558,14 @@
       "name": "SNB",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 36.18,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:13:37Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "1211",
@@ -3071,14 +3071,14 @@
       "name": "Ma'aden",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 53.95,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:13:49Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "2350",
@@ -3568,14 +3568,14 @@
       "name": "Saudi Kayan",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 4.85,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:48Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "4020",
@@ -4081,14 +4081,14 @@
       "name": "Saudi Real Estate",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 13.87,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:18:56Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "4003",
@@ -4594,14 +4594,14 @@
       "name": "Extra",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 69.0,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:18:02Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "4190",
@@ -5107,14 +5107,14 @@
       "name": "Jarir Marketing",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 14.85,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:42Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "2082",
@@ -5620,14 +5620,14 @@
       "name": "ACWA Power",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 165.9,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:32Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "5110",
@@ -6133,14 +6133,14 @@
       "name": "Saudi Electricity",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 15.83,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:10:20Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "1010",
@@ -6646,14 +6646,14 @@
       "name": "Riyad Bank",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 19.92,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:15:13Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "1060",
@@ -7159,14 +7159,14 @@
       "name": "SAB",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 31.68,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:15:46Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "1150",
@@ -7672,14 +7672,14 @@
       "name": "Alinma Bank",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 20.74,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:55Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "2280",
@@ -8185,14 +8185,14 @@
       "name": "Almarai",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 39.8,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:32Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "4200",
@@ -8698,14 +8698,14 @@
       "name": "Aldrees",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 108.2,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:48Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "6010",
@@ -9211,14 +9211,14 @@
       "name": "NADEC",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 11.0,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:17:59Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "2380",
@@ -9724,14 +9724,14 @@
       "name": "Petro Rabigh",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 12.6,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:15:43Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "1830",
@@ -10205,14 +10205,14 @@
       "name": "Leejam Sports",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 74.95,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:10:18Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "4030",
@@ -10718,14 +10718,14 @@
       "name": "Bahri",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 35.84,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:19Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "2050",
@@ -11231,14 +11231,14 @@
       "name": "Savola Group",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 20.8,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:42Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "3010",
@@ -11736,14 +11736,14 @@
       "name": "Arabian Cement",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 16.16,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:18:06Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
     },
     {
       "symbol": "2320",
@@ -12249,14 +12249,1024 @@
       "name": "Al Babtain Power and Telecom",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2714.5m exceeds 45m limit",
+        "reason": "bar age 2822.5m exceeds 45m limit",
         "entry": 48.22,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:18:44Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2714.5m exceeds 45m limit"
+      "reason": "bar age 2822.5m exceeds 45m limit"
+    },
+    {
+      "symbol": "2070",
+      "yahoo_symbol": "2070.SR",
+      "currency": "SAR",
+      "price": 22.03,
+      "prev_close": 22.13,
+      "change_percent": -0.45,
+      "volume": 152903,
+      "quote_time_utc": "2026-12-31T12:18:40Z",
+      "bars": [
+        {
+          "open": 22.13,
+          "high": 22.17,
+          "low": 22.12,
+          "close": 22.14,
+          "volume": 0,
+          "time_utc": "2026-12-31T07:00:00Z"
+        },
+        {
+          "open": 22.16,
+          "high": 22.2,
+          "low": 22.16,
+          "close": 22.19,
+          "volume": 29,
+          "time_utc": "2026-12-31T07:05:00Z"
+        },
+        {
+          "open": 22.2,
+          "high": 22.2,
+          "low": 22.18,
+          "close": 22.18,
+          "volume": 31,
+          "time_utc": "2026-12-31T07:10:00Z"
+        },
+        {
+          "open": 22.18,
+          "high": 22.19,
+          "low": 22.13,
+          "close": 22.14,
+          "volume": 340,
+          "time_utc": "2026-12-31T07:15:00Z"
+        },
+        {
+          "open": 22.14,
+          "high": 22.18,
+          "low": 22.13,
+          "close": 22.18,
+          "volume": 1476,
+          "time_utc": "2026-12-31T07:20:00Z"
+        },
+        {
+          "open": 22.18,
+          "high": 22.2,
+          "low": 22.15,
+          "close": 22.15,
+          "volume": 2752,
+          "time_utc": "2026-12-31T07:25:00Z"
+        },
+        {
+          "open": 22.15,
+          "high": 22.18,
+          "low": 22.13,
+          "close": 22.13,
+          "volume": 1758,
+          "time_utc": "2026-12-31T07:30:00Z"
+        },
+        {
+          "open": 22.14,
+          "high": 22.14,
+          "low": 22.12,
+          "close": 22.13,
+          "volume": 448,
+          "time_utc": "2026-12-31T07:35:00Z"
+        },
+        {
+          "open": 22.13,
+          "high": 22.13,
+          "low": 22.06,
+          "close": 22.1,
+          "volume": 11138,
+          "time_utc": "2026-12-31T07:40:00Z"
+        },
+        {
+          "open": 22.1,
+          "high": 22.13,
+          "low": 22.1,
+          "close": 22.11,
+          "volume": 659,
+          "time_utc": "2026-12-31T07:45:00Z"
+        },
+        {
+          "open": 22.11,
+          "high": 22.11,
+          "low": 22.09,
+          "close": 22.09,
+          "volume": 381,
+          "time_utc": "2026-12-31T07:50:00Z"
+        },
+        {
+          "open": 22.1,
+          "high": 22.12,
+          "low": 22.05,
+          "close": 22.07,
+          "volume": 14269,
+          "time_utc": "2026-12-31T07:55:00Z"
+        },
+        {
+          "open": 22.08,
+          "high": 22.1,
+          "low": 22.07,
+          "close": 22.07,
+          "volume": 1244,
+          "time_utc": "2026-12-31T08:00:00Z"
+        },
+        {
+          "open": 22.07,
+          "high": 22.12,
+          "low": 22.06,
+          "close": 22.1,
+          "volume": 2177,
+          "time_utc": "2026-12-31T08:05:00Z"
+        },
+        {
+          "open": 22.07,
+          "high": 22.07,
+          "low": 22.01,
+          "close": 22.01,
+          "volume": 4881,
+          "time_utc": "2026-12-31T08:10:00Z"
+        },
+        {
+          "open": 22.02,
+          "high": 22.02,
+          "low": 21.9,
+          "close": 21.94,
+          "volume": 24774,
+          "time_utc": "2026-12-31T08:15:00Z"
+        },
+        {
+          "open": 21.93,
+          "high": 21.97,
+          "low": 21.9,
+          "close": 21.9,
+          "volume": 4253,
+          "time_utc": "2026-12-31T08:20:00Z"
+        },
+        {
+          "open": 21.9,
+          "high": 21.9,
+          "low": 21.8,
+          "close": 21.87,
+          "volume": 4967,
+          "time_utc": "2026-12-31T08:25:00Z"
+        },
+        {
+          "open": 21.82,
+          "high": 21.82,
+          "low": 21.75,
+          "close": 21.8,
+          "volume": 2259,
+          "time_utc": "2026-12-31T08:30:00Z"
+        },
+        {
+          "open": 21.8,
+          "high": 21.81,
+          "low": 21.77,
+          "close": 21.79,
+          "volume": 1329,
+          "time_utc": "2026-12-31T08:35:00Z"
+        },
+        {
+          "open": 21.79,
+          "high": 21.82,
+          "low": 21.79,
+          "close": 21.8,
+          "volume": 6197,
+          "time_utc": "2026-12-31T08:40:00Z"
+        },
+        {
+          "open": 21.8,
+          "high": 21.82,
+          "low": 21.79,
+          "close": 21.79,
+          "volume": 835,
+          "time_utc": "2026-12-31T08:45:00Z"
+        },
+        {
+          "open": 21.79,
+          "high": 21.9,
+          "low": 21.79,
+          "close": 21.82,
+          "volume": 3354,
+          "time_utc": "2026-12-31T08:50:00Z"
+        },
+        {
+          "open": 21.82,
+          "high": 21.91,
+          "low": 21.82,
+          "close": 21.82,
+          "volume": 3153,
+          "time_utc": "2026-12-31T08:55:00Z"
+        },
+        {
+          "open": 21.83,
+          "high": 21.84,
+          "low": 21.83,
+          "close": 21.83,
+          "volume": 256,
+          "time_utc": "2026-12-31T09:00:00Z"
+        },
+        {
+          "open": 21.83,
+          "high": 21.86,
+          "low": 21.83,
+          "close": 21.83,
+          "volume": 69,
+          "time_utc": "2026-12-31T09:05:00Z"
+        },
+        {
+          "open": 21.82,
+          "high": 21.84,
+          "low": 21.79,
+          "close": 21.8,
+          "volume": 2831,
+          "time_utc": "2026-12-31T09:10:00Z"
+        },
+        {
+          "open": 21.8,
+          "high": 21.82,
+          "low": 21.8,
+          "close": 21.82,
+          "volume": 27,
+          "time_utc": "2026-12-31T09:15:00Z"
+        },
+        {
+          "open": 21.82,
+          "high": 21.82,
+          "low": 21.8,
+          "close": 21.8,
+          "volume": 115,
+          "time_utc": "2026-12-31T09:20:00Z"
+        },
+        {
+          "open": 21.8,
+          "high": 21.8,
+          "low": 21.74,
+          "close": 21.77,
+          "volume": 6671,
+          "time_utc": "2026-12-31T09:25:00Z"
+        },
+        {
+          "open": 21.77,
+          "high": 21.85,
+          "low": 21.75,
+          "close": 21.78,
+          "volume": 3490,
+          "time_utc": "2026-12-31T09:30:00Z"
+        },
+        {
+          "open": 21.75,
+          "high": 21.8,
+          "low": 21.75,
+          "close": 21.78,
+          "volume": 3812,
+          "time_utc": "2026-12-31T09:35:00Z"
+        },
+        {
+          "open": 21.79,
+          "high": 21.82,
+          "low": 21.79,
+          "close": 21.8,
+          "volume": 1771,
+          "time_utc": "2026-12-31T09:40:00Z"
+        },
+        {
+          "open": 21.82,
+          "high": 21.85,
+          "low": 21.8,
+          "close": 21.82,
+          "volume": 2213,
+          "time_utc": "2026-12-31T09:45:00Z"
+        },
+        {
+          "open": 21.82,
+          "high": 21.85,
+          "low": 21.79,
+          "close": 21.8,
+          "volume": 369,
+          "time_utc": "2026-12-31T09:50:00Z"
+        },
+        {
+          "open": 21.79,
+          "high": 21.8,
+          "low": 21.79,
+          "close": 21.79,
+          "volume": 1047,
+          "time_utc": "2026-12-31T09:55:00Z"
+        },
+        {
+          "open": 21.79,
+          "high": 21.85,
+          "low": 21.79,
+          "close": 21.85,
+          "volume": 3440,
+          "time_utc": "2026-12-31T10:00:00Z"
+        },
+        {
+          "open": 21.86,
+          "high": 21.86,
+          "low": 21.86,
+          "close": 21.86,
+          "volume": 44,
+          "time_utc": "2026-12-31T10:05:00Z"
+        },
+        {
+          "open": 21.85,
+          "high": 21.9,
+          "low": 21.85,
+          "close": 21.89,
+          "volume": 3627,
+          "time_utc": "2026-12-31T10:10:00Z"
+        },
+        {
+          "open": 21.89,
+          "high": 21.9,
+          "low": 21.86,
+          "close": 21.86,
+          "volume": 2864,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 21.87,
+          "high": 21.87,
+          "low": 21.87,
+          "close": 21.87,
+          "volume": 31,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 21.86,
+          "high": 21.89,
+          "low": 21.86,
+          "close": 21.87,
+          "volume": 1209,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 21.87,
+          "high": 21.9,
+          "low": 21.86,
+          "close": 21.87,
+          "volume": 1498,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 21.87,
+          "high": 21.87,
+          "low": 21.86,
+          "close": 21.86,
+          "volume": 323,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 21.86,
+          "high": 21.87,
+          "low": 21.85,
+          "close": 21.85,
+          "volume": 216,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 21.85,
+          "high": 21.86,
+          "low": 21.82,
+          "close": 21.85,
+          "volume": 2134,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 21.85,
+          "high": 21.86,
+          "low": 21.83,
+          "close": 21.86,
+          "volume": 5044,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 21.85,
+          "high": 21.87,
+          "low": 21.85,
+          "close": 21.87,
+          "volume": 349,
+          "time_utc": "2026-12-31T10:55:00Z"
+        },
+        {
+          "open": 21.87,
+          "high": 21.87,
+          "low": 21.87,
+          "close": 21.87,
+          "volume": 165,
+          "time_utc": "2026-12-31T11:00:00Z"
+        },
+        {
+          "open": 21.87,
+          "high": 21.89,
+          "low": 21.87,
+          "close": 21.87,
+          "volume": 1095,
+          "time_utc": "2026-12-31T11:05:00Z"
+        },
+        {
+          "open": 21.87,
+          "high": 21.92,
+          "low": 21.87,
+          "close": 21.9,
+          "volume": 931,
+          "time_utc": "2026-12-31T11:10:00Z"
+        },
+        {
+          "open": 21.92,
+          "high": 21.96,
+          "low": 21.89,
+          "close": 21.95,
+          "volume": 2555,
+          "time_utc": "2026-12-31T11:15:00Z"
+        },
+        {
+          "open": 21.93,
+          "high": 21.94,
+          "low": 21.88,
+          "close": 21.89,
+          "volume": 359,
+          "time_utc": "2026-12-31T11:20:00Z"
+        },
+        {
+          "open": 21.89,
+          "high": 21.94,
+          "low": 21.89,
+          "close": 21.94,
+          "volume": 1045,
+          "time_utc": "2026-12-31T11:25:00Z"
+        },
+        {
+          "open": 21.94,
+          "high": 21.97,
+          "low": 21.91,
+          "close": 21.91,
+          "volume": 845,
+          "time_utc": "2026-12-31T11:30:00Z"
+        },
+        {
+          "open": 21.91,
+          "high": 21.92,
+          "low": 21.91,
+          "close": 21.92,
+          "volume": 27,
+          "time_utc": "2026-12-31T11:35:00Z"
+        },
+        {
+          "open": 21.94,
+          "high": 22.0,
+          "low": 21.9,
+          "close": 21.96,
+          "volume": 4528,
+          "time_utc": "2026-12-31T11:40:00Z"
+        },
+        {
+          "open": 21.96,
+          "high": 21.97,
+          "low": 21.94,
+          "close": 21.97,
+          "volume": 560,
+          "time_utc": "2026-12-31T11:45:00Z"
+        },
+        {
+          "open": 21.93,
+          "high": 21.98,
+          "low": 21.93,
+          "close": 21.96,
+          "volume": 327,
+          "time_utc": "2026-12-31T11:50:00Z"
+        },
+        {
+          "open": 21.96,
+          "high": 21.99,
+          "low": 21.9,
+          "close": 21.9,
+          "volume": 2368,
+          "time_utc": "2026-12-31T11:55:00Z"
+        },
+        {
+          "open": 22.03,
+          "high": 22.03,
+          "low": 22.03,
+          "close": 22.03,
+          "volume": 0,
+          "time_utc": "2026-12-31T12:00:00Z"
+        }
+      ],
+      "source": "yahoo_chart",
+      "error": null,
+      "name": "SPIMACO",
+      "exit_plan": {
+        "status": "stale_quote",
+        "reason": "bar age 2822.5m exceeds 45m limit",
+        "entry": 22.03,
+        "entry_cutoff_ast": "14:30 AST",
+        "flat_by_ast": "14:55 AST",
+        "entry_time_utc": "2026-12-31T12:18:40Z"
+      },
+      "status": "stale_quote",
+      "reason": "bar age 2822.5m exceeds 45m limit"
+    },
+    {
+      "symbol": "4300",
+      "yahoo_symbol": "4300.SR",
+      "currency": "SAR",
+      "price": 19.56,
+      "prev_close": 19.68,
+      "change_percent": -0.61,
+      "volume": 588988,
+      "quote_time_utc": "2026-12-31T12:16:26Z",
+      "bars": [
+        {
+          "open": 19.7,
+          "high": 19.7,
+          "low": 19.52,
+          "close": 19.54,
+          "volume": 0,
+          "time_utc": "2026-12-31T07:00:00Z"
+        },
+        {
+          "open": 19.54,
+          "high": 19.57,
+          "low": 19.54,
+          "close": 19.55,
+          "volume": 1635,
+          "time_utc": "2026-12-31T07:05:00Z"
+        },
+        {
+          "open": 19.57,
+          "high": 19.57,
+          "low": 19.54,
+          "close": 19.54,
+          "volume": 895,
+          "time_utc": "2026-12-31T07:10:00Z"
+        },
+        {
+          "open": 19.54,
+          "high": 19.55,
+          "low": 19.48,
+          "close": 19.49,
+          "volume": 16507,
+          "time_utc": "2026-12-31T07:15:00Z"
+        },
+        {
+          "open": 19.49,
+          "high": 19.5,
+          "low": 19.46,
+          "close": 19.49,
+          "volume": 3864,
+          "time_utc": "2026-12-31T07:20:00Z"
+        },
+        {
+          "open": 19.48,
+          "high": 19.48,
+          "low": 19.46,
+          "close": 19.46,
+          "volume": 1089,
+          "time_utc": "2026-12-31T07:25:00Z"
+        },
+        {
+          "open": 19.46,
+          "high": 19.46,
+          "low": 19.36,
+          "close": 19.38,
+          "volume": 19461,
+          "time_utc": "2026-12-31T07:30:00Z"
+        },
+        {
+          "open": 19.38,
+          "high": 19.43,
+          "low": 19.36,
+          "close": 19.36,
+          "volume": 15054,
+          "time_utc": "2026-12-31T07:35:00Z"
+        },
+        {
+          "open": 19.37,
+          "high": 19.38,
+          "low": 19.36,
+          "close": 19.38,
+          "volume": 331,
+          "time_utc": "2026-12-31T07:40:00Z"
+        },
+        {
+          "open": 19.39,
+          "high": 19.39,
+          "low": 19.34,
+          "close": 19.35,
+          "volume": 10406,
+          "time_utc": "2026-12-31T07:45:00Z"
+        },
+        {
+          "open": 19.36,
+          "high": 19.36,
+          "low": 19.32,
+          "close": 19.35,
+          "volume": 7020,
+          "time_utc": "2026-12-31T07:50:00Z"
+        },
+        {
+          "open": 19.36,
+          "high": 19.37,
+          "low": 19.35,
+          "close": 19.37,
+          "volume": 1251,
+          "time_utc": "2026-12-31T07:55:00Z"
+        },
+        {
+          "open": 19.37,
+          "high": 19.4,
+          "low": 19.3,
+          "close": 19.3,
+          "volume": 24242,
+          "time_utc": "2026-12-31T08:00:00Z"
+        },
+        {
+          "open": 19.32,
+          "high": 19.34,
+          "low": 19.32,
+          "close": 19.34,
+          "volume": 1829,
+          "time_utc": "2026-12-31T08:05:00Z"
+        },
+        {
+          "open": 19.36,
+          "high": 19.39,
+          "low": 19.29,
+          "close": 19.29,
+          "volume": 19211,
+          "time_utc": "2026-12-31T08:10:00Z"
+        },
+        {
+          "open": 19.3,
+          "high": 19.31,
+          "low": 19.3,
+          "close": 19.3,
+          "volume": 815,
+          "time_utc": "2026-12-31T08:15:00Z"
+        },
+        {
+          "open": 19.31,
+          "high": 19.31,
+          "low": 19.29,
+          "close": 19.29,
+          "volume": 1212,
+          "time_utc": "2026-12-31T08:20:00Z"
+        },
+        {
+          "open": 19.3,
+          "high": 19.3,
+          "low": 19.27,
+          "close": 19.3,
+          "volume": 13930,
+          "time_utc": "2026-12-31T08:25:00Z"
+        },
+        {
+          "open": 19.27,
+          "high": 19.3,
+          "low": 19.27,
+          "close": 19.3,
+          "volume": 307,
+          "time_utc": "2026-12-31T08:30:00Z"
+        },
+        {
+          "open": 19.3,
+          "high": 19.33,
+          "low": 19.28,
+          "close": 19.32,
+          "volume": 2532,
+          "time_utc": "2026-12-31T08:35:00Z"
+        },
+        {
+          "open": 19.33,
+          "high": 19.34,
+          "low": 19.3,
+          "close": 19.3,
+          "volume": 3210,
+          "time_utc": "2026-12-31T08:40:00Z"
+        },
+        {
+          "open": 19.3,
+          "high": 19.3,
+          "low": 19.3,
+          "close": 19.3,
+          "volume": 736,
+          "time_utc": "2026-12-31T08:45:00Z"
+        },
+        {
+          "open": 19.33,
+          "high": 19.34,
+          "low": 19.3,
+          "close": 19.3,
+          "volume": 2577,
+          "time_utc": "2026-12-31T08:50:00Z"
+        },
+        {
+          "open": 19.3,
+          "high": 19.31,
+          "low": 19.28,
+          "close": 19.28,
+          "volume": 1125,
+          "time_utc": "2026-12-31T08:55:00Z"
+        },
+        {
+          "open": 19.3,
+          "high": 19.31,
+          "low": 19.3,
+          "close": 19.31,
+          "volume": 1506,
+          "time_utc": "2026-12-31T09:00:00Z"
+        },
+        {
+          "open": 19.3,
+          "high": 19.47,
+          "low": 19.3,
+          "close": 19.44,
+          "volume": 6038,
+          "time_utc": "2026-12-31T09:05:00Z"
+        },
+        {
+          "open": 19.49,
+          "high": 19.53,
+          "low": 19.48,
+          "close": 19.51,
+          "volume": 11068,
+          "time_utc": "2026-12-31T09:10:00Z"
+        },
+        {
+          "open": 19.51,
+          "high": 19.51,
+          "low": 19.45,
+          "close": 19.5,
+          "volume": 44583,
+          "time_utc": "2026-12-31T09:15:00Z"
+        },
+        {
+          "open": 19.51,
+          "high": 19.51,
+          "low": 19.43,
+          "close": 19.5,
+          "volume": 126387,
+          "time_utc": "2026-12-31T09:20:00Z"
+        },
+        {
+          "open": 19.5,
+          "high": 19.51,
+          "low": 19.47,
+          "close": 19.51,
+          "volume": 2905,
+          "time_utc": "2026-12-31T09:25:00Z"
+        },
+        {
+          "open": 19.51,
+          "high": 19.51,
+          "low": 19.48,
+          "close": 19.48,
+          "volume": 600,
+          "time_utc": "2026-12-31T09:30:00Z"
+        },
+        {
+          "open": 19.48,
+          "high": 19.64,
+          "low": 19.48,
+          "close": 19.6,
+          "volume": 20454,
+          "time_utc": "2026-12-31T09:45:00Z"
+        },
+        {
+          "open": 19.6,
+          "high": 19.6,
+          "low": 19.53,
+          "close": 19.53,
+          "volume": 4101,
+          "time_utc": "2026-12-31T09:50:00Z"
+        },
+        {
+          "open": 19.52,
+          "high": 19.52,
+          "low": 19.51,
+          "close": 19.51,
+          "volume": 490,
+          "time_utc": "2026-12-31T09:55:00Z"
+        },
+        {
+          "open": 19.5,
+          "high": 19.51,
+          "low": 19.49,
+          "close": 19.5,
+          "volume": 4522,
+          "time_utc": "2026-12-31T10:00:00Z"
+        },
+        {
+          "open": 19.5,
+          "high": 19.51,
+          "low": 19.48,
+          "close": 19.5,
+          "volume": 12921,
+          "time_utc": "2026-12-31T10:05:00Z"
+        },
+        {
+          "open": 19.51,
+          "high": 19.53,
+          "low": 19.51,
+          "close": 19.53,
+          "volume": 3706,
+          "time_utc": "2026-12-31T10:10:00Z"
+        },
+        {
+          "open": 19.53,
+          "high": 19.53,
+          "low": 19.53,
+          "close": 19.53,
+          "volume": 2,
+          "time_utc": "2026-12-31T10:15:00Z"
+        },
+        {
+          "open": 19.53,
+          "high": 19.53,
+          "low": 19.49,
+          "close": 19.5,
+          "volume": 9037,
+          "time_utc": "2026-12-31T10:20:00Z"
+        },
+        {
+          "open": 19.52,
+          "high": 19.52,
+          "low": 19.52,
+          "close": 19.52,
+          "volume": 283,
+          "time_utc": "2026-12-31T10:25:00Z"
+        },
+        {
+          "open": 19.5,
+          "high": 19.51,
+          "low": 19.43,
+          "close": 19.43,
+          "volume": 3692,
+          "time_utc": "2026-12-31T10:30:00Z"
+        },
+        {
+          "open": 19.42,
+          "high": 19.42,
+          "low": 19.41,
+          "close": 19.42,
+          "volume": 486,
+          "time_utc": "2026-12-31T10:35:00Z"
+        },
+        {
+          "open": 19.41,
+          "high": 19.41,
+          "low": 19.37,
+          "close": 19.38,
+          "volume": 4132,
+          "time_utc": "2026-12-31T10:40:00Z"
+        },
+        {
+          "open": 19.38,
+          "high": 19.38,
+          "low": 19.34,
+          "close": 19.34,
+          "volume": 3532,
+          "time_utc": "2026-12-31T10:45:00Z"
+        },
+        {
+          "open": 19.32,
+          "high": 19.35,
+          "low": 19.3,
+          "close": 19.35,
+          "volume": 7204,
+          "time_utc": "2026-12-31T10:50:00Z"
+        },
+        {
+          "open": 19.36,
+          "high": 19.37,
+          "low": 19.36,
+          "close": 19.37,
+          "volume": 168,
+          "time_utc": "2026-12-31T10:55:00Z"
+        },
+        {
+          "open": 19.38,
+          "high": 19.38,
+          "low": 19.37,
+          "close": 19.37,
+          "volume": 634,
+          "time_utc": "2026-12-31T11:00:00Z"
+        },
+        {
+          "open": 19.37,
+          "high": 19.37,
+          "low": 19.37,
+          "close": 19.37,
+          "volume": 1,
+          "time_utc": "2026-12-31T11:05:00Z"
+        },
+        {
+          "open": 19.38,
+          "high": 19.41,
+          "low": 19.38,
+          "close": 19.41,
+          "volume": 1366,
+          "time_utc": "2026-12-31T11:10:00Z"
+        },
+        {
+          "open": 19.42,
+          "high": 19.43,
+          "low": 19.39,
+          "close": 19.39,
+          "volume": 8209,
+          "time_utc": "2026-12-31T11:15:00Z"
+        },
+        {
+          "open": 19.41,
+          "high": 19.42,
+          "low": 19.41,
+          "close": 19.41,
+          "volume": 103,
+          "time_utc": "2026-12-31T11:20:00Z"
+        },
+        {
+          "open": 19.42,
+          "high": 19.42,
+          "low": 19.4,
+          "close": 19.42,
+          "volume": 1400,
+          "time_utc": "2026-12-31T11:25:00Z"
+        },
+        {
+          "open": 19.43,
+          "high": 19.44,
+          "low": 19.4,
+          "close": 19.4,
+          "volume": 2079,
+          "time_utc": "2026-12-31T11:30:00Z"
+        },
+        {
+          "open": 19.39,
+          "high": 19.39,
+          "low": 19.38,
+          "close": 19.38,
+          "volume": 4123,
+          "time_utc": "2026-12-31T11:35:00Z"
+        },
+        {
+          "open": 19.38,
+          "high": 19.41,
+          "low": 19.38,
+          "close": 19.39,
+          "volume": 3190,
+          "time_utc": "2026-12-31T11:40:00Z"
+        },
+        {
+          "open": 19.39,
+          "high": 19.42,
+          "low": 19.39,
+          "close": 19.41,
+          "volume": 3578,
+          "time_utc": "2026-12-31T11:45:00Z"
+        },
+        {
+          "open": 19.4,
+          "high": 19.45,
+          "low": 19.39,
+          "close": 19.4,
+          "volume": 11265,
+          "time_utc": "2026-12-31T11:50:00Z"
+        },
+        {
+          "open": 19.39,
+          "high": 19.43,
+          "low": 19.39,
+          "close": 19.4,
+          "volume": 12053,
+          "time_utc": "2026-12-31T11:55:00Z"
+        },
+        {
+          "open": 19.56,
+          "high": 19.56,
+          "low": 19.56,
+          "close": 19.56,
+          "volume": 0,
+          "time_utc": "2026-12-31T12:00:00Z"
+        }
+      ],
+      "source": "yahoo_chart",
+      "error": null,
+      "name": "Dar Alarkan Real Estate Development Co.",
+      "exit_plan": {
+        "status": "stale_quote",
+        "reason": "bar age 2822.5m exceeds 45m limit",
+        "entry": 19.56,
+        "entry_cutoff_ast": "14:30 AST",
+        "flat_by_ast": "14:55 AST",
+        "entry_time_utc": "2026-12-31T12:16:26Z"
+      },
+      "status": "stale_quote",
+      "reason": "bar age 2822.5m exceeds 45m limit"
     }
   ]
 }
