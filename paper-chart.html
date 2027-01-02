@@ -7,6 +7,10 @@
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; }
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
     body {
       font-family: system-ui, -apple-system, sans-serif;
       margin: 0;
@@ -22,6 +26,11 @@
       gap: 12px;
       margin-bottom: 12px;
     }
+    .header h2 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.25;
+    }
     .header-actions {
       display: flex;
       flex-wrap: wrap;
@@ -32,11 +41,15 @@
       background: #334155;
       color: #f8fafc;
       text-decoration: none;
-      padding: 6px 10px;
+      padding: 7px 11px;
       border-radius: 6px;
       font-size: 13px;
       font-weight: 600;
       border: 1px solid #475569;
+      display: inline-flex;
+      align-items: center;
+      min-height: 34px;
+      touch-action: manipulation;
     }
     .stats {
       display: flex;
@@ -64,6 +77,9 @@
       border-radius: 8px;
       border: 1px solid #334155;
     }
+    .toolbar-sep {
+      color: #475569;
+    }
     input, select, button {
       padding: 6px 10px;
       border-radius: 6px;
@@ -71,6 +87,8 @@
       background: #0f172a;
       color: #f8fafc;
       font-size: 13px;
+      min-height: 34px;
+      touch-action: manipulation;
     }
     button { cursor: pointer; font-weight: 600; }
     button:hover { opacity: 0.92; }
@@ -89,6 +107,14 @@
       gap: 5px;
       font-size: 13px;
       cursor: pointer;
+      min-height: 32px;
+      touch-action: manipulation;
+    }
+    .chk-label input[type="checkbox"] {
+      min-height: auto;
+      width: 15px;
+      height: 15px;
+      margin: 0;
     }
     .dot-ema20 { width: 10px; height: 3px; background: #f59e0b; display: inline-block; border-radius: 2px; }
     .dot-ema50 { width: 10px; height: 3px; background: #38bdf8; display: inline-block; border-radius: 2px; }
@@ -122,7 +148,7 @@
     .sig-buy .sig-badge { background: #16a34a; color: #fff; }
     .sig-watch .sig-badge { background: #eab308; color: #0f172a; }
     .sig-wait .sig-badge { background: #475569; color: #f8fafc; }
-    .sig-levels { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; }
+    .sig-levels { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; align-items: center; }
     .sig-lvl {
       background: rgba(15, 23, 42, 0.75);
       border: 1px solid #334155;
@@ -139,6 +165,7 @@
       border: 1px solid #334155;
       margin-bottom: 10px;
       cursor: crosshair;
+      touch-action: none;
     }
     #equity-chart {
       width: 100%;
@@ -147,6 +174,7 @@
       overflow: hidden;
       border: 1px solid #334155;
       margin-top: 8px;
+      touch-action: none;
     }
     .panel {
       background: #1e293b;
@@ -182,9 +210,15 @@
       padding: 0 2px;
       font-size: 13px;
       line-height: 1;
+      min-height: auto;
     }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
-    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #334155; }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; min-width: 520px; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #334155; white-space: nowrap; }
     th { color: #94a3b8; font-weight: 600; }
     .scanner-row { cursor: pointer; }
     .scanner-row:hover { background: rgba(51, 65, 85, 0.45); }
@@ -195,20 +229,49 @@
     .pill-wait { background: #334155; color: #cbd5e1; }
     .buy-text { color: #4ade80; font-weight: 600; }
     .sell-text { color: #f87171; font-weight: 600; }
-    #status { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+    #status { font-size: 12px; color: #94a3b8; margin-top: 4px; word-break: break-word; }
     #draw-hint { font-size: 12px; color: #eab308; margin-left: 6px; display: none; }
     #tf-note { font-size: 11px; color: #94a3b8; margin-left: 4px; }
+
+    @media (max-width: 768px) {
+      body { padding: 10px; }
+      .header h2 { font-size: 17px; }
+      .header-actions { width: 100%; }
+      .stats { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .stat-box { min-width: 0; padding: 6px 8px; }
+      .stat-val { font-size: 13px; }
+      .toolbar { gap: 6px; padding: 8px; }
+      .toolbar-sep { display: none; }
+      .btn-reset { margin-left: 0; }
+      #chart { height: 320px; }
+      #equity-chart { height: 140px; }
+    }
+
+    @media (max-width: 480px) {
+      .stats { grid-template-columns: 1fr; }
+      .toolbar input[type="text"],
+      .toolbar input[type="number"],
+      .toolbar select {
+        flex: 1 1 110px;
+        min-width: 0;
+      }
+      .toolbar button {
+        min-height: 36px;
+      }
+      #chart { height: 265px; }
+      #equity-chart { height: 125px; }
+    }
   </style>
 </head>
 <body>
   <div class="header">
     <div>
-      <h2 style="margin:0;">Tadawul Paper Trader &amp; Multi-Timeframe Chart</h2>
+      <h2>Tadawul Paper Trader &amp; Multi-Timeframe Chart</h2>
       <div id="status">Loading chart data...</div>
     </div>
     <div class="header-actions">
       <a class="btn-link" href="./index.html">&#8592; Dashboard</a>
-      <a class="btn-link" href="./paper-chart.html" target="_blank" rel="noopener noreferrer">Open Tab &#8599;</a>
+      <a id="open-chart-tab" class="btn-link" href="./paper-chart.html" target="_blank" rel="noopener noreferrer">Open Tab &#8599;</a>
       <div class="stats">
         <div class="stat-box">
           <span class="stat-label">Paper Cash (SAR)</span>
@@ -248,7 +311,7 @@
     <button class="btn-tf active" data-tf="1d" onclick="setTimeframe('1d')">1d</button>
     <span id="tf-note"></span>
 
-    <span style="color:#475569;">|</span>
+    <span class="toolbar-sep">|</span>
 
     <label class="chk-label">
       <input type="checkbox" id="toggle-ema20" checked onchange="renderAll()" />
@@ -267,13 +330,14 @@
       Backtest
     </label>
 
-    <span style="color:#475569;">|</span>
+    <span class="toolbar-sep">|</span>
 
     <button id="btn-draw-hline" class="btn-tool" onclick="toggleDrawHLine()">+ Horizontal Line</button>
     <input id="hline-price" type="number" step="0.01" placeholder="Price" style="width:85px;" />
     <button class="btn-tool" onclick="addHLineFromInput()">Add</button>
     <button class="btn-danger" onclick="clearTickerHLines()">Clear Lines</button>
-    <span id="draw-hint">Click on chart to place line</span>
+    <button class="btn-tool" onclick="resetChartZoom()">Fit</button>
+    <span id="draw-hint">Tap chart to place line</span>
   </div>
 
   <!-- Saved Templates Toolbar -->
@@ -339,36 +403,40 @@
       <strong>Watchlist Scanner — Weekly Signals &amp; Backtest Stats (Click Row to Load Chart)</strong>
       <span id="scanner-counts" style="font-size:12px; color:#94a3b8;"></span>
     </div>
-    <table>
-      <thead>
-        <tr>
-          <th>Ticker</th>
-          <th>Signal Now</th>
-          <th>Win Rate</th>
-          <th>Total Return</th>
-          <th>Final Equity (SAR)</th>
-        </tr>
-      </thead>
-      <tbody id="scanner-log"></tbody>
-    </table>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Ticker</th>
+            <th>Signal Now</th>
+            <th>Win Rate</th>
+            <th>Total Return</th>
+            <th>Final Equity (SAR)</th>
+          </tr>
+        </thead>
+        <tbody id="scanner-log"></tbody>
+      </table>
+    </div>
   </div>
 
   <div class="panel">
     <strong>Saved Paper &amp; Backtest Trades (Persists Across Sessions)</strong>
-    <table>
-      <thead>
-        <tr>
-          <th>Time</th>
-          <th>Ticker</th>
-          <th>Side</th>
-          <th>Qty</th>
-          <th>Price (SAR)</th>
-          <th>Realized P&amp;L</th>
-          <th>Source</th>
-        </tr>
-      </thead>
-      <tbody id="trade-log"></tbody>
-    </table>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Ticker</th>
+            <th>Side</th>
+            <th>Qty</th>
+            <th>Price (SAR)</th>
+            <th>Realized P&amp;L</th>
+            <th>Source</th>
+          </tr>
+        </thead>
+        <tbody id="trade-log"></tbody>
+      </table>
+    </div>
   </div>
 
   <script>
@@ -399,11 +467,20 @@
     let hlinesByTicker = loadJson(HLINE_KEY, {});
     let templates = loadJson(TPL_KEY, {});
 
+    function syncOpenChartTabLink() {
+      const ticker = document.getElementById("ticker").value || "2222.SR";
+      const link = document.getElementById("open-chart-tab");
+      if (link) {
+        link.href = `./paper-chart.html?ticker=${encodeURIComponent(ticker)}&tf=${encodeURIComponent(activeTimeframe)}`;
+      }
+    }
+
     function setTimeframe(tf) {
       activeTimeframe = tf;
       document.querySelectorAll(".btn-tf").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.tf === tf);
       });
+      syncOpenChartTabLink();
       renderAll();
     }
 
@@ -578,10 +655,30 @@
 
     const chartContainer = document.getElementById("chart");
     const chart = LightweightCharts.createChart(chartContainer, {
+      width: chartContainer.clientWidth,
+      height: chartContainer.clientHeight,
       layout: { background: { color: "#0f172a" }, textColor: "#cbd5e1" },
       grid: { vertLines: { color: "#1e293b" }, horzLines: { color: "#1e293b" } },
       rightPriceScale: { borderColor: "#334155" },
       timeScale: { borderColor: "#334155", timeVisible: true },
+      handleScroll: {
+        mouseWheel: true,
+        pressedMouseMove: true,
+        horzTouchDrag: true,
+        vertTouchDrag: true,
+      },
+      handleScale: {
+        axisPressedMouseMove: {
+          time: true,
+          price: true,
+        },
+        axisDoubleClickReset: {
+          time: true,
+          price: true,
+        },
+        mouseWheel: true,
+        pinch: true,
+      },
     });
 
     const candleSeries = chart.addCandlestickSeries({
@@ -591,6 +688,19 @@
 
     const ema20Series = chart.addLineSeries({ color: "#f59e0b", lineWidth: 2, title: "EMA 20", priceLineVisible: false });
     const ema50Series = chart.addLineSeries({ color: "#38bdf8", lineWidth: 2, title: "EMA 50", priceLineVisible: false });
+
+    chart.subscribeCrosshairMove((param) => {
+      const hintEl = document.getElementById("draw-hint");
+      if (!drawHLineMode || !hintEl) return;
+      if (param.point && param.point.y >= 0) {
+        const p = candleSeries.coordinateToPrice(param.point.y);
+        if (p !== null && !isNaN(p) && p > 0) {
+          hintEl.textContent = `Tap chart to place line @ ${Number(p).toFixed(2)}`;
+          return;
+        }
+      }
+      hintEl.textContent = "Tap chart to place line";
+    });
 
     chart.subscribeClick((param) => {
       if (!drawHLineMode || !param.point) return;
@@ -603,17 +713,44 @@
 
     const equityContainer = document.getElementById("equity-chart");
     const equityChart = LightweightCharts.createChart(equityContainer, {
+      width: equityContainer.clientWidth,
+      height: equityContainer.clientHeight,
       layout: { background: { color: "#0f172a" }, textColor: "#cbd5e1" },
       grid: { vertLines: { color: "#1e293b" }, horzLines: { color: "#1e293b" } },
       rightPriceScale: { borderColor: "#334155" },
       timeScale: { borderColor: "#334155", timeVisible: true },
+      handleScroll: {
+        mouseWheel: true,
+        pressedMouseMove: true,
+        horzTouchDrag: true,
+        vertTouchDrag: true,
+      },
+      handleScale: {
+        axisPressedMouseMove: {
+          time: true,
+          price: true,
+        },
+        axisDoubleClickReset: {
+          time: true,
+          price: true,
+        },
+        mouseWheel: true,
+        pinch: true,
+      },
     });
     const equitySeries = equityChart.addLineSeries({ color: "#38bdf8", lineWidth: 2 });
 
-    window.addEventListener("resize", () => {
-      chart.applyOptions({ width: chartContainer.clientWidth });
-      equityChart.applyOptions({ width: equityContainer.clientWidth });
-    });
+    function resizeCharts() {
+      chart.applyOptions({ width: chartContainer.clientWidth, height: chartContainer.clientHeight });
+      equityChart.applyOptions({ width: equityContainer.clientWidth, height: equityContainer.clientHeight });
+    }
+
+    function resetChartZoom() {
+      chart.priceScale("right").applyOptions({ autoScale: true });
+      chart.timeScale().fitContent();
+    }
+
+    window.addEventListener("resize", resizeCharts);
 
     function clearPriceLines() {
       activePriceLines.forEach((line) => candleSeries.removePriceLine(line));
@@ -623,7 +760,9 @@
     function toggleDrawHLine(forceState) {
       drawHLineMode = typeof forceState === "boolean" ? forceState : !drawHLineMode;
       document.getElementById("btn-draw-hline").classList.toggle("active", drawHLineMode);
-      document.getElementById("draw-hint").style.display = drawHLineMode ? "inline" : "none";
+      const hintEl = document.getElementById("draw-hint");
+      hintEl.textContent = "Tap chart to place line";
+      hintEl.style.display = drawHLineMode ? "inline" : "none";
     }
 
     function addHLineFromInput() {
@@ -691,6 +830,7 @@
       const t = document.getElementById("ticker").value;
       hlinesByTicker[t] = [...new Set(tpl.hlines || [])];
       saveJson(HLINE_KEY, hlinesByTicker);
+      syncOpenChartTabLink();
       renderAll();
     }
 
@@ -726,7 +866,12 @@
         const ret = Number(sum.totalReturnPct || 0);
         const tr = document.createElement("tr");
         tr.className = `scanner-row ${sym === activeTicker ? "active-row" : ""}`;
-        tr.onclick = () => { document.getElementById("ticker").value = sym; renderAll(); };
+        tr.onclick = () => {
+          document.getElementById("ticker").value = sym;
+          syncOpenChartTabLink();
+          renderAll();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        };
         tr.innerHTML = `
           <td><strong>${sym}</strong></td>
           <td><span class="pill ${pillCls}">${sigText}</span></td>
@@ -746,6 +891,7 @@
       const bars = getBarsForTimeframe(entry, activeTimeframe);
       const showBacktest = document.getElementById("toggle-backtest").checked;
 
+      syncOpenChartTabLink();
       evaluateWeeklySignal(ticker, entry);
 
       candleSeries.setData(bars);
@@ -767,7 +913,10 @@
       document.getElementById("bt-trades").textContent = `${Number(sum.tradeCount || 0)} (${Number(sum.closedTrades || 0)})`;
       document.getElementById("bt-equity").textContent = Number(sum.finalEquity || DEFAULT_CASH).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       equitySeries.setData(showBacktest ? (entry.equityCurve || []) : []);
-      if (showBacktest) equityChart.timeScale().fitContent();
+      if (showBacktest) {
+        resizeCharts();
+        equityChart.timeScale().fitContent();
+      }
 
       renderScanner(ticker);
 
@@ -911,6 +1060,17 @@
 
     async function init() {
       refreshTemplateDropdown();
+      const params = new URLSearchParams(window.location.search);
+      const requestedTicker = params.get("ticker");
+      const requestedTf = params.get("tf");
+
+      if (requestedTf && ["15m", "1h", "4h", "1d"].includes(requestedTf)) {
+        activeTimeframe = requestedTf;
+        document.querySelectorAll(".btn-tf").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.tf === activeTimeframe);
+        });
+      }
+
       try {
         const res = await fetch(`./data/backtest_results.json?t=${Date.now()}`);
         if (!res.ok) throw new Error("No JSON");
@@ -923,12 +1083,20 @@
             const opt = document.createElement("option");
             opt.value = sym; opt.textContent = sym; select.appendChild(opt);
           });
+          if (requestedTicker && backtestTickers[requestedTicker]) {
+            select.value = requestedTicker;
+          }
           document.getElementById("status").textContent = `Loaded ./data/backtest_results.json (${data.generated_at || "updated"})`;
         }
       } catch (e) {
         document.getElementById("status").textContent = "Could not load ./data/backtest_results.json";
       }
-      document.getElementById("ticker").addEventListener("change", renderAll);
+
+      document.getElementById("ticker").addEventListener("change", () => {
+        syncOpenChartTabLink();
+        renderAll();
+      });
+      syncOpenChartTabLink();
       renderAll();
     }
 
