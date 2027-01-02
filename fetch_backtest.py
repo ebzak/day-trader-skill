@@ -14,7 +14,7 @@ INITIAL_CAPITAL = 100000.0
 MAX_POSITION_PCT = 0.75
 CASH_BUFFER_PCT = 0.10
 TARGET_R = 1.5
-USE_FVG_FILTER = True   # Set False to compare without FVG pullback requirement
+USE_FVG_FILTER = False   # Set False to compare without FVG pullback requirement
 
 # Multi-timeframe fetch windows (within Yahoo Finance limits)
 TF_CONFIG = {
