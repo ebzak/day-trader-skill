@@ -3,10 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tadawul Pro Chart — FVG &amp; Multi-Timeframe</title>
-  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
+  <title>Tadawul Scanner — Watchlist &amp; Signals</title>
   <style>
     * { box-sizing: border-box; }
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
     body {
       font-family: system-ui, -apple-system, sans-serif;
       margin: 0;
@@ -14,924 +17,647 @@
       background: #0f172a;
       color: #f8fafc;
     }
-    .header {
+    .top-bar {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
-    .header-actions {
+    .brand-block h1 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.25;
+    }
+    .brand-link {
+      color: #f8fafc;
+      text-decoration: none;
+    }
+    #status-line {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 4px;
+      word-break: break-word;
+    }
+    .nav-actions {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
       align-items: center;
     }
-    .btn-link {
-      background: #334155;
+    .chart-link-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid #3b82f6;
+      background: #2563eb;
       color: #f8fafc;
       text-decoration: none;
-      padding: 6px 10px;
-      border-radius: 6px;
       font-size: 13px;
       font-weight: 600;
-      border: 1px solid #475569;
+      cursor: pointer;
+      touch-action: manipulation;
     }
-    .stats {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      font-size: 13px;
+    .chart-link-btn:hover { opacity: 0.92; }
+    .chart-link-secondary {
+      background: #334155;
+      border-color: #475569;
     }
-    .stat-box {
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 6px;
-      padding: 6px 10px;
-      min-width: 105px;
-    }
-    .stat-label { color: #94a3b8; font-size: 11px; display: block; }
-    .stat-val { font-weight: 600; font-size: 14px; }
     .toolbar {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 10px;
+      gap: 10px;
       align-items: center;
+      justify-content: space-between;
       background: #1e293b;
-      padding: 9px 10px;
-      border-radius: 8px;
       border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
     }
-    input, select, button {
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .toolbar-label {
+      font-size: 12px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    select, input[type="search"] {
+      min-height: 34px;
       padding: 6px 10px;
       border-radius: 6px;
-      border: 1px solid #334155;
+      border: 1px solid #475569;
       background: #0f172a;
       color: #f8fafc;
       font-size: 13px;
     }
-    button { cursor: pointer; font-weight: 600; }
-    button:hover { opacity: 0.92; }
-    .btn-buy { background: #16a34a; border-color: #16a34a; }
-    .btn-sell { background: #dc2626; border-color: #dc2626; }
-    .btn-reset { background: #475569; border-color: #475569; margin-left: auto; }
-    .btn-export { background: #2563eb; border-color: #2563eb; }
-    .btn-tool { background: #334155; border-color: #475569; }
-    .btn-tool.active { background: #eab308; border-color: #eab308; color: #0f172a; }
-    .btn-tf { background: #0f172a; border-color: #475569; padding: 5px 10px; }
-    .btn-tf.active { background: #38bdf8; border-color: #38bdf8; color: #0f172a; }
-    .btn-danger { background: #7f1d1d; border-color: #991b1b; }
-    .chk-label {
+    .tf-bar {
       display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 13px;
-      cursor: pointer;
-    }
-    .dot-ema20 { width: 10px; height: 3px; background: #f59e0b; display: inline-block; border-radius: 2px; }
-    .dot-ema50 { width: 10px; height: 3px; background: #38bdf8; display: inline-block; border-radius: 2px; }
-    .dot-fvg-bull { width: 10px; height: 6px; background: rgba(34,197,94,0.45); border: 1px solid #22c55e; display: inline-block; border-radius: 2px; }
-    .dot-fvg-bear { width: 10px; height: 6px; background: rgba(239,68,68,0.45); border: 1px solid #ef4444; display: inline-block; border-radius: 2px; }
-
-    /* Weekly Signal Banner */
-    .signal-banner {
-      display: flex;
       flex-wrap: wrap;
-      justify-content: space-between;
+      gap: 6px;
       align-items: center;
-      gap: 12px;
-      padding: 10px 14px;
-      border-radius: 8px;
-      margin-bottom: 10px;
-      border: 1px solid #334155;
-      background: #1e293b;
     }
-    .signal-banner.sig-buy { background: rgba(22, 163, 74, 0.16); border-color: #22c55e; }
-    .signal-banner.sig-watch { background: rgba(234, 179, 8, 0.14); border-color: #eab308; }
-    .signal-banner.sig-wait { background: #1e293b; border-color: #334155; }
-    .sig-badge {
-      display: inline-block;
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      margin-right: 8px;
-    }
-    .sig-buy .sig-badge { background: #16a34a; color: #fff; }
-    .sig-watch .sig-badge { background: #eab308; color: #0f172a; }
-    .sig-wait .sig-badge { background: #475569; color: #f8fafc; }
-    .sig-levels { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; }
-    .sig-lvl {
-      background: rgba(15, 23, 42, 0.75);
-      border: 1px solid #334155;
+    .tf-btn {
+      min-height: 34px;
+      padding: 6px 12px;
       border-radius: 6px;
-      padding: 4px 9px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
     }
-    .sig-lvl span { color: #94a3b8; font-size: 11px; margin-right: 4px; }
-
-    #chart {
-      width: 100%;
-      height: 460px;
-      border-radius: 8px;
-      overflow: hidden;
-      border: 1px solid #334155;
-      margin-bottom: 10px;
-      cursor: crosshair;
+    .tf-btn.active {
+      background: #38bdf8;
+      border-color: #38bdf8;
+      color: #0f172a;
     }
-    #equity-chart {
-      width: 100%;
-      height: 170px;
-      border-radius: 8px;
-      overflow: hidden;
-      border: 1px solid #334155;
-      margin-top: 8px;
+    .shortcut-hint {
+      font-size: 12px;
+      color: #94a3b8;
     }
     .panel {
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 8px;
       padding: 12px;
-      margin-bottom: 12px;
     }
-    .bt-header {
+    .panel-header {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      margin-bottom: 8px;
     }
-    .chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: #0f172a;
-      border: 1px solid #475569;
-      border-radius: 999px;
-      padding: 3px 9px;
-      font-size: 12px;
-      margin: 4px 4px 0 0;
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
     }
-    .chip.fvg-bull { border-color: #22c55e; color: #86efac; }
-    .chip.fvg-bear { border-color: #ef4444; color: #fca5a5; }
-    .chip button {
-      background: none;
-      border: none;
-      color: #f87171;
-      padding: 0 2px;
+    table {
+      width: 100%;
+      border-collapse: collapse;
       font-size: 13px;
-      line-height: 1;
+      min-width: 540px;
     }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
-    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #334155; }
-    th { color: #94a3b8; font-weight: 600; }
-    .scanner-row { cursor: pointer; }
-    .scanner-row:hover { background: rgba(51, 65, 85, 0.45); }
-    .scanner-row.active-row { background: rgba(56, 189, 248, 0.14); }
-    .pill { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    th, td {
+      text-align: left;
+      padding: 8px;
+      border-bottom: 1px solid #334155;
+      white-space: nowrap;
+    }
+    th {
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .scanner-row {
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .scanner-row:hover {
+      background: rgba(51, 65, 85, 0.45);
+    }
+    .scanner-row.active-row {
+      background: rgba(56, 189, 248, 0.16);
+    }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
     .pill-buy { background: #16a34a; color: #fff; }
     .pill-watch { background: #eab308; color: #0f172a; }
     .pill-wait { background: #334155; color: #cbd5e1; }
-    .buy-text { color: #4ade80; font-weight: 600; }
-    .sell-text { color: #f87171; font-weight: 600; }
-    #status { font-size: 12px; color: #94a3b8; margin-top: 4px; }
-    #draw-hint { font-size: 12px; color: #eab308; margin-left: 6px; display: none; }
-    #tf-note { font-size: 11px; color: #94a3b8; margin-left: 4px; }
+    .pos-val { color: #4ade80; font-weight: 600; }
+    .neg-val { color: #f87171; font-weight: 600; }
+
+    @media (max-width: 768px) {
+      body { padding: 10px; }
+      .brand-block h1 { font-size: 17px; }
+      .nav-actions { width: 100%; }
+      .chart-link-btn { min-height: 40px; padding: 8px 14px; }
+      .tf-btn { min-height: 40px; padding: 8px 14px; }
+      select, input[type="search"] { min-height: 40px; }
+    }
   </style>
 </head>
 <body>
-  <div class="header">
-    <div>
-      <h2 style="margin:0;">Tadawul Paper Trader &amp; Multi-Timeframe Chart</h2>
-      <div id="status">Loading chart data...</div>
+  <header class="top-bar">
+    <div class="brand-block">
+      <h1><a class="brand-link" href="./index.html">Tadawul Scanner — Watchlist &amp; Signals</a></h1>
+      <div id="status-line">Loading scanner data...</div>
     </div>
-    <div class="header-actions">
-      <a class="btn-link" href="./index.html">&#8592; Dashboard</a>
-      <a class="btn-link" href="./paper-chart.html" target="_blank" rel="noopener noreferrer">Open Tab &#8599;</a>
-      <div class="stats">
-        <div class="stat-box">
-          <span class="stat-label">Paper Cash (SAR)</span>
-          <span class="stat-val" id="stat-cash">100,000.00</span>
-        </div>
-        <div class="stat-box">
-          <span class="stat-label">Position (<span id="stat-ticker">2222.SR</span>)</span>
-          <span class="stat-val" id="stat-pos">0 sh @ 0.00</span>
-        </div>
-        <div class="stat-box">
-          <span class="stat-label">Realized P&amp;L (SAR)</span>
-          <span class="stat-val" id="stat-pnl">0.00</span>
-        </div>
+    <nav class="nav-actions">
+      <a
+        id="nav-chart-link"
+        class="chart-link-btn"
+        data-chart-link
+        data-chart-ticker="2222.SR"
+        href="./paper-chart.html?ticker=2222.SR&tf=1d"
+      >
+        Open Chart
+      </a>
+      <a
+        id="nav-chart-new-tab"
+        class="chart-link-btn chart-link-secondary"
+        href="./paper-chart.html?ticker=2222.SR&tf=1d"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        New Tab &#8599;
+      </a>
+    </nav>
+  </header>
+
+  <section class="toolbar">
+    <div class="toolbar-group">
+      <label class="toolbar-label" for="ticker-select">Active Ticker:</label>
+      <select id="ticker-select">
+        <option value="2222.SR">2222.SR</option>
+      </select>
+
+      <span class="toolbar-label">Timeframe:</span>
+      <div id="tf-bar" class="tf-bar" role="group" aria-label="Chart timeframe">
+        <button type="button" class="tf-btn" data-tf="15m">15m</button>
+        <button type="button" class="tf-btn" data-tf="1h">1h</button>
+        <button type="button" class="tf-btn" data-tf="4h">4h</button>
+        <button type="button" class="tf-btn active" data-tf="1d">1d</button>
       </div>
     </div>
-  </div>
 
-  <!-- Paper Trading Toolbar -->
-  <div class="toolbar">
-    <select id="ticker">
-      <option value="2222.SR">2222.SR</option>
-    </select>
-    <input id="qty" type="number" min="1" value="100" placeholder="Shares" style="width:85px;" />
-    <input id="price" type="number" step="0.01" value="26.44" placeholder="Price" style="width:95px;" />
-    <button class="btn-buy" onclick="placePaperOrder('BUY')">Buy (Paper)</button>
-    <button class="btn-sell" onclick="placePaperOrder('SELL')">Sell (Paper)</button>
-    <button class="btn-export" onclick="exportPaperState()">Export JSON</button>
-    <button class="btn-reset" onclick="resetPaperAccount()">Reset Account</button>
-  </div>
-
-  <!-- Timeframe Selector + EMA + Fair Value Gap + Drawing Toolbar -->
-  <div class="toolbar">
-    <strong style="font-size:12px; color:#94a3b8;">Timeframe:</strong>
-    <button class="btn-tf" data-tf="15m" onclick="setTimeframe('15m')">15m</button>
-    <button class="btn-tf" data-tf="1h" onclick="setTimeframe('1h')">1h</button>
-    <button class="btn-tf" data-tf="4h" onclick="setTimeframe('4h')">4h</button>
-    <button class="btn-tf active" data-tf="1d" onclick="setTimeframe('1d')">1d</button>
-    <span id="tf-note"></span>
-
-    <span style="color:#475569;">|</span>
-
-    <label class="chk-label">
-      <input type="checkbox" id="toggle-ema20" checked onchange="renderAll()" />
-      <span class="dot-ema20"></span> EMA 20
-    </label>
-    <label class="chk-label">
-      <input type="checkbox" id="toggle-ema50" checked onchange="renderAll()" />
-      <span class="dot-ema50"></span> EMA 50
-    </label>
-    <label class="chk-label">
-      <input type="checkbox" id="toggle-fvg" checked onchange="renderAll()" />
-      <span class="dot-fvg-bull"></span><span class="dot-fvg-bear"></span> Fair Value Gap (FVG)
-    </label>
-
-    <span style="color:#475569;">|</span>
-
-    <button id="btn-draw-hline" class="btn-tool" onclick="toggleDrawHLine()">+ Horizontal Line</button>
-    <input id="hline-price" type="number" step="0.01" placeholder="Price" style="width:85px;" />
-    <button class="btn-tool" onclick="addHLineFromInput()">Add</button>
-    <button class="btn-danger" onclick="clearTickerHLines()">Clear Lines</button>
-    <span id="draw-hint">Click on chart to place line</span>
-  </div>
-
-  <!-- Saved Templates Toolbar -->
-  <div class="toolbar">
-    <strong style="font-size:12px; color:#94a3b8;">Templates:</strong>
-    <input id="tpl-name" type="text" placeholder="Template name (e.g. 1W Pullback)" style="width:190px;" />
-    <button class="btn-export" onclick="saveTemplate()">Save Template</button>
-    <select id="tpl-select" style="min-width:150px;">
-      <option value="">-- Select template --</option>
-    </select>
-    <button class="btn-tool" onclick="loadSelectedTemplate()">Load</button>
-    <button class="btn-danger" onclick="deleteSelectedTemplate()">Delete</button>
-  </div>
-
-  <!-- Weekly Signal Banner -->
-  <div id="signal-banner" class="signal-banner sig-wait">
-    <div>
-      <span id="sig-badge" class="sig-badge">WAIT</span>
-      <strong id="sig-headline">Weekly Signal (1W Pullback)</strong>
-      <span id="sig-detail" style="font-size:12px; color:#cbd5e1; margin-left:6px;"></span>
+    <div class="toolbar-group">
+      <input
+        id="ticker-filter"
+        type="search"
+        placeholder="Filter ticker (e.g. 2222, 2320)..."
+        aria-label="Filter ticker"
+      />
+      <span class="shortcut-hint">&uarr;/&darr; Ticker &middot; &larr;/&rarr; TF &middot; Enter Chart</span>
     </div>
-    <div class="sig-levels">
-      <div class="sig-lvl"><span>Entry:</span><strong id="sig-entry">--</strong></div>
-      <div class="sig-lvl"><span>Stop-Loss:</span><strong id="sig-sl" style="color:#f87171;">--</strong></div>
-      <div class="sig-lvl"><span>1.5R Target:</span><strong id="sig-tp" style="color:#4ade80;">--</strong></div>
-      <button id="btn-apply-levels" class="btn-tool" style="display:none;" onclick="applySignalLevels()">Plot SL / TP Lines</button>
+  </section>
+
+  <main class="panel">
+    <div class="panel-header">
+      <strong>Watchlist Scanner — Weekly Signals &amp; Backtest Stats</strong>
+      <span id="scanner-summary" style="font-size:12px; color:#94a3b8;">0 tickers</span>
     </div>
-  </div>
-
-  <div id="chart"></div>
-  <div id="hline-list" style="margin-bottom: 6px;"></div>
-  <div id="fvg-list" style="margin-bottom: 12px;"></div>
-
-  <!-- Backtest Equity Curve Panel -->
-  <div class="panel">
-    <div class="bt-header">
-      <strong id="bt-title">1W Pullback (EMA 20/50 + RSI 40-60) Backtest Equity Curve (SAR)</strong>
-      <div class="stats">
-        <div class="stat-box">
-          <span class="stat-label">Total Return</span>
-          <span class="stat-val" id="bt-return">0.00%</span>
-        </div>
-        <div class="stat-box">
-          <span class="stat-label">Win Rate</span>
-          <span class="stat-val" id="bt-winrate">0.00%</span>
-        </div>
-        <div class="stat-box">
-          <span class="stat-label">Trades (Closed)</span>
-          <span class="stat-val" id="bt-trades">0 (0)</span>
-        </div>
-        <div class="stat-box">
-          <span class="stat-label">Final Equity (SAR)</span>
-          <span class="stat-val" id="bt-equity">100,000.00</span>
-        </div>
-      </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Ticker</th>
+            <th>Signal Now</th>
+            <th>Win Rate</th>
+            <th>Total Return</th>
+            <th>Final Equity (SAR)</th>
+            <th>Chart</th>
+          </tr>
+        </thead>
+        <tbody id="scanner-rows"></tbody>
+      </table>
     </div>
-    <div id="equity-chart"></div>
-  </div>
-
-  <!-- Watchlist Scanner Table -->
-  <div class="panel">
-    <div class="bt-header">
-      <strong>Watchlist Scanner — Weekly Signals &amp; Backtest Stats (Click Row to Load Chart)</strong>
-      <span id="scanner-counts" style="font-size:12px; color:#94a3b8;"></span>
-    </div>
-    <table>
-      <thead>
-        <tr>
-          <th>Ticker</th>
-          <th>Signal Now</th>
-          <th>Win Rate</th>
-          <th>Total Return</th>
-          <th>Final Equity (SAR)</th>
-        </tr>
-      </thead>
-      <tbody id="scanner-log"></tbody>
-    </table>
-  </div>
-
-  <div class="panel">
-    <strong>Saved Paper &amp; Backtest Trades (Persists Across Sessions)</strong>
-    <table>
-      <thead>
-        <tr>
-          <th>Time</th>
-          <th>Ticker</th>
-          <th>Side</th>
-          <th>Qty</th>
-          <th>Price (SAR)</th>
-          <th>Realized P&amp;L</th>
-          <th>Source</th>
-        </tr>
-      </thead>
-      <tbody id="trade-log"></tbody>
-    </table>
-  </div>
+  </main>
 
   <script>
-    const STORAGE_KEY = "tadawul_paper_trader_v1";
-    const HLINE_KEY = "tadawul_hlines_v1";
-    const TPL_KEY = "tadawul_templates_v1";
+    const TF_STORAGE_KEY = "tadawul_index_tf_v1";
+    const TICKER_STORAGE_KEY = "tadawul_index_ticker_v1";
+    const VALID_TFS = ["15m", "1h", "4h", "1d"];
+    const DEFAULT_TICKER = "2222.SR";
     const DEFAULT_CASH = 100000.0;
 
-    let backtestTickers = {};
-    let activeTimeframe = "1d";
-    let activePriceLines = [];
-    let drawHLineMode = false;
-    let currentSignalLevels = { sl: null, tp: null };
+    let currentTf = "1d";
+    let currentTicker = DEFAULT_TICKER;
+    let currentScannerRows = [];
+    let allAvailableTickers = [DEFAULT_TICKER];
+    let filterQuery = "";
 
-    function loadJson(key, fallback) {
+    function buildPaperChartUrl(ticker = DEFAULT_TICKER, tf = "1d") {
+      const cleanTicker = encodeURIComponent(String(ticker || DEFAULT_TICKER).trim().toUpperCase());
+      const cleanTf = encodeURIComponent(VALID_TFS.includes(tf) ? tf : "1d");
+      return `./paper-chart.html?ticker=${cleanTicker}&tf=${cleanTf}`;
+    }
+
+    function openPaperChart(ticker = DEFAULT_TICKER, tf = "1d", preferNewTabOnDesktop = false) {
+      const url = buildPaperChartUrl(ticker, tf);
+      const isMobile = window.matchMedia("(max-width: 768px)").matches;
+      if (preferNewTabOnDesktop && !isMobile) {
+        window.open(url, "_blank", "noopener,noreferrer");
+      } else {
+        window.location.href = url;
+      }
+    }
+
+    function readInitialTimeframe(fallback = "1d") {
+      const params = new URLSearchParams(window.location.search);
+      const urlTf = params.get("tf");
+      if (urlTf && VALID_TFS.includes(urlTf)) {
+        return urlTf;
+      }
       try {
-        const raw = localStorage.getItem(key);
-        if (raw) return JSON.parse(raw);
+        const savedTf = localStorage.getItem(TF_STORAGE_KEY);
+        if (savedTf && VALID_TFS.includes(savedTf)) {
+          return savedTf;
+        }
       } catch (e) {}
       return fallback;
     }
 
-    function saveJson(key, val) {
-      localStorage.setItem(key, JSON.stringify(val));
-    }
-
-    let state = loadJson(STORAGE_KEY, { cash: DEFAULT_CASH, realizedPnl: 0.0, positions: {}, trades: [] });
-    let hlinesByTicker = loadJson(HLINE_KEY, {});
-    let templates = loadJson(TPL_KEY, {});
-
-    function setTimeframe(tf) {
-      activeTimeframe = tf;
-      document.querySelectorAll(".btn-tf").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.tf === tf);
-      });
-      renderAll();
-    }
-
-    // Aggregate bars if a specific timeframe array isn't present in JSON
-    function getBarsForTimeframe(entry, tf) {
-      const noteEl = document.getElementById("tf-note");
-      if (entry[`bars_${tf}`] && entry[`bars_${tf}`].length > 0) {
-        noteEl.textContent = `(${tf} native)`;
-        return entry[`bars_${tf}`];
+    function persistTimeframe(tf, updateUrl = true) {
+      if (!VALID_TFS.includes(tf)) return;
+      try {
+        localStorage.setItem(TF_STORAGE_KEY, tf);
+      } catch (e) {}
+      if (updateUrl && window.history && window.history.replaceState) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("tf", tf);
+        window.history.replaceState({}, "", url.toString());
       }
-      const baseBars = entry.bars || [];
-      if (tf === "1d") {
-        noteEl.textContent = "(daily bars)";
-        return baseBars;
-      }
-      noteEl.textContent = `(${tf} view — run multi-TF fetcher for native intraday bars)`;
-      return baseBars;
     }
 
-    // Fair Value Gap (FVG) detector: 3-candle imbalance
-    function detectFVGs(bars) {
-      const fvgs = [];
-      for (let i = 2; i < bars.length; i++) {
-        const c1 = bars[i - 2];
-        const c3 = bars[i];
-        // Bullish FVG: candle 1 high < candle 3 low
-        if (c1.high < c3.low) {
-          fvgs.push({
-            type: "BULL",
-            time: c3.time,
-            low: Number(c1.high.toFixed(2)),
-            high: Number(c3.low.toFixed(2)),
-            filled: false,
-          });
+    function readInitialTicker(allowedTickers = [], fallback = DEFAULT_TICKER) {
+      const params = new URLSearchParams(window.location.search);
+      const urlTicker = (params.get("ticker") || "").trim().toUpperCase();
+      const isAllowed = (sym) =>
+        sym && (allowedTickers.length === 0 || allowedTickers.includes(sym));
+
+      if (isAllowed(urlTicker)) {
+        return urlTicker;
+      }
+      try {
+        const savedTicker = (localStorage.getItem(TICKER_STORAGE_KEY) || "")
+          .trim()
+          .toUpperCase();
+        if (isAllowed(savedTicker)) {
+          return savedTicker;
         }
-        // Bearish FVG: candle 1 low > candle 3 high
-        else if (c1.low > c3.high) {
-          fvgs.push({
-            type: "BEAR",
-            time: c3.time,
-            low: Number(c3.high.toFixed(2)),
-            high: Number(c1.low.toFixed(2)),
-            filled: false,
-          });
-        }
-      }
-      // Mark FVGs as filled/mitigated by later candles
-      for (const gap of fvgs) {
-        const startIdx = bars.findIndex((b) => b.time === gap.time);
-        for (let j = startIdx + 1; j < bars.length; j++) {
-          if (gap.type === "BULL" && bars[j].low <= gap.low) { gap.filled = true; break; }
-          if (gap.type === "BEAR" && bars[j].high >= gap.high) { gap.filled = true; break; }
-        }
-      }
-      return fvgs;
+      } catch (e) {}
+
+      return isAllowed(fallback) ? fallback : (allowedTickers[0] || DEFAULT_TICKER);
     }
 
-    function computeEMA(bars, period) {
-      if (!bars || bars.length === 0) return [];
-      const k = 2 / (period + 1);
-      let ema = bars[0].close;
-      return bars.map((b, i) => {
-        ema = i === 0 ? b.close : (b.close - ema) * k + ema;
-        return { time: b.time, value: Number(ema.toFixed(4)) };
+    function persistTicker(ticker, updateUrl = true) {
+      const clean = String(ticker || "").trim().toUpperCase();
+      if (!clean) return;
+      try {
+        localStorage.setItem(TICKER_STORAGE_KEY, clean);
+      } catch (e) {}
+      if (updateUrl && window.history && window.history.replaceState) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("ticker", clean);
+        window.history.replaceState({}, "", url.toString());
+      }
+    }
+
+    function syncHeaderChartLink(ticker = currentTicker, tf = currentTf) {
+      const url = buildPaperChartUrl(ticker, tf);
+      const mainLink = document.getElementById("nav-chart-link");
+      if (mainLink) {
+        mainLink.dataset.chartTicker = ticker;
+        mainLink.href = url;
+      }
+      const newTabLink = document.getElementById("nav-chart-new-tab");
+      if (newTabLink) {
+        newTabLink.href = url;
+      }
+    }
+
+    function refreshAllChartLinks() {
+      document.querySelectorAll("a[data-chart-link]").forEach((el) => {
+        const sym = el.dataset.chartTicker || currentTicker;
+        el.href = buildPaperChartUrl(sym, currentTf);
       });
     }
 
-    function computeRSI(bars, period = 14) {
-      if (!bars || bars.length < period + 1) return 50;
-      let gains = 0, losses = 0;
-      for (let i = 1; i <= period; i++) {
-        const diff = bars[i].close - bars[i - 1].close;
-        if (diff > 0) gains += diff; else losses += Math.abs(diff);
+    function syncActiveTickerUi() {
+      const selectEl = document.getElementById("ticker-select");
+      if (selectEl && selectEl.value !== currentTicker) {
+        selectEl.value = currentTicker;
       }
-      let avgGain = gains / period;
-      let avgLoss = losses / period;
-      for (let i = period + 1; i < bars.length; i++) {
-        const diff = bars[i].close - bars[i - 1].close;
-        avgGain = (avgGain * (period - 1) + (diff > 0 ? diff : 0)) / period;
-        avgLoss = (avgLoss * (period - 1) + (diff < 0 ? Math.abs(diff) : 0)) / period;
-      }
-      if (avgLoss === 0) return 100;
-      return 100 - (100 / (1 + avgGain / avgLoss));
-    }
-
-    function computeATR(bars, period = 14) {
-      if (!bars || bars.length === 0) return 0;
-      const trs = bars.map((b, i) => {
-        if (i === 0) return b.high - b.low;
-        const prevC = bars[i - 1].close;
-        return Math.max(b.high - b.low, Math.abs(b.high - prevC), Math.abs(b.low - prevC));
+      document.querySelectorAll(".scanner-row[data-ticker]").forEach((row) => {
+        row.classList.toggle("active-row", row.dataset.ticker === currentTicker);
       });
-      const slice = trs.slice(-period);
-      return slice.reduce((a, b) => a + b, 0) / slice.length;
+      syncHeaderChartLink(currentTicker, currentTf);
+      refreshAllChartLinks();
     }
 
-    function evaluateWeeklySignal(ticker, entry) {
-      const bars = entry.bars || [];
-      const rawSig = (entry.summary && entry.summary.signalNow) || "WAIT";
-      const lastBar = bars.length > 0 ? bars[bars.length - 1] : null;
-      const ema20Arr = computeEMA(bars, 20);
-      const ema50Arr = computeEMA(bars, 50);
-      const ema20 = ema20Arr.length ? ema20Arr[ema20Arr.length - 1].value : 0;
-      const ema50 = ema50Arr.length ? ema50Arr[ema50Arr.length - 1].value : 0;
-      const rsi14 = computeRSI(bars, 14);
-      const atr14 = computeATR(bars, 14);
+    function setIndexTicker(ticker, availableTickers = allAvailableTickers) {
+      const clean = String(ticker || "").trim().toUpperCase();
+      if (!clean) return;
+      if (availableTickers.length > 0 && !availableTickers.includes(clean)) return;
 
-      let badge = "WAIT", cls = "sig-wait";
-      let headline = `${ticker} — No Weekly Buy Setup`;
-      let detail = `EMA20 ${ema20.toFixed(2)} vs EMA50 ${ema50.toFixed(2)} | RSI14 ${rsi14.toFixed(1)}`;
-      let entryTxt = lastBar ? Number(lastBar.close).toFixed(2) : "--";
-      let slTxt = "--", tpTxt = "--";
-      currentSignalLevels = { sl: null, tp: null };
-
-      const slMatch = rawSig.match(/SL\s+([0-9.]+)/i);
-      const tpMatch = rawSig.match(/TP\s+([0-9.]+)/i);
-
-      if (rawSig.toUpperCase().startsWith("BUY NOW")) {
-        badge = "BUY NOW"; cls = "sig-buy";
-        headline = `${ticker} — Weekly Pullback Buy Signal (5-Day Hold)`;
-        detail = `EMA20 > EMA50 & RSI14 (${rsi14.toFixed(1)}) in 40–60 zone`;
-        if (slMatch) slTxt = Number(slMatch[1]).toFixed(2);
-        if (tpMatch) tpTxt = Number(tpMatch[1]).toFixed(2);
-        currentSignalLevels = { sl: slTxt !== "--" ? Number(slTxt) : null, tp: tpTxt !== "--" ? Number(tpTxt) : null };
-      } else if (rawSig.toUpperCase().startsWith("WATCH") || (ema20 > ema50 && rsi14 >= 40 && rsi14 <= 60)) {
-        badge = "WATCH"; cls = "sig-watch";
-        headline = `${ticker} — Uptrend Watch (Awaiting Pullback to EMA 20)`;
-        detail = rawSig.toUpperCase().startsWith("WATCH")
-          ? rawSig
-          : `EMA20 (${ema20.toFixed(2)}) > EMA50 (${ema50.toFixed(2)}) | RSI14 ${rsi14.toFixed(1)}`;
-        if (lastBar && atr14 > 0) {
-          const swingLow = Math.min(...bars.slice(-3).map((b) => b.low));
-          const risk = Math.max(lastBar.close - swingLow, 0.75 * atr14);
-          slTxt = (lastBar.close - risk).toFixed(2);
-          tpTxt = (lastBar.close + 1.5 * risk).toFixed(2);
-          currentSignalLevels = { sl: Number(slTxt), tp: Number(tpTxt) };
-        }
-      }
-
-      document.getElementById("signal-banner").className = `signal-banner ${cls}`;
-      document.getElementById("sig-badge").textContent = badge;
-      document.getElementById("sig-headline").textContent = headline;
-      document.getElementById("sig-detail").textContent = detail;
-      document.getElementById("sig-entry").textContent = entryTxt;
-      document.getElementById("sig-sl").textContent = slTxt;
-      document.getElementById("sig-tp").textContent = tpTxt;
-      document.getElementById("btn-apply-levels").style.display =
-        currentSignalLevels.sl !== null && currentSignalLevels.tp !== null ? "inline-block" : "none";
+      currentTicker = clean;
+      persistTicker(currentTicker, true);
+      syncActiveTickerUi();
     }
 
-    function applySignalLevels() {
-      const ticker = document.getElementById("ticker").value;
-      if (!hlinesByTicker[ticker]) hlinesByTicker[ticker] = [];
-      if (currentSignalLevels.sl !== null) {
-        const sl = Number(currentSignalLevels.sl.toFixed(2));
-        if (!hlinesByTicker[ticker].includes(sl)) hlinesByTicker[ticker].push(sl);
-      }
-      if (currentSignalLevels.tp !== null) {
-        const tp = Number(currentSignalLevels.tp.toFixed(2));
-        if (!hlinesByTicker[ticker].includes(tp)) hlinesByTicker[ticker].push(tp);
-      }
-      saveJson(HLINE_KEY, hlinesByTicker);
-      renderAll();
-    }
+    function setIndexTimeframe(tf) {
+      if (!VALID_TFS.includes(tf)) return;
+      currentTf = tf;
+      persistTimeframe(currentTf, true);
 
-    function addHorizontalLine(price) {
-      const ticker = document.getElementById("ticker").value;
-      const num = Number(price);
-      if (!num || isNaN(num) || num <= 0) return;
-      const rounded = Number(num.toFixed(2));
-      if (!hlinesByTicker[ticker]) hlinesByTicker[ticker] = [];
-      if (!hlinesByTicker[ticker].includes(rounded)) {
-        hlinesByTicker[ticker].push(rounded);
-        saveJson(HLINE_KEY, hlinesByTicker);
-      }
-      renderAll();
-    }
-
-    // 1. Initialize Candlestick Chart
-    const chartContainer = document.getElementById("chart");
-    const chart = LightweightCharts.createChart(chartContainer, {
-      layout: { background: { color: "#0f172a" }, textColor: "#cbd5e1" },
-      grid: { vertLines: { color: "#1e293b" }, horzLines: { color: "#1e293b" } },
-      rightPriceScale: { borderColor: "#334155" },
-      timeScale: { borderColor: "#334155", timeVisible: true },
-    });
-
-    const candleSeries = chart.addCandlestickSeries({
-      upColor: "#16a34a", downColor: "#dc2626", borderVisible: false,
-      wickUpColor: "#16a34a", wickDownColor: "#dc2626",
-    });
-
-    const ema20Series = chart.addLineSeries({ color: "#f59e0b", lineWidth: 2, title: "EMA 20", priceLineVisible: false });
-    const ema50Series = chart.addLineSeries({ color: "#38bdf8", lineWidth: 2, title: "EMA 50", priceLineVisible: false });
-
-    chart.subscribeClick((param) => {
-      if (!drawHLineMode || !param.point) return;
-      const clickedPrice = candleSeries.coordinateToPrice(param.point.y);
-      if (clickedPrice !== null && !isNaN(clickedPrice)) {
-        addHorizontalLine(clickedPrice);
-        toggleDrawHLine(false);
-      }
-    });
-
-    // 2. Equity Curve Chart
-    const equityContainer = document.getElementById("equity-chart");
-    const equityChart = LightweightCharts.createChart(equityContainer, {
-      layout: { background: { color: "#0f172a" }, textColor: "#cbd5e1" },
-      grid: { vertLines: { color: "#1e293b" }, horzLines: { color: "#1e293b" } },
-      rightPriceScale: { borderColor: "#334155" },
-      timeScale: { borderColor: "#334155", timeVisible: true },
-    });
-    const equitySeries = equityChart.addLineSeries({ color: "#38bdf8", lineWidth: 2 });
-
-    window.addEventListener("resize", () => {
-      chart.applyOptions({ width: chartContainer.clientWidth });
-      equityChart.applyOptions({ width: equityContainer.clientWidth });
-    });
-
-    function clearPriceLines() {
-      activePriceLines.forEach((line) => candleSeries.removePriceLine(line));
-      activePriceLines = [];
-    }
-
-    function toggleDrawHLine(forceState) {
-      drawHLineMode = typeof forceState === "boolean" ? forceState : !drawHLineMode;
-      document.getElementById("btn-draw-hline").classList.toggle("active", drawHLineMode);
-      document.getElementById("draw-hint").style.display = drawHLineMode ? "inline" : "none";
-    }
-
-    function addHLineFromInput() {
-      const val = Number(document.getElementById("hline-price").value);
-      if (!val || val <= 0) return alert("Enter a valid price.");
-      addHorizontalLine(val);
-      document.getElementById("hline-price").value = "";
-    }
-
-    function removeHLine(idx) {
-      const ticker = document.getElementById("ticker").value;
-      if (!hlinesByTicker[ticker]) return;
-      hlinesByTicker[ticker].splice(idx, 1);
-      saveJson(HLINE_KEY, hlinesByTicker);
-      renderAll();
-    }
-
-    function clearTickerHLines() {
-      const ticker = document.getElementById("ticker").value;
-      hlinesByTicker[ticker] = [];
-      saveJson(HLINE_KEY, hlinesByTicker);
-      renderAll();
-    }
-
-    function refreshTemplateDropdown() {
-      const sel = document.getElementById("tpl-select");
-      const current = sel.value;
-      sel.innerHTML = '<option value="">-- Select template --</option>';
-      Object.keys(templates).sort().forEach((name) => {
-        const opt = document.createElement("option");
-        opt.value = name; opt.textContent = name; sel.appendChild(opt);
+      document.querySelectorAll(".tf-btn[data-tf]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tf === currentTf);
       });
-      if (templates[current]) sel.value = current;
+
+      syncHeaderChartLink(currentTicker, currentTf);
+      refreshAllChartLinks();
+      renderScannerRows(currentScannerRows, currentTf);
     }
 
-    function saveTemplate() {
-      const name = document.getElementById("tpl-name").value.trim();
-      if (!name) return alert("Enter a template name.");
-      const ticker = document.getElementById("ticker").value;
-      templates[name] = {
-        ticker,
-        timeframe: activeTimeframe,
-        showEma20: document.getElementById("toggle-ema20").checked,
-        showEma50: document.getElementById("toggle-ema50").checked,
-        showFvg: document.getElementById("toggle-fvg").checked,
-        hlines: [...new Set(hlinesByTicker[ticker] || [])],
-      };
-      saveJson(TPL_KEY, templates);
-      refreshTemplateDropdown();
-      document.getElementById("tpl-select").value = name;
-      document.getElementById("tpl-name").value = "";
+    function getFilteredRows(rows = currentScannerRows) {
+      const q = String(filterQuery || "").trim().toUpperCase();
+      if (!q) return rows;
+      return rows.filter((item) => {
+        const sym = String(item.symbol || item.ticker || "").toUpperCase();
+        const sig = String(item.signalNow || "").toUpperCase();
+        return sym.includes(q) || sig.includes(q);
+      });
     }
 
-    function loadSelectedTemplate() {
-      const name = document.getElementById("tpl-select").value;
-      if (!name || !templates[name]) return;
-      const tpl = templates[name];
-      if (tpl.ticker && backtestTickers[tpl.ticker]) document.getElementById("ticker").value = tpl.ticker;
-      if (tpl.timeframe) setTimeframe(tpl.timeframe);
-      document.getElementById("toggle-ema20").checked = Boolean(tpl.showEma20 ?? true);
-      document.getElementById("toggle-ema50").checked = Boolean(tpl.showEma50 ?? true);
-      document.getElementById("toggle-fvg").checked = Boolean(tpl.showFvg ?? true);
-      const t = document.getElementById("ticker").value;
-      hlinesByTicker[t] = [...new Set(tpl.hlines || [])];
-      saveJson(HLINE_KEY, hlinesByTicker);
-      renderAll();
-    }
-
-    function deleteSelectedTemplate() {
-      const name = document.getElementById("tpl-select").value;
-      if (!name || !templates[name]) return;
-      delete templates[name];
-      saveJson(TPL_KEY, templates);
-      refreshTemplateDropdown();
-    }
-
-    function renderScanner(activeTicker) {
-      const tbody = document.getElementById("scanner-log");
+    function renderScannerRows(rows = currentScannerRows, activeTf = currentTf) {
+      const tbody = document.getElementById("scanner-rows");
       tbody.innerHTML = "";
-      const symbols = Object.keys(backtestTickers);
-      let buyCount = 0, watchCount = 0;
 
-      const rank = (s) => (s.toUpperCase().startsWith("BUY NOW") ? 0 : s.toUpperCase().startsWith("WATCH") ? 1 : 2);
-      symbols.sort((a, b) => {
-        const sA = backtestTickers[a]?.summary?.signalNow || "WAIT";
-        const sB = backtestTickers[b]?.summary?.signalNow || "WAIT";
-        if (rank(sA) !== rank(sB)) return rank(sA) - rank(sB);
-        return Number(backtestTickers[b]?.summary?.totalReturnPct || 0) - Number(backtestTickers[a]?.summary?.totalReturnPct || 0);
+      const visibleRows = getFilteredRows(rows);
+      let buyCount = 0;
+      let watchCount = 0;
+
+      rows.forEach((item) => {
+        const u = String(item.signalNow || "WAIT").toUpperCase();
+        if (u.startsWith("BUY NOW")) buyCount++;
+        else if (u.startsWith("WATCH")) watchCount++;
       });
 
-      symbols.forEach((sym) => {
-        const sum = backtestTickers[sym]?.summary || {};
-        const sigText = sum.signalNow || "WAIT";
+      visibleRows.forEach((item) => {
+        const sym = String(item.symbol || item.ticker || "").trim().toUpperCase();
+        const sigText = item.signalNow || "WAIT";
         const u = sigText.toUpperCase();
+        const ret = Number(item.totalReturnPct || 0);
+        const winRate = Number(item.winRatePct || 0);
+        const equity = Number(item.finalEquity || DEFAULT_CASH);
+        const chartUrl = buildPaperChartUrl(sym, activeTf);
+
         let pillCls = "pill-wait";
-        if (u.startsWith("BUY NOW")) { pillCls = "pill-buy"; buyCount++; }
-        else if (u.startsWith("WATCH")) { pillCls = "pill-watch"; watchCount++; }
-        const ret = Number(sum.totalReturnPct || 0);
+        if (u.startsWith("BUY NOW")) pillCls = "pill-buy";
+        else if (u.startsWith("WATCH")) pillCls = "pill-watch";
+
         const tr = document.createElement("tr");
-        tr.className = `scanner-row ${sym === activeTicker ? "active-row" : ""}`;
-        tr.onclick = () => { document.getElementById("ticker").value = sym; renderAll(); };
+        tr.className = `scanner-row ${sym === currentTicker ? "active-row" : ""}`;
+        tr.dataset.ticker = sym;
         tr.innerHTML = `
           <td><strong>${sym}</strong></td>
           <td><span class="pill ${pillCls}">${sigText}</span></td>
-          <td>${Number(sum.winRatePct || 0).toFixed(2)}%</td>
-          <td style="color:${ret > 0 ? "#4ade80" : ret < 0 ? "#f87171" : "#f8fafc"}; font-weight:600;">${ret >= 0 ? "+" : ""}${ret.toFixed(2)}%</td>
-          <td>${Number(sum.finalEquity || DEFAULT_CASH).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td>${winRate.toFixed(2)}%</td>
+          <td class="${ret >= 0 ? "pos-val" : "neg-val"}">${ret >= 0 ? "+" : ""}${ret.toFixed(2)}%</td>
+          <td>${equity.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td><a class="chart-link-btn" data-chart-link data-chart-ticker="${sym}" href="${chartUrl}">Chart</a></td>
         `;
+
+        tr.addEventListener("click", (e) => {
+          if (e.target.closest("a, button, input, select")) return;
+          setIndexTicker(sym, allAvailableTickers);
+        });
+
         tbody.appendChild(tr);
       });
 
-      document.getElementById("scanner-counts").textContent = `${symbols.length} tickers · ${buyCount} BUY NOW · ${watchCount} WATCH`;
+      document.getElementById("scanner-summary").textContent =
+        `${visibleRows.length} of ${rows.length} tickers · ${buyCount} BUY NOW · ${watchCount} WATCH`;
     }
 
-    function renderAll() {
-      const ticker = document.getElementById("ticker").value;
-      const entry = backtestTickers[ticker] || { bars: [], trades: [], equityCurve: [], summary: {} };
-      const bars = getBarsForTimeframe(entry, activeTimeframe);
+    function getScannerTickerList(fallbackTickers = allAvailableTickers) {
+      const visible = getFilteredRows(currentScannerRows)
+        .map((item) => String(item.symbol || item.ticker || "").trim().toUpperCase())
+        .filter(Boolean);
+      if (visible.length > 0) return [...new Set(visible)];
 
-      evaluateWeeklySignal(ticker, entry);
+      const all = currentScannerRows
+        .map((item) => String(item.symbol || item.ticker || "").trim().toUpperCase())
+        .filter(Boolean);
+      if (all.length > 0) return [...new Set(all)];
 
-      candleSeries.setData(bars);
-      ema20Series.setData(document.getElementById("toggle-ema20").checked ? computeEMA(bars, 20) : []);
-      ema50Series.setData(document.getElementById("toggle-ema50").checked ? computeEMA(bars, 50) : []);
-      chart.timeScale().fitContent();
+      return [...new Set((fallbackTickers || []).map((t) => String(t).trim().toUpperCase()).filter(Boolean))];
+    }
 
-      if (bars.length > 0) document.getElementById("price").value = Number(bars[bars.length - 1].close).toFixed(2);
+    function stepScannerTicker(direction, fallbackTickers = allAvailableTickers) {
+      const list = getScannerTickerList(fallbackTickers);
+      if (list.length === 0) return;
 
-      // Stats & Equity Curve
-      const sum = entry.summary || {};
-      const ret = Number(sum.totalReturnPct || 0);
-      document.getElementById("bt-title").textContent = `${sum.strategy || "1W Pullback"} — ${ticker}`;
-      const retEl = document.getElementById("bt-return");
-      retEl.textContent = `${ret >= 0 ? "+" : ""}${ret.toFixed(2)}%`;
-      retEl.style.color = ret > 0 ? "#4ade80" : ret < 0 ? "#f87171" : "#f8fafc";
-      document.getElementById("bt-winrate").textContent = `${Number(sum.winRatePct || 0).toFixed(2)}%`;
-      document.getElementById("bt-trades").textContent = `${Number(sum.tradeCount || 0)} (${Number(sum.closedTrades || 0)})`;
-      document.getElementById("bt-equity").textContent = Number(sum.finalEquity || DEFAULT_CASH).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      equitySeries.setData(entry.equityCurve || []);
-      equityChart.timeScale().fitContent();
+      const currentIdx = list.indexOf(String(currentTicker || "").trim().toUpperCase());
+      const nextIdx = currentIdx === -1
+        ? (direction > 0 ? 0 : list.length - 1)
+        : (currentIdx + direction + list.length) % list.length;
 
-      renderScanner(ticker);
+      const nextTicker = list[nextIdx];
+      setIndexTicker(nextTicker, allAvailableTickers);
 
-      // Clear previous price lines
-      clearPriceLines();
-
-      // Avg Cost line
-      const pos = state.positions[ticker] || { qty: 0, avgCost: 0 };
-      if (pos.qty > 0) {
-        activePriceLines.push(candleSeries.createPriceLine({
-          price: pos.avgCost, color: "#22c55e", lineWidth: 2, lineStyle: LightweightCharts.LineStyle.Dashed,
-          axisLabelVisible: true, title: `AVG ${pos.qty}`,
-        }));
+      const activeRow = document.querySelector(`.scanner-row[data-ticker="${CSS.escape(nextTicker)}"]`);
+      if (activeRow) {
+        activeRow.scrollIntoView({ block: "nearest", behavior: "smooth" });
       }
+    }
 
-      // Deduplicated Horizontal Lines
-      const uniqueLines = [...new Set(hlinesByTicker[ticker] || [])];
-      hlinesByTicker[ticker] = uniqueLines;
-      const hlineListEl = document.getElementById("hline-list");
-      hlineListEl.innerHTML = "";
-      uniqueLines.forEach((p, idx) => {
-        activePriceLines.push(candleSeries.createPriceLine({
-          price: p, color: "#eab308", lineWidth: 2, lineStyle: LightweightCharts.LineStyle.Solid,
-          axisLabelVisible: true, title: `H-LINE ${p.toFixed(2)}`,
-        }));
-        const chip = document.createElement("span");
-        chip.className = "chip";
-        chip.innerHTML = `Line @ ${p.toFixed(2)} <button title="Remove" onclick="removeHLine(${idx})">&times;</button>`;
-        hlineListEl.appendChild(chip);
+    function stepIndexTimeframe(direction) {
+      const currentIdx = VALID_TFS.indexOf(currentTf);
+      const nextIdx = currentIdx === -1
+        ? 0
+        : (currentIdx + direction + VALID_TFS.length) % VALID_TFS.length;
+      setIndexTimeframe(VALID_TFS[nextIdx]);
+    }
+
+    function openSelectedScannerChart(preferNewTabOnDesktop = false) {
+      const tickerToOpen = String(currentTicker || "").trim().toUpperCase();
+      if (!tickerToOpen) return;
+      const tfToOpen = VALID_TFS.includes(currentTf) ? currentTf : "1d";
+      syncHeaderChartLink(tickerToOpen, tfToOpen);
+      openPaperChart(tickerToOpen, tfToOpen, preferNewTabOnDesktop);
+    }
+
+    function populateTickerDropdown(symbols) {
+      const select = document.getElementById("ticker-select");
+      if (!select) return;
+      select.innerHTML = "";
+      symbols.forEach((sym) => {
+        const opt = document.createElement("option");
+        opt.value = sym;
+        opt.textContent = sym;
+        select.appendChild(opt);
+      });
+      select.value = currentTicker;
+    }
+
+    function initControls() {
+      document.querySelectorAll(".tf-btn[data-tf]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          setIndexTimeframe(btn.dataset.tf);
+        });
       });
 
-      // Fair Value Gaps (FVG)
-      const fvgListEl = document.getElementById("fvg-list");
-      fvgListEl.innerHTML = "";
-      let fvgMarkers = [];
-      if (document.getElementById("toggle-fvg").checked) {
-        const allFvgs = detectFVGs(bars);
-        const openFvgs = allFvgs.filter((g) => !g.filled).slice(-5); // latest 5 unmitigated FVGs
-        openFvgs.forEach((gap) => {
-          const isBull = gap.type === "BULL";
-          const color = isBull ? "#22c55e" : "#ef4444";
-          const mid = Number(((gap.low + gap.high) / 2).toFixed(2));
-          activePriceLines.push(candleSeries.createPriceLine({
-            price: mid, color, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted,
-            axisLabelVisible: true, title: `${gap.type} FVG ${gap.low}-${gap.high}`,
-          }));
-          fvgMarkers.push({
-            time: gap.time,
-            position: isBull ? "belowBar" : "aboveBar",
-            color,
-            shape: isBull ? "arrowUp" : "arrowDown",
-            text: `FVG`,
-          });
-          const chip = document.createElement("span");
-          chip.className = `chip ${isBull ? "fvg-bull" : "fvg-bear"}`;
-          chip.textContent = `${gap.type} FVG ${gap.low.toFixed(2)}–${gap.high.toFixed(2)}`;
-          fvgListEl.appendChild(chip);
+      const selectEl = document.getElementById("ticker-select");
+      if (selectEl) {
+        selectEl.addEventListener("change", () => {
+          setIndexTicker(selectEl.value, allAvailableTickers);
         });
       }
 
-      // Trade + FVG markers
-      const btTrades = (entry.trades || []).map((t) => ({ ...t, ticker, source: t.source || "Backtest" }));
-      const paperTrades = state.trades.filter((t) => t.ticker === ticker);
-      const tradeMarkers = [...btTrades, ...paperTrades]
-        .filter((t) => t.barTime || t.time)
-        .map((t) => ({ ...t, markerTime: t.barTime || t.time }))
-        .map((t) => ({
-          time: t.markerTime,
-          position: t.side === "BUY" ? "belowBar" : "aboveBar",
-          color: t.side === "BUY" ? "#16a34a" : "#dc2626",
-          shape: t.side === "BUY" ? "arrowUp" : "arrowDown",
-          text: `${t.side} ${t.qty}`,
-        }));
+      const filterEl = document.getElementById("ticker-filter");
+      if (filterEl) {
+        filterEl.addEventListener("input", () => {
+          filterQuery = filterEl.value;
+          renderScannerRows(currentScannerRows, currentTf);
+        });
+      }
 
-      const combined = [...tradeMarkers, ...fvgMarkers].sort((a, b) => (a.time > b.time ? 1 : a.time < b.time ? -1 : 0));
-      candleSeries.setMarkers(combined);
+      window.addEventListener("keydown", (event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
 
-      // Paper stats
-      document.getElementById("stat-cash").textContent = state.cash.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      document.getElementById("stat-ticker").textContent = ticker;
-      document.getElementById("stat-pos").textContent = `${pos.qty} sh @ ${pos.avgCost.toFixed(2)}`;
-      document.getElementById("stat-pnl").textContent = state.realizedPnl.toFixed(2);
+        const target = event.target;
+        const isFormField =
+          target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.tagName === "SELECT" ||
+            target.isContentEditable);
 
-      // Trade log
-      const tbody = document.getElementById("trade-log");
-      tbody.innerHTML = "";
-      [...state.trades.slice().reverse(), ...btTrades.slice().reverse()].forEach((t) => {
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td>${t.timestamp || t.time || t.barTime}</td>
-          <td>${t.ticker}</td>
-          <td class="${t.side === "BUY" ? "buy-text" : "sell-text"}">${t.side}</td>
-          <td>${t.qty}</td>
-          <td>${Number(t.price).toFixed(2)}</td>
-          <td>${Number(t.realizedPnl || 0).toFixed(2)}</td>
-          <td>${t.source || "Paper"}</td>
-        `;
-        tbody.appendChild(tr);
+        if (isFormField) return;
+
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          stepScannerTicker(1, allAvailableTickers);
+        } else if (event.key === "ArrowUp") {
+          event.preventDefault();
+          stepScannerTicker(-1, allAvailableTickers);
+        } else if (event.key === "ArrowRight") {
+          event.preventDefault();
+          stepIndexTimeframe(1);
+        } else if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          stepIndexTimeframe(-1);
+        } else if (event.key === "Enter") {
+          if (currentTicker) {
+            event.preventDefault();
+            openSelectedScannerChart(Boolean(event.shiftKey));
+          }
+        }
       });
     }
 
-    function placePaperOrder(side) {
-      const ticker = document.getElementById("ticker").value;
-      const qty = Math.floor(Number(document.getElementById("qty").value));
-      const price = Number(document.getElementById("price").value);
-      if (!qty || qty <= 0 || !price || price <= 0) return alert("Enter valid qty and price.");
-      const pos = state.positions[ticker] || { qty: 0, avgCost: 0 };
-      let realized = 0.0;
-      if (side === "BUY") {
-        const cost = qty * price;
-        if (cost > state.cash) return alert(`Insufficient paper cash. Need ${cost.toFixed(2)} SAR.`);
-        pos.avgCost = (pos.qty * pos.avgCost + cost) / (pos.qty + qty);
-        pos.qty += qty;
-        state.cash -= cost;
-      } else {
-        if (qty > pos.qty) return alert(`You only hold ${pos.qty} shares.`);
-        realized = (price - pos.avgCost) * qty;
-        state.realizedPnl += realized;
-        state.cash += qty * price;
-        pos.qty -= qty;
-        if (pos.qty === 0) pos.avgCost = 0;
-      }
-      state.positions[ticker] = pos;
-      state.trades.push({ timestamp: new Date().toLocaleString(), ticker, side, qty, price, realizedPnl: realized, source: "Paper" });
-      saveJson(STORAGE_KEY, state);
-      renderAll();
-    }
-
-    function exportPaperState() {
-      const blob = new Blob([JSON.stringify({ state, hlinesByTicker, templates }, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "paper_trades_and_templates.json";
-      a.click();
-    }
-
-    function resetPaperAccount() {
-      if (!confirm("Reset paper cash to 100,000 SAR and clear paper trades?")) return;
-      state = { cash: DEFAULT_CASH, realizedPnl: 0.0, positions: {}, trades: [] };
-      saveJson(STORAGE_KEY, state);
-      renderAll();
-    }
-
     async function init() {
-      refreshTemplateDropdown();
+      currentTf = readInitialTimeframe("1d");
+      persistTimeframe(currentTf, true);
+
+      document.querySelectorAll(".tf-btn[data-tf]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tf === currentTf);
+      });
+
+      initControls();
+
       try {
         const res = await fetch(`./data/backtest_results.json?t=${Date.now()}`);
-        if (!res.ok) throw new Error("No JSON");
+        if (!res.ok) throw new Error("Failed to fetch JSON");
         const data = await res.json();
+
         if (data?.tickers && Object.keys(data.tickers).length > 0) {
-          backtestTickers = data.tickers;
-          const select = document.getElementById("ticker");
-          select.innerHTML = "";
-          Object.keys(backtestTickers).forEach((sym) => {
-            const opt = document.createElement("option");
-            opt.value = sym; opt.textContent = sym; select.appendChild(opt);
-          });
-          document.getElementById("status").textContent = `Loaded ./data/backtest_results.json (${data.generated_at || "updated"})`;
+          const rank = (s) => {
+            const u = String(s || "WAIT").toUpperCase();
+            if (u.startsWith("BUY NOW")) return 0;
+            if (u.startsWith("WATCH")) return 1;
+            return 2;
+          };
+
+          const symbols = Object.keys(data.tickers).map((s) => String(s).trim().toUpperCase());
+          currentScannerRows = symbols
+            .map((sym) => {
+              const sum = data.tickers[sym]?.summary || {};
+              return {
+                symbol: sym,
+                signalNow: sum.signalNow || "WAIT",
+                winRatePct: Number(sum.winRatePct || 0),
+                totalReturnPct: Number(sum.totalReturnPct || 0),
+                finalEquity: Number(sum.finalEquity || DEFAULT_CASH),
+              };
+            })
+            .sort((a, b) => {
+              const rDiff = rank(a.signalNow) - rank(b.signalNow);
+              if (rDiff !== 0) return rDiff;
+              return b.totalReturnPct - a.totalReturnPct;
+            });
+
+          allAvailableTickers = currentScannerRows.map((r) => r.symbol);
+          currentTicker = readInitialTicker(allAvailableTickers, DEFAULT_TICKER);
+          persistTicker(currentTicker, true);
+
+          populateTickerDropdown(allAvailableTickers);
+          syncActiveTickerUi();
+          renderScannerRows(currentScannerRows, currentTf);
+
+          document.getElementById("status-line").textContent =
+            `Loaded ./data/backtest_results.json (${data.generated_at || "updated"})`;
+          return;
         }
       } catch (e) {
-        document.getElementById("status").textContent = "Could not load ./data/backtest_results.json";
+        document.getElementById("status-line").textContent =
+          "Could not load ./data/backtest_results.json — using fallback ticker.";
       }
-      document.getElementById("ticker").addEventListener("change", renderAll);
-      renderAll();
+
+      currentTicker = readInitialTicker(allAvailableTickers, DEFAULT_TICKER);
+      persistTicker(currentTicker, true);
+      populateTickerDropdown(allAvailableTickers);
+      syncActiveTickerUi();
+      renderScannerRows(currentScannerRows, currentTf);
     }
 
     init();
