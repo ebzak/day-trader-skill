@@ -1,5 +1,5 @@
 {
-  "updated_at_utc": "2027-01-02T08:42:33Z",
+  "updated_at_utc": "2027-01-02T09:14:32Z",
   "flat_by_ast": "14:55 AST",
   "quotes": [
     {
@@ -41,7 +41,7 @@
           "high": 26.28,
           "low": 26.24,
           "close": 26.28,
-          "volume": 20232,
+          "volume": 19267,
           "time_utc": "2026-12-31T07:15:00Z"
         },
         {
@@ -49,7 +49,7 @@
           "high": 26.28,
           "low": 26.26,
           "close": 26.26,
-          "volume": 12613,
+          "volume": 13578,
           "time_utc": "2026-12-31T07:20:00Z"
         },
         {
@@ -344,8 +344,8 @@
           "open": 26.26,
           "high": 26.28,
           "low": 26.22,
-          "close": 26.22,
-          "volume": 89969,
+          "close": 26.24,
+          "volume": 89461,
           "time_utc": "2026-12-31T10:25:00Z"
         },
         {
@@ -353,7 +353,7 @@
           "high": 26.26,
           "low": 26.22,
           "close": 26.26,
-          "volume": 38999,
+          "volume": 39507,
           "time_utc": "2026-12-31T10:30:00Z"
         },
         {
@@ -401,7 +401,7 @@
           "high": 26.28,
           "low": 26.24,
           "close": 26.26,
-          "volume": 29413,
+          "volume": 28788,
           "time_utc": "2026-12-31T11:00:00Z"
         },
         {
@@ -409,7 +409,7 @@
           "high": 26.28,
           "low": 26.26,
           "close": 26.26,
-          "volume": 74951,
+          "volume": 75576,
           "time_utc": "2026-12-31T11:05:00Z"
         },
         {
@@ -506,14 +506,14 @@
       "name": "Saudi Aramco",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 26.44,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:18:47Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "1120",
@@ -594,7 +594,7 @@
           "high": 58.45,
           "low": 58.35,
           "close": 58.4,
-          "volume": 41271,
+          "volume": 41322,
           "time_utc": "2026-12-31T07:40:00Z"
         },
         {
@@ -602,7 +602,7 @@
           "high": 58.4,
           "low": 58.3,
           "close": 58.3,
-          "volume": 25192,
+          "volume": 25141,
           "time_utc": "2026-12-31T07:45:00Z"
         },
         {
@@ -810,7 +810,7 @@
           "high": 58.25,
           "low": 58.15,
           "close": 58.25,
-          "volume": 34834,
+          "volume": 33809,
           "time_utc": "2026-12-31T09:55:00Z"
         },
         {
@@ -818,7 +818,7 @@
           "high": 58.3,
           "low": 58.2,
           "close": 58.2,
-          "volume": 46196,
+          "volume": 47221,
           "time_utc": "2026-12-31T10:00:00Z"
         },
         {
@@ -890,7 +890,7 @@
           "high": 58.25,
           "low": 58.2,
           "close": 58.2,
-          "volume": 22310,
+          "volume": 22340,
           "time_utc": "2026-12-31T10:45:00Z"
         },
         {
@@ -898,7 +898,7 @@
           "high": 58.25,
           "low": 58.2,
           "close": 58.2,
-          "volume": 31883,
+          "volume": 31853,
           "time_utc": "2026-12-31T10:50:00Z"
         },
         {
@@ -998,7 +998,7 @@
           "time_utc": "2026-12-31T11:50:00Z"
         },
         {
-          "open": 58.45,
+          "open": 58.4,
           "high": 58.55,
           "low": 58.35,
           "close": 58.35,
@@ -1019,14 +1019,14 @@
       "name": "Al Rajhi Bank",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 58.7,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:31Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "2010",
@@ -1099,7 +1099,7 @@
           "high": 47.76,
           "low": 47.54,
           "close": 47.72,
-          "volume": 21447,
+          "volume": 21409,
           "time_utc": "2026-12-31T07:35:00Z"
         },
         {
@@ -1107,7 +1107,7 @@
           "high": 47.72,
           "low": 47.58,
           "close": 47.72,
-          "volume": 16402,
+          "volume": 16440,
           "time_utc": "2026-12-31T07:40:00Z"
         },
         {
@@ -1179,7 +1179,7 @@
           "high": 47.64,
           "low": 47.56,
           "close": 47.58,
-          "volume": 2430,
+          "volume": 2532,
           "time_utc": "2026-12-31T08:25:00Z"
         },
         {
@@ -1187,7 +1187,7 @@
           "high": 47.6,
           "low": 47.58,
           "close": 47.6,
-          "volume": 554,
+          "volume": 445,
           "time_utc": "2026-12-31T08:30:00Z"
         },
         {
@@ -1195,7 +1195,7 @@
           "high": 47.64,
           "low": 47.6,
           "close": 47.64,
-          "volume": 3180,
+          "volume": 3187,
           "time_utc": "2026-12-31T08:35:00Z"
         },
         {
@@ -1299,7 +1299,7 @@
           "high": 47.36,
           "low": 47.34,
           "close": 47.36,
-          "volume": 6637,
+          "volume": 7283,
           "time_utc": "2026-12-31T09:40:00Z"
         },
         {
@@ -1307,7 +1307,7 @@
           "high": 47.38,
           "low": 47.3,
           "close": 47.3,
-          "volume": 10952,
+          "volume": 10306,
           "time_utc": "2026-12-31T09:45:00Z"
         },
         {
@@ -1339,7 +1339,7 @@
           "high": 47.5,
           "low": 47.42,
           "close": 47.42,
-          "volume": 14448,
+          "volume": 14137,
           "time_utc": "2026-12-31T10:05:00Z"
         },
         {
@@ -1347,7 +1347,7 @@
           "high": 47.48,
           "low": 47.4,
           "close": 47.44,
-          "volume": 12694,
+          "volume": 13005,
           "time_utc": "2026-12-31T10:10:00Z"
         },
         {
@@ -1455,7 +1455,7 @@
           "time_utc": "2026-12-31T11:15:00Z"
         },
         {
-          "open": 47.54,
+          "open": 47.5,
           "high": 47.6,
           "low": 47.4,
           "close": 47.6,
@@ -1532,14 +1532,14 @@
       "name": "SABIC",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 47.9,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:57Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "7010",
@@ -1740,7 +1740,7 @@
           "high": 40.7,
           "low": 40.6,
           "close": 40.62,
-          "volume": 29670,
+          "volume": 30064,
           "time_utc": "2026-12-31T08:55:00Z"
         },
         {
@@ -1748,7 +1748,7 @@
           "high": 40.68,
           "low": 40.62,
           "close": 40.64,
-          "volume": 5467,
+          "volume": 5073,
           "time_utc": "2026-12-31T09:00:00Z"
         },
         {
@@ -2024,7 +2024,7 @@
           "time_utc": "2026-12-31T11:50:00Z"
         },
         {
-          "open": 40.72,
+          "open": 40.7,
           "high": 40.72,
           "low": 40.62,
           "close": 40.7,
@@ -2045,14 +2045,14 @@
       "name": "STC",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 40.98,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:44Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "1180",
@@ -2077,7 +2077,7 @@
           "high": 36.08,
           "low": 35.94,
           "close": 35.98,
-          "volume": 24546,
+          "volume": 24421,
           "time_utc": "2026-12-31T07:05:00Z"
         },
         {
@@ -2229,7 +2229,7 @@
           "high": 35.72,
           "low": 35.7,
           "close": 35.7,
-          "volume": 18595,
+          "volume": 27095,
           "time_utc": "2026-12-31T08:40:00Z"
         },
         {
@@ -2237,7 +2237,7 @@
           "high": 35.76,
           "low": 35.7,
           "close": 35.72,
-          "volume": 58472,
+          "volume": 49972,
           "time_utc": "2026-12-31T08:45:00Z"
         },
         {
@@ -2333,7 +2333,7 @@
           "high": 35.8,
           "low": 35.78,
           "close": 35.78,
-          "volume": 1839,
+          "volume": 1699,
           "time_utc": "2026-12-31T09:45:00Z"
         },
         {
@@ -2341,7 +2341,7 @@
           "high": 35.8,
           "low": 35.76,
           "close": 35.76,
-          "volume": 19721,
+          "volume": 19861,
           "time_utc": "2026-12-31T09:50:00Z"
         },
         {
@@ -2558,14 +2558,14 @@
       "name": "SNB",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 36.18,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:13:37Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "1211",
@@ -2586,7 +2586,7 @@
           "time_utc": "2026-12-31T07:00:00Z"
         },
         {
-          "open": 54.3,
+          "open": 54.2,
           "high": 54.4,
           "low": 54.15,
           "close": 54.4,
@@ -2682,7 +2682,7 @@
           "time_utc": "2026-12-31T08:00:00Z"
         },
         {
-          "open": 53.85,
+          "open": 53.8,
           "high": 53.85,
           "low": 53.7,
           "close": 53.7,
@@ -3071,14 +3071,14 @@
       "name": "Ma'aden",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 53.95,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:13:49Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "2350",
@@ -3335,7 +3335,7 @@
           "high": 4.85,
           "low": 4.84,
           "close": 4.85,
-          "volume": 39537,
+          "volume": 35812,
           "time_utc": "2026-12-31T09:40:00Z"
         },
         {
@@ -3343,7 +3343,7 @@
           "high": 4.85,
           "low": 4.84,
           "close": 4.85,
-          "volume": 23771,
+          "volume": 27496,
           "time_utc": "2026-12-31T09:45:00Z"
         },
         {
@@ -3375,7 +3375,7 @@
           "high": 4.85,
           "low": 4.85,
           "close": 4.85,
-          "volume": 6778,
+          "volume": 4278,
           "time_utc": "2026-12-31T10:05:00Z"
         },
         {
@@ -3383,7 +3383,7 @@
           "high": 4.86,
           "low": 4.85,
           "close": 4.85,
-          "volume": 49975,
+          "volume": 52475,
           "time_utc": "2026-12-31T10:10:00Z"
         },
         {
@@ -3455,7 +3455,7 @@
           "high": 4.86,
           "low": 4.85,
           "close": 4.86,
-          "volume": 37326,
+          "volume": 37442,
           "time_utc": "2026-12-31T10:55:00Z"
         },
         {
@@ -3463,7 +3463,7 @@
           "high": 4.87,
           "low": 4.86,
           "close": 4.87,
-          "volume": 8833,
+          "volume": 8717,
           "time_utc": "2026-12-31T11:00:00Z"
         },
         {
@@ -3543,7 +3543,7 @@
           "high": 4.86,
           "low": 4.85,
           "close": 4.85,
-          "volume": 8667,
+          "volume": 7830,
           "time_utc": "2026-12-31T11:50:00Z"
         },
         {
@@ -3551,7 +3551,7 @@
           "high": 4.86,
           "low": 4.85,
           "close": 4.86,
-          "volume": 50151,
+          "volume": 50988,
           "time_utc": "2026-12-31T11:55:00Z"
         },
         {
@@ -3568,14 +3568,14 @@
       "name": "Saudi Kayan",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 4.85,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:48Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "4020",
@@ -3704,7 +3704,7 @@
           "high": 14.18,
           "low": 14.14,
           "close": 14.16,
-          "volume": 18621,
+          "volume": 19005,
           "time_utc": "2026-12-31T08:10:00Z"
         },
         {
@@ -3712,7 +3712,7 @@
           "high": 14.23,
           "low": 14.18,
           "close": 14.23,
-          "volume": 30785,
+          "volume": 30401,
           "time_utc": "2026-12-31T08:15:00Z"
         },
         {
@@ -3720,7 +3720,7 @@
           "high": 14.33,
           "low": 14.21,
           "close": 14.24,
-          "volume": 31900,
+          "volume": 0,
           "time_utc": "2026-12-31T08:20:00Z"
         },
         {
@@ -3728,15 +3728,15 @@
           "high": 14.22,
           "low": 14.1,
           "close": 14.17,
-          "volume": 55931,
+          "volume": 302462,
           "time_utc": "2026-12-31T08:25:00Z"
         },
         {
           "open": 14.22,
           "high": 14.22,
           "low": 14.18,
-          "close": 14.21,
-          "volume": 4758,
+          "close": 14.2,
+          "volume": 4258,
           "time_utc": "2026-12-31T08:30:00Z"
         },
         {
@@ -3744,7 +3744,7 @@
           "high": 14.2,
           "low": 13.95,
           "close": 13.99,
-          "volume": 164225,
+          "volume": 164725,
           "time_utc": "2026-12-31T08:35:00Z"
         },
         {
@@ -3896,7 +3896,7 @@
           "high": 13.99,
           "low": 13.96,
           "close": 13.98,
-          "volume": 3523,
+          "volume": 3248,
           "time_utc": "2026-12-31T10:10:00Z"
         },
         {
@@ -3904,7 +3904,7 @@
           "high": 14.01,
           "low": 13.98,
           "close": 14.01,
-          "volume": 35868,
+          "volume": 36143,
           "time_utc": "2026-12-31T10:15:00Z"
         },
         {
@@ -3912,7 +3912,7 @@
           "high": 14.05,
           "low": 14.04,
           "close": 14.05,
-          "volume": 987,
+          "volume": 981,
           "time_utc": "2026-12-31T10:20:00Z"
         },
         {
@@ -3920,7 +3920,7 @@
           "high": 14.05,
           "low": 14.03,
           "close": 14.03,
-          "volume": 3577,
+          "volume": 3583,
           "time_utc": "2026-12-31T10:25:00Z"
         },
         {
@@ -3944,7 +3944,7 @@
           "high": 14.02,
           "low": 14.0,
           "close": 14.02,
-          "volume": 940,
+          "volume": 1126,
           "time_utc": "2026-12-31T10:40:00Z"
         },
         {
@@ -3952,7 +3952,7 @@
           "high": 14.05,
           "low": 14.0,
           "close": 14.0,
-          "volume": 5966,
+          "volume": 5780,
           "time_utc": "2026-12-31T10:45:00Z"
         },
         {
@@ -3976,7 +3976,7 @@
           "high": 14.02,
           "low": 14.0,
           "close": 14.0,
-          "volume": 1215,
+          "volume": 1347,
           "time_utc": "2026-12-31T11:00:00Z"
         },
         {
@@ -3984,23 +3984,23 @@
           "high": 14.08,
           "low": 14.01,
           "close": 14.08,
-          "volume": 2505,
+          "volume": 2373,
           "time_utc": "2026-12-31T11:05:00Z"
         },
         {
           "open": 14.1,
           "high": 14.14,
           "low": 14.0,
-          "close": 14.0,
-          "volume": 24284,
+          "close": 14.01,
+          "volume": 23846,
           "time_utc": "2026-12-31T11:10:00Z"
         },
         {
-          "open": 14.01,
+          "open": 14.0,
           "high": 14.01,
           "low": 13.98,
           "close": 13.98,
-          "volume": 10346,
+          "volume": 10784,
           "time_utc": "2026-12-31T11:15:00Z"
         },
         {
@@ -4012,7 +4012,7 @@
           "time_utc": "2026-12-31T11:20:00Z"
         },
         {
-          "open": 13.97,
+          "open": 13.96,
           "high": 13.97,
           "low": 13.6,
           "close": 13.85,
@@ -4081,14 +4081,14 @@
       "name": "Saudi Real Estate",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 13.87,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:18:56Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "4003",
@@ -4185,7 +4185,7 @@
           "high": 69.2,
           "low": 69.1,
           "close": 69.1,
-          "volume": 33,
+          "volume": 118,
           "time_utc": "2026-12-31T07:50:00Z"
         },
         {
@@ -4193,7 +4193,7 @@
           "high": 69.15,
           "low": 69.1,
           "close": 69.1,
-          "volume": 1004,
+          "volume": 919,
           "time_utc": "2026-12-31T07:55:00Z"
         },
         {
@@ -4209,7 +4209,7 @@
           "high": 69.2,
           "low": 69.15,
           "close": 69.2,
-          "volume": 617,
+          "volume": 573,
           "time_utc": "2026-12-31T08:05:00Z"
         },
         {
@@ -4217,7 +4217,7 @@
           "high": 69.15,
           "low": 69.05,
           "close": 69.05,
-          "volume": 615,
+          "volume": 659,
           "time_utc": "2026-12-31T08:10:00Z"
         },
         {
@@ -4277,7 +4277,7 @@
           "time_utc": "2026-12-31T08:45:00Z"
         },
         {
-          "open": 69.2,
+          "open": 69.15,
           "high": 69.25,
           "low": 69.15,
           "close": 69.25,
@@ -4337,7 +4337,7 @@
           "high": 69.2,
           "low": 69.1,
           "close": 69.1,
-          "volume": 473,
+          "volume": 405,
           "time_utc": "2026-12-31T09:25:00Z"
         },
         {
@@ -4345,7 +4345,7 @@
           "high": 69.1,
           "low": 68.85,
           "close": 68.85,
-          "volume": 2034,
+          "volume": 2102,
           "time_utc": "2026-12-31T09:30:00Z"
         },
         {
@@ -4393,7 +4393,7 @@
           "high": 68.95,
           "low": 68.8,
           "close": 68.95,
-          "volume": 875,
+          "volume": 1369,
           "time_utc": "2026-12-31T10:00:00Z"
         },
         {
@@ -4401,7 +4401,7 @@
           "high": 69.0,
           "low": 69.0,
           "close": 69.0,
-          "volume": 601,
+          "volume": 107,
           "time_utc": "2026-12-31T10:05:00Z"
         },
         {
@@ -4513,7 +4513,7 @@
           "high": 68.45,
           "low": 68.2,
           "close": 68.45,
-          "volume": 9374,
+          "volume": 8765,
           "time_utc": "2026-12-31T11:15:00Z"
         },
         {
@@ -4521,7 +4521,7 @@
           "high": 68.45,
           "low": 68.4,
           "close": 68.4,
-          "volume": 45,
+          "volume": 654,
           "time_utc": "2026-12-31T11:20:00Z"
         },
         {
@@ -4594,14 +4594,14 @@
       "name": "Extra",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 69.0,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:18:02Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "4190",
@@ -4641,8 +4641,8 @@
           "open": 14.79,
           "high": 14.85,
           "low": 14.79,
-          "close": 14.85,
-          "volume": 14660,
+          "close": 14.8,
+          "volume": 10260,
           "time_utc": "2026-12-31T07:15:00Z"
         },
         {
@@ -4650,7 +4650,7 @@
           "high": 14.83,
           "low": 14.78,
           "close": 14.81,
-          "volume": 7932,
+          "volume": 12332,
           "time_utc": "2026-12-31T07:20:00Z"
         },
         {
@@ -4986,7 +4986,7 @@
           "high": 14.74,
           "low": 14.72,
           "close": 14.74,
-          "volume": 9184,
+          "volume": 10849,
           "time_utc": "2026-12-31T10:50:00Z"
         },
         {
@@ -4994,7 +4994,7 @@
           "high": 14.75,
           "low": 14.73,
           "close": 14.74,
-          "volume": 38517,
+          "volume": 36852,
           "time_utc": "2026-12-31T10:55:00Z"
         },
         {
@@ -5107,14 +5107,14 @@
       "name": "Jarir Marketing",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 14.85,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:42Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "2082",
@@ -5171,7 +5171,7 @@
           "high": 166.7,
           "low": 166.4,
           "close": 166.4,
-          "volume": 762,
+          "volume": 763,
           "time_utc": "2026-12-31T07:25:00Z"
         },
         {
@@ -5179,7 +5179,7 @@
           "high": 166.3,
           "low": 165.9,
           "close": 166.2,
-          "volume": 1211,
+          "volume": 1210,
           "time_utc": "2026-12-31T07:30:00Z"
         },
         {
@@ -5279,7 +5279,7 @@
           "time_utc": "2026-12-31T08:30:00Z"
         },
         {
-          "open": 166.0,
+          "open": 165.8,
           "high": 166.4,
           "low": 165.8,
           "close": 166.2,
@@ -5411,7 +5411,7 @@
           "high": 165.6,
           "low": 165.2,
           "close": 165.2,
-          "volume": 676,
+          "volume": 645,
           "time_utc": "2026-12-31T09:55:00Z"
         },
         {
@@ -5419,7 +5419,7 @@
           "high": 165.2,
           "low": 165.0,
           "close": 165.1,
-          "volume": 1238,
+          "volume": 1269,
           "time_utc": "2026-12-31T10:00:00Z"
         },
         {
@@ -5555,7 +5555,7 @@
           "high": 165.0,
           "low": 164.7,
           "close": 164.7,
-          "volume": 1462,
+          "volume": 1342,
           "time_utc": "2026-12-31T11:25:00Z"
         },
         {
@@ -5563,7 +5563,7 @@
           "high": 164.9,
           "low": 164.5,
           "close": 164.5,
-          "volume": 3264,
+          "volume": 3384,
           "time_utc": "2026-12-31T11:30:00Z"
         },
         {
@@ -5620,14 +5620,14 @@
       "name": "ACWA Power",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 165.9,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:32Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "5110",
@@ -5636,7 +5636,7 @@
       "price": 15.83,
       "prev_close": 15.93,
       "change_percent": -0.63,
-      "volume": 356799,
+      "volume": 355793,
       "quote_time_utc": "2026-12-31T12:10:20Z",
       "bars": [
         {
@@ -5704,7 +5704,7 @@
           "time_utc": "2026-12-31T07:35:00Z"
         },
         {
-          "open": 15.73,
+          "open": 15.72,
           "high": 15.75,
           "low": 15.72,
           "close": 15.75,
@@ -5716,7 +5716,7 @@
           "high": 15.76,
           "low": 15.75,
           "close": 15.76,
-          "volume": 3484,
+          "volume": 3851,
           "time_utc": "2026-12-31T07:45:00Z"
         },
         {
@@ -5724,7 +5724,7 @@
           "high": 15.77,
           "low": 15.75,
           "close": 15.75,
-          "volume": 23152,
+          "volume": 22785,
           "time_utc": "2026-12-31T07:50:00Z"
         },
         {
@@ -5876,7 +5876,7 @@
           "high": 15.73,
           "low": 15.71,
           "close": 15.71,
-          "volume": 1754,
+          "volume": 1805,
           "time_utc": "2026-12-31T09:25:00Z"
         },
         {
@@ -5884,7 +5884,7 @@
           "high": 15.71,
           "low": 15.71,
           "close": 15.71,
-          "volume": 1319,
+          "volume": 1268,
           "time_utc": "2026-12-31T09:30:00Z"
         },
         {
@@ -5924,7 +5924,7 @@
           "high": 15.73,
           "low": 15.73,
           "close": 15.73,
-          "volume": 727,
+          "volume": 441,
           "time_utc": "2026-12-31T09:55:00Z"
         },
         {
@@ -5932,7 +5932,7 @@
           "high": 15.72,
           "low": 15.72,
           "close": 15.72,
-          "volume": 1144,
+          "volume": 1430,
           "time_utc": "2026-12-31T10:00:00Z"
         },
         {
@@ -6107,8 +6107,8 @@
           "open": 15.73,
           "high": 15.77,
           "low": 15.72,
-          "close": 15.77,
-          "volume": 18109,
+          "close": 15.76,
+          "volume": 17841,
           "time_utc": "2026-12-31T11:50:00Z"
         },
         {
@@ -6116,7 +6116,7 @@
           "high": 15.79,
           "low": 15.77,
           "close": 15.79,
-          "volume": 11672,
+          "volume": 11940,
           "time_utc": "2026-12-31T11:55:00Z"
         },
         {
@@ -6133,14 +6133,14 @@
       "name": "Saudi Electricity",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 15.83,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:10:20Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "1010",
@@ -6445,7 +6445,7 @@
           "high": 19.83,
           "low": 19.82,
           "close": 19.83,
-          "volume": 3342,
+          "volume": 3299,
           "time_utc": "2026-12-31T10:00:00Z"
         },
         {
@@ -6453,7 +6453,7 @@
           "high": 19.82,
           "low": 19.82,
           "close": 19.82,
-          "volume": 1682,
+          "volume": 1725,
           "time_utc": "2026-12-31T10:05:00Z"
         },
         {
@@ -6646,14 +6646,14 @@
       "name": "Riyad Bank",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 19.92,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:15:13Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "1060",
@@ -6834,7 +6834,7 @@
           "time_utc": "2026-12-31T08:40:00Z"
         },
         {
-          "open": 31.34,
+          "open": 31.36,
           "high": 31.36,
           "low": 31.3,
           "close": 31.36,
@@ -7030,7 +7030,7 @@
           "high": 31.48,
           "low": 31.42,
           "close": 31.42,
-          "volume": 48788,
+          "volume": 49098,
           "time_utc": "2026-12-31T10:45:00Z"
         },
         {
@@ -7038,7 +7038,7 @@
           "high": 31.44,
           "low": 31.4,
           "close": 31.44,
-          "volume": 23531,
+          "volume": 23221,
           "time_utc": "2026-12-31T10:50:00Z"
         },
         {
@@ -7094,7 +7094,7 @@
           "high": 31.5,
           "low": 31.48,
           "close": 31.5,
-          "volume": 6805,
+          "volume": 7076,
           "time_utc": "2026-12-31T11:25:00Z"
         },
         {
@@ -7102,7 +7102,7 @@
           "high": 31.52,
           "low": 31.48,
           "close": 31.5,
-          "volume": 5975,
+          "volume": 5704,
           "time_utc": "2026-12-31T11:30:00Z"
         },
         {
@@ -7159,14 +7159,14 @@
       "name": "SAB",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 31.68,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:15:46Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "1150",
@@ -7207,7 +7207,7 @@
           "high": 20.6,
           "low": 20.57,
           "close": 20.57,
-          "volume": 18558,
+          "volume": 19180,
           "time_utc": "2026-12-31T07:15:00Z"
         },
         {
@@ -7215,7 +7215,7 @@
           "high": 20.58,
           "low": 20.56,
           "close": 20.58,
-          "volume": 14026,
+          "volume": 13404,
           "time_utc": "2026-12-31T07:20:00Z"
         },
         {
@@ -7311,7 +7311,7 @@
           "high": 20.52,
           "low": 20.45,
           "close": 20.47,
-          "volume": 239029,
+          "volume": 238364,
           "time_utc": "2026-12-31T08:20:00Z"
         },
         {
@@ -7319,7 +7319,7 @@
           "high": 20.47,
           "low": 20.44,
           "close": 20.46,
-          "volume": 18854,
+          "volume": 19519,
           "time_utc": "2026-12-31T08:25:00Z"
         },
         {
@@ -7672,14 +7672,14 @@
       "name": "Alinma Bank",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 20.74,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:55Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "2280",
@@ -7879,8 +7879,8 @@
           "open": 39.76,
           "high": 39.78,
           "low": 39.76,
-          "close": 39.76,
-          "volume": 3136,
+          "close": 39.78,
+          "volume": 2434,
           "time_utc": "2026-12-31T08:55:00Z"
         },
         {
@@ -7888,7 +7888,7 @@
           "high": 39.8,
           "low": 39.7,
           "close": 39.78,
-          "volume": 5305,
+          "volume": 6007,
           "time_utc": "2026-12-31T09:00:00Z"
         },
         {
@@ -7904,7 +7904,7 @@
           "high": 39.78,
           "low": 39.74,
           "close": 39.74,
-          "volume": 997,
+          "volume": 1020,
           "time_utc": "2026-12-31T09:10:00Z"
         },
         {
@@ -7912,7 +7912,7 @@
           "high": 39.74,
           "low": 39.7,
           "close": 39.7,
-          "volume": 6734,
+          "volume": 6711,
           "time_utc": "2026-12-31T09:15:00Z"
         },
         {
@@ -8104,7 +8104,7 @@
           "high": 39.84,
           "low": 39.78,
           "close": 39.82,
-          "volume": 5359,
+          "volume": 6036,
           "time_utc": "2026-12-31T11:15:00Z"
         },
         {
@@ -8112,7 +8112,7 @@
           "high": 39.84,
           "low": 39.72,
           "close": 39.72,
-          "volume": 5397,
+          "volume": 4720,
           "time_utc": "2026-12-31T11:20:00Z"
         },
         {
@@ -8159,8 +8159,8 @@
           "open": 39.7,
           "high": 39.88,
           "low": 39.68,
-          "close": 39.82,
-          "volume": 13084,
+          "close": 39.84,
+          "volume": 11767,
           "time_utc": "2026-12-31T11:50:00Z"
         },
         {
@@ -8168,7 +8168,7 @@
           "high": 39.88,
           "low": 39.8,
           "close": 39.86,
-          "volume": 15698,
+          "volume": 17015,
           "time_utc": "2026-12-31T11:55:00Z"
         },
         {
@@ -8185,14 +8185,14 @@
       "name": "Almarai",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 39.8,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:32Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "4200",
@@ -8217,7 +8217,7 @@
           "high": 108.7,
           "low": 108.4,
           "close": 108.7,
-          "volume": 3401,
+          "volume": 3392,
           "time_utc": "2026-12-31T07:05:00Z"
         },
         {
@@ -8277,7 +8277,7 @@
           "time_utc": "2026-12-31T07:40:00Z"
         },
         {
-          "open": 108.3,
+          "open": 108.4,
           "high": 108.4,
           "low": 108.2,
           "close": 108.4,
@@ -8449,7 +8449,7 @@
           "high": 107.6,
           "low": 107.4,
           "close": 107.4,
-          "volume": 1280,
+          "volume": 1281,
           "time_utc": "2026-12-31T09:30:00Z"
         },
         {
@@ -8457,7 +8457,7 @@
           "high": 107.5,
           "low": 107.4,
           "close": 107.5,
-          "volume": 286,
+          "volume": 285,
           "time_utc": "2026-12-31T09:35:00Z"
         },
         {
@@ -8473,7 +8473,7 @@
           "high": 107.8,
           "low": 107.5,
           "close": 107.8,
-          "volume": 701,
+          "volume": 672,
           "time_utc": "2026-12-31T09:45:00Z"
         },
         {
@@ -8481,7 +8481,7 @@
           "high": 107.8,
           "low": 107.7,
           "close": 107.8,
-          "volume": 1227,
+          "volume": 1256,
           "time_utc": "2026-12-31T09:50:00Z"
         },
         {
@@ -8698,14 +8698,14 @@
       "name": "Aldrees",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 108.2,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:48Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "6010",
@@ -8774,7 +8774,7 @@
           "time_utc": "2026-12-31T07:30:00Z"
         },
         {
-          "open": 11.03,
+          "open": 11.02,
           "high": 11.04,
           "low": 11.0,
           "close": 11.04,
@@ -9078,11 +9078,11 @@
           "time_utc": "2026-12-31T10:40:00Z"
         },
         {
-          "open": 11.05,
+          "open": 11.06,
           "high": 11.06,
           "low": 11.04,
           "close": 11.04,
-          "volume": 2395,
+          "volume": 2383,
           "time_utc": "2026-12-31T10:45:00Z"
         },
         {
@@ -9090,7 +9090,7 @@
           "high": 11.04,
           "low": 11.03,
           "close": 11.04,
-          "volume": 5373,
+          "volume": 5385,
           "time_utc": "2026-12-31T10:50:00Z"
         },
         {
@@ -9211,14 +9211,14 @@
       "name": "NADEC",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 11.0,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:17:59Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "2380",
@@ -9259,7 +9259,7 @@
           "high": 12.52,
           "low": 12.46,
           "close": 12.46,
-          "volume": 40263,
+          "volume": 46696,
           "time_utc": "2026-12-31T07:15:00Z"
         },
         {
@@ -9267,15 +9267,15 @@
           "high": 12.47,
           "low": 12.46,
           "close": 12.46,
-          "volume": 14693,
+          "volume": 8260,
           "time_utc": "2026-12-31T07:20:00Z"
         },
         {
           "open": 12.46,
           "high": 12.47,
           "low": 12.45,
-          "close": 12.46,
-          "volume": 13509,
+          "close": 12.45,
+          "volume": 14175,
           "time_utc": "2026-12-31T07:25:00Z"
         },
         {
@@ -9283,7 +9283,7 @@
           "high": 12.46,
           "low": 12.44,
           "close": 12.45,
-          "volume": 6788,
+          "volume": 6122,
           "time_utc": "2026-12-31T07:30:00Z"
         },
         {
@@ -9519,7 +9519,7 @@
           "time_utc": "2026-12-31T09:55:00Z"
         },
         {
-          "open": 12.39,
+          "open": 12.38,
           "high": 12.4,
           "low": 12.38,
           "close": 12.4,
@@ -9563,7 +9563,7 @@
           "high": 12.48,
           "low": 12.42,
           "close": 12.43,
-          "volume": 40720,
+          "volume": 35127,
           "time_utc": "2026-12-31T10:25:00Z"
         },
         {
@@ -9571,7 +9571,7 @@
           "high": 12.44,
           "low": 12.43,
           "close": 12.43,
-          "volume": 2618,
+          "volume": 8211,
           "time_utc": "2026-12-31T10:30:00Z"
         },
         {
@@ -9724,14 +9724,14 @@
       "name": "Petro Rabigh",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 12.6,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:15:43Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "1830",
@@ -9744,7 +9744,7 @@
       "quote_time_utc": "2026-12-31T12:10:18Z",
       "bars": [
         {
-          "open": 75.05,
+          "open": 75.8,
           "high": 75.8,
           "low": 75.05,
           "close": 75.4,
@@ -9835,8 +9835,8 @@
           "open": 74.8,
           "high": 75.15,
           "low": 74.75,
-          "close": 74.75,
-          "volume": 2148,
+          "close": 74.8,
+          "volume": 2093,
           "time_utc": "2026-12-31T08:05:00Z"
         },
         {
@@ -9844,7 +9844,7 @@
           "high": 74.8,
           "low": 74.3,
           "close": 74.4,
-          "volume": 2695,
+          "volume": 2750,
           "time_utc": "2026-12-31T08:10:00Z"
         },
         {
@@ -9867,8 +9867,8 @@
           "open": 74.2,
           "high": 74.2,
           "low": 74.0,
-          "close": 74.0,
-          "volume": 1159,
+          "close": 74.05,
+          "volume": 1148,
           "time_utc": "2026-12-31T08:25:00Z"
         },
         {
@@ -9876,7 +9876,7 @@
           "high": 74.15,
           "low": 74.0,
           "close": 74.15,
-          "volume": 2896,
+          "volume": 2907,
           "time_utc": "2026-12-31T08:30:00Z"
         },
         {
@@ -9964,7 +9964,7 @@
           "high": 74.35,
           "low": 74.25,
           "close": 74.35,
-          "volume": 1644,
+          "volume": 1342,
           "time_utc": "2026-12-31T09:30:00Z"
         },
         {
@@ -9972,7 +9972,7 @@
           "high": 74.5,
           "low": 74.35,
           "close": 74.35,
-          "volume": 1535,
+          "volume": 1837,
           "time_utc": "2026-12-31T09:35:00Z"
         },
         {
@@ -10016,7 +10016,7 @@
           "time_utc": "2026-12-31T10:00:00Z"
         },
         {
-          "open": 74.8,
+          "open": 74.75,
           "high": 74.9,
           "low": 74.6,
           "close": 74.6,
@@ -10044,7 +10044,7 @@
           "high": 74.75,
           "low": 74.55,
           "close": 74.75,
-          "volume": 569,
+          "volume": 577,
           "time_utc": "2026-12-31T10:20:00Z"
         },
         {
@@ -10052,7 +10052,7 @@
           "high": 74.65,
           "low": 74.55,
           "close": 74.55,
-          "volume": 699,
+          "volume": 691,
           "time_utc": "2026-12-31T10:30:00Z"
         },
         {
@@ -10140,7 +10140,7 @@
           "high": 74.65,
           "low": 74.55,
           "close": 74.65,
-          "volume": 841,
+          "volume": 948,
           "time_utc": "2026-12-31T11:25:00Z"
         },
         {
@@ -10148,7 +10148,7 @@
           "high": 74.65,
           "low": 74.55,
           "close": 74.55,
-          "volume": 659,
+          "volume": 546,
           "time_utc": "2026-12-31T11:30:00Z"
         },
         {
@@ -10156,7 +10156,7 @@
           "high": 74.65,
           "low": 74.65,
           "close": 74.65,
-          "volume": 2,
+          "volume": 8,
           "time_utc": "2026-12-31T11:35:00Z"
         },
         {
@@ -10205,14 +10205,14 @@
       "name": "Leejam Sports",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 74.95,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:10:18Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "4030",
@@ -10233,7 +10233,7 @@
           "time_utc": "2026-12-31T07:00:00Z"
         },
         {
-          "open": 35.86,
+          "open": 35.84,
           "high": 35.86,
           "low": 35.74,
           "close": 35.8,
@@ -10277,7 +10277,7 @@
           "high": 36.06,
           "low": 35.92,
           "close": 36.06,
-          "volume": 9201,
+          "volume": 9273,
           "time_utc": "2026-12-31T07:30:00Z"
         },
         {
@@ -10285,7 +10285,7 @@
           "high": 36.36,
           "low": 36.0,
           "close": 36.32,
-          "volume": 88299,
+          "volume": 88227,
           "time_utc": "2026-12-31T07:35:00Z"
         },
         {
@@ -10300,8 +10300,8 @@
           "open": 36.12,
           "high": 36.12,
           "low": 36.0,
-          "close": 36.02,
-          "volume": 10134,
+          "close": 36.0,
+          "volume": 14130,
           "time_utc": "2026-12-31T07:45:00Z"
         },
         {
@@ -10309,7 +10309,7 @@
           "high": 36.1,
           "low": 35.98,
           "close": 36.0,
-          "volume": 13168,
+          "volume": 9172,
           "time_utc": "2026-12-31T07:50:00Z"
         },
         {
@@ -10364,8 +10364,8 @@
           "open": 35.8,
           "high": 35.84,
           "low": 35.78,
-          "close": 35.8,
-          "volume": 20106,
+          "close": 35.82,
+          "volume": 14930,
           "time_utc": "2026-12-31T08:25:00Z"
         },
         {
@@ -10373,7 +10373,7 @@
           "high": 35.84,
           "low": 35.72,
           "close": 35.74,
-          "volume": 27465,
+          "volume": 33122,
           "time_utc": "2026-12-31T08:30:00Z"
         },
         {
@@ -10381,7 +10381,7 @@
           "high": 35.98,
           "low": 35.74,
           "close": 35.98,
-          "volume": 13749,
+          "volume": 13268,
           "time_utc": "2026-12-31T08:35:00Z"
         },
         {
@@ -10389,7 +10389,7 @@
           "high": 36.06,
           "low": 35.74,
           "close": 35.74,
-          "volume": 82207,
+          "volume": 82169,
           "time_utc": "2026-12-31T08:40:00Z"
         },
         {
@@ -10397,7 +10397,7 @@
           "high": 35.94,
           "low": 35.74,
           "close": 35.74,
-          "volume": 27875,
+          "volume": 27913,
           "time_utc": "2026-12-31T08:45:00Z"
         },
         {
@@ -10644,8 +10644,8 @@
           "open": 35.8,
           "high": 35.8,
           "low": 35.78,
-          "close": 35.78,
-          "volume": 2464,
+          "close": 35.8,
+          "volume": 2885,
           "time_utc": "2026-12-31T11:20:00Z"
         },
         {
@@ -10653,7 +10653,7 @@
           "high": 35.8,
           "low": 35.78,
           "close": 35.8,
-          "volume": 5600,
+          "volume": 5179,
           "time_utc": "2026-12-31T11:25:00Z"
         },
         {
@@ -10681,7 +10681,7 @@
           "time_utc": "2026-12-31T11:40:00Z"
         },
         {
-          "open": 35.68,
+          "open": 35.7,
           "high": 35.72,
           "low": 35.66,
           "close": 35.72,
@@ -10718,14 +10718,14 @@
       "name": "Bahri",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 35.84,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:19Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "2050",
@@ -10854,7 +10854,7 @@
           "high": 20.68,
           "low": 20.59,
           "close": 20.6,
-          "volume": 16699,
+          "volume": 16444,
           "time_utc": "2026-12-31T08:10:00Z"
         },
         {
@@ -10862,7 +10862,7 @@
           "high": 20.61,
           "low": 20.58,
           "close": 20.58,
-          "volume": 3812,
+          "volume": 4067,
           "time_utc": "2026-12-31T08:15:00Z"
         },
         {
@@ -10886,7 +10886,7 @@
           "high": 20.59,
           "low": 20.57,
           "close": 20.59,
-          "volume": 2905,
+          "volume": 2812,
           "time_utc": "2026-12-31T08:30:00Z"
         },
         {
@@ -10894,7 +10894,7 @@
           "high": 20.59,
           "low": 20.58,
           "close": 20.59,
-          "volume": 1011,
+          "volume": 1104,
           "time_utc": "2026-12-31T08:35:00Z"
         },
         {
@@ -11231,14 +11231,14 @@
       "name": "Savola Group",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 20.8,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:19:42Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "3010",
@@ -11567,7 +11567,7 @@
           "high": 16.12,
           "low": 16.11,
           "close": 16.12,
-          "volume": 1403,
+          "volume": 1272,
           "time_utc": "2026-12-31T10:15:00Z"
         },
         {
@@ -11575,7 +11575,7 @@
           "high": 16.14,
           "low": 16.11,
           "close": 16.14,
-          "volume": 3,
+          "volume": 134,
           "time_utc": "2026-12-31T10:20:00Z"
         },
         {
@@ -11695,7 +11695,7 @@
           "high": 16.14,
           "low": 16.1,
           "close": 16.13,
-          "volume": 1328,
+          "volume": 1551,
           "time_utc": "2026-12-31T11:40:00Z"
         },
         {
@@ -11703,7 +11703,7 @@
           "high": 16.13,
           "low": 16.12,
           "close": 16.12,
-          "volume": 1407,
+          "volume": 1184,
           "time_utc": "2026-12-31T11:45:00Z"
         },
         {
@@ -11736,14 +11736,14 @@
       "name": "Arabian Cement",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 16.16,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:18:06Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     },
     {
       "symbol": "2320",
@@ -11860,7 +11860,7 @@
           "time_utc": "2026-12-31T08:00:00Z"
         },
         {
-          "open": 47.48,
+          "open": 47.5,
           "high": 47.56,
           "low": 47.48,
           "close": 47.54,
@@ -11892,7 +11892,7 @@
           "time_utc": "2026-12-31T08:20:00Z"
         },
         {
-          "open": 47.26,
+          "open": 47.28,
           "high": 47.28,
           "low": 47.1,
           "close": 47.16,
@@ -11976,15 +11976,15 @@
           "high": 47.28,
           "low": 47.28,
           "close": 47.28,
-          "volume": 350,
+          "volume": 257,
           "time_utc": "2026-12-31T09:15:00Z"
         },
         {
-          "open": 47.2,
+          "open": 47.22,
           "high": 47.22,
           "low": 47.16,
           "close": 47.2,
-          "volume": 6033,
+          "volume": 6126,
           "time_utc": "2026-12-31T09:20:00Z"
         },
         {
@@ -12192,7 +12192,7 @@
           "high": 47.4,
           "low": 47.3,
           "close": 47.3,
-          "volume": 1121,
+          "volume": 1387,
           "time_utc": "2026-12-31T11:30:00Z"
         },
         {
@@ -12200,7 +12200,7 @@
           "high": 47.3,
           "low": 47.26,
           "close": 47.3,
-          "volume": 834,
+          "volume": 568,
           "time_utc": "2026-12-31T11:35:00Z"
         },
         {
@@ -12249,14 +12249,14 @@
       "name": "Al Babtain Power and Telecom",
       "exit_plan": {
         "status": "stale_quote",
-        "reason": "bar age 2682.6m exceeds 45m limit",
+        "reason": "bar age 2714.5m exceeds 45m limit",
         "entry": 48.22,
         "entry_cutoff_ast": "14:30 AST",
         "flat_by_ast": "14:55 AST",
         "entry_time_utc": "2026-12-31T12:18:44Z"
       },
       "status": "stale_quote",
-      "reason": "bar age 2682.6m exceeds 45m limit"
+      "reason": "bar age 2714.5m exceeds 45m limit"
     }
   ]
 }
