@@ -1,10 +1,10 @@
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+import pandas as pd
 import yfinance as yf
 
-INTERVAL = "1d"
-PERIOD = "2y"
+# Weekly swing backtest runs on daily (1d) bars
 EMA_FAST = 20
 EMA_SLOW = 50
 RSI_MIN = 40.0
@@ -14,6 +14,14 @@ INITIAL_CAPITAL = 100000.0
 MAX_POSITION_PCT = 0.75
 CASH_BUFFER_PCT = 0.10
 TARGET_R = 1.5
+
+# Multi-timeframe fetch windows (within Yahoo Finance limits)
+TF_CONFIG = {
+    "1d":  {"period": "2y",  "interval": "1d"},
+    "1h":  {"period": "6mo", "interval": "1h"},
+    "15m": {"period": "60d", "interval": "15m"},
+}
+
 OUT_PATH = Path("data/backtest_results.json")
 
 
@@ -45,6 +53,57 @@ def load_tickers():
             cleaned.append(s)
 
     return cleaned or ["2222.SR", "1120.SR", "2010.SR", "2320.SR", "4003.SR"]
+
+
+def _clean_df(df):
+    if df is None or df.empty:
+        return None
+    if hasattr(df.columns, "levels"):
+        df.columns = [c[0] for c in df.columns]
+    df = df.dropna(subset=["Open", "High", "Low", "Close"])
+    return df if not df.empty else None
+
+
+def df_to_daily_bars(df):
+    bars = []
+    for idx, row in df.iterrows():
+        bars.append({
+            "time": idx.strftime("%Y-%m-%d"),
+            "open": round(float(row["Open"]), 2),
+            "high": round(float(row["High"]), 2),
+            "low": round(float(row["Low"]), 2),
+            "close": round(float(row["Close"]), 2),
+        })
+    return bars
+
+
+def df_to_intraday_bars(df):
+    seen = {}
+    for idx, row in df.iterrows():
+        ts = int(idx.timestamp())
+        seen[ts] = {
+            "time": ts,
+            "open": round(float(row["Open"]), 2),
+            "high": round(float(row["High"]), 2),
+            "low": round(float(row["Low"]), 2),
+            "close": round(float(row["Close"]), 2),
+        }
+    return [seen[k] for k in sorted(seen.keys())]
+
+
+def resample_4h_from_1h(df_1h):
+    if df_1h is None or df_1h.empty:
+        return []
+    df = df_1h.copy()
+    if df.index.tz is None:
+        df.index = df.index.tz_localize("UTC")
+    df_4h = df.resample("4h", origin="start_day").agg({
+        "Open": "first",
+        "High": "max",
+        "Low": "min",
+        "Close": "last",
+    }).dropna()
+    return df_to_intraday_bars(df_4h)
 
 
 def compute_rsi(closes, period=14):
@@ -96,7 +155,7 @@ def compute_atr(bars, period=14):
 def run_ema_pullback_swing_backtest(bars):
     if len(bars) < EMA_SLOW + 5:
         return [], [], {
-            "strategy": "1W Pullback (EMA 20/50 + RSI)",
+            "strategy": "1W Pullback (EMA 20/50 + RSI 40-60)",
             "tradeCount": 0,
             "closedTrades": 0,
             "winRatePct": 0.0,
@@ -174,7 +233,6 @@ def run_ema_pullback_swing_backtest(bars):
             trend_ok = ema_fast > ema_slow
             rsi_ok = RSI_MIN <= rsis[i] <= RSI_MAX
             green_candle = close_p > open_p
-            # Pullback zone: bar's low dipped near/below EMA 20 and closed back near/above it
             near_ema20 = (low_p <= ema_fast * 1.015) and (close_p >= ema_fast * 0.99)
 
             if trend_ok and rsi_ok and green_candle and near_ema20 and atrs[i] > 0:
@@ -232,45 +290,49 @@ def main():
     results = {}
 
     for sym in tickers:
-        df = yf.download(sym, period=PERIOD, interval=INTERVAL, progress=False, auto_adjust=False)
-        if df is None or df.empty:
-            print(f"Warning: no {INTERVAL} data for {sym}")
+        # 1. Daily (1d) bars — used for weekly swing backtest + scanner
+        df_1d = _clean_df(yf.download(sym, period=TF_CONFIG["1d"]["period"], interval="1d", progress=False, auto_adjust=False))
+        if df_1d is None:
+            print(f"Warning: no 1d data for {sym}")
             continue
+        bars_1d = df_to_daily_bars(df_1d)
 
-        if hasattr(df.columns, "levels"):
-            df.columns = [c[0] for c in df.columns]
+        # 2. 1-hour (1h) bars + resampled 4-hour (4h) bars
+        df_1h = _clean_df(yf.download(sym, period=TF_CONFIG["1h"]["period"], interval="1h", progress=False, auto_adjust=False))
+        bars_1h = df_to_intraday_bars(df_1h) if df_1h is not None else []
+        bars_4h = resample_4h_from_1h(df_1h) if df_1h is not None else []
 
-        bars = []
-        for idx, row in df.iterrows():
-            bars.append({
-                "time": idx.strftime("%Y-%m-%d"),
-                "open": round(float(row["Open"]), 2),
-                "high": round(float(row["High"]), 2),
-                "low": round(float(row["Low"]), 2),
-                "close": round(float(row["Close"]), 2),
-            })
+        # 3. 15-minute (15m) bars
+        df_15m = _clean_df(yf.download(sym, period=TF_CONFIG["15m"]["period"], interval="15m", progress=False, auto_adjust=False))
+        bars_15m = df_to_intraday_bars(df_15m) if df_15m is not None else []
 
-        trades, equity_curve, summary = run_ema_pullback_swing_backtest(bars)
+        # 4. Run 1W Pullback backtest on daily bars
+        trades, equity_curve, summary = run_ema_pullback_swing_backtest(bars_1d)
+
         results[sym] = {
-            "bars": bars,
+            "bars": bars_1d,
+            "bars_1d": bars_1d,
+            "bars_4h": bars_4h,
+            "bars_1h": bars_1h,
+            "bars_15m": bars_15m,
             "trades": trades,
             "equityCurve": equity_curve,
             "summary": summary,
         }
         print(
             f"{sym}: {summary['signalNow']} | "
-            f"Trades: {summary['closedTrades']} | "
+            f"1d:{len(bars_1d)} 4h:{len(bars_4h)} 1h:{len(bars_1h)} 15m:{len(bars_15m)} | "
             f"Win: {summary['winRatePct']}% | Return: {summary['totalReturnPct']}%"
         )
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "interval": INTERVAL,
+        "interval": "multi-tf (15m, 1h, 4h, 1d)",
         "tickers": results,
     }
     OUT_PATH.write_text(json.dumps(payload, allow_nan=False), encoding="utf-8")
-    print(f"Saved EMA 20/50 pullback weekly swing backtest for {len(results)} tickers to {OUT_PATH}")
+    print(f"Saved multi-timeframe bars & backtest for {len(results)} tickers to {OUT_PATH}")
 
 
 if __name__ == "__main__":
