@@ -3,881 +3,938 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tadawul Day-Trader Planning Dashboard</title>
+  <title>Tadawul Pro Chart — FVG &amp; Multi-Timeframe</title>
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
-    :root {
-      color-scheme: dark;
-      --bg: #0f172a;
-      --card: #1e293b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #10b981;
-      --warn: #f59e0b;
-      --danger: #f87171;
-      --border: #334155;
-    }
     * { box-sizing: border-box; }
     body {
+      font-family: system-ui, -apple-system, sans-serif;
       margin: 0;
-      padding: 24px;
-      background: var(--bg);
-      color: var(--text);
-      font: 16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 16px;
+      background: #0f172a;
+      color: #f8fafc;
     }
-    .container { max-width: 1000px; margin: 0 auto; }
-    .header-row {
+    .header {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
       flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
     }
-    h1 { margin: 0; font-size: 1.7rem; }
-    h2 { margin: 0 0 12px; font-size: 1.1rem; }
-    .subtitle, .note, .meta { color: var(--muted); }
-    .subtitle { margin: 6px 0 22px; }
-    .pill {
-      padding: 5px 10px;
-      border: 1px solid var(--warn);
-      border-radius: 999px;
-      color: #fcd34d;
-      font-size: 0.8rem;
-      font-weight: 700;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-      gap: 16px;
-    }
-    .card {
-      padding: 18px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--card);
-    }
-    .eligible-card { grid-column: 1 / -1; }
-    .eligible-list {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
       gap: 8px;
+      align-items: center;
+    }
+    .btn-link {
+      background: #334155;
+      color: #f8fafc;
+      text-decoration: none;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid #475569;
+    }
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .stat-box {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 6px 10px;
+      min-width: 105px;
+    }
+    .stat-label { color: #94a3b8; font-size: 11px; display: block; }
+    .stat-val { font-weight: 600; font-size: 14px; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      align-items: center;
+      background: #1e293b;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+    }
+    input, select, button {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 13px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button:hover { opacity: 0.92; }
+    .btn-buy { background: #16a34a; border-color: #16a34a; }
+    .btn-sell { background: #dc2626; border-color: #dc2626; }
+    .btn-reset { background: #475569; border-color: #475569; margin-left: auto; }
+    .btn-export { background: #2563eb; border-color: #2563eb; }
+    .btn-tool { background: #334155; border-color: #475569; }
+    .btn-tool.active { background: #eab308; border-color: #eab308; color: #0f172a; }
+    .btn-tf { background: #0f172a; border-color: #475569; padding: 5px 10px; }
+    .btn-tf.active { background: #38bdf8; border-color: #38bdf8; color: #0f172a; }
+    .btn-danger { background: #7f1d1d; border-color: #991b1b; }
+    .chk-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .dot-ema20 { width: 10px; height: 3px; background: #f59e0b; display: inline-block; border-radius: 2px; }
+    .dot-ema50 { width: 10px; height: 3px; background: #38bdf8; display: inline-block; border-radius: 2px; }
+    .dot-fvg-bull { width: 10px; height: 6px; background: rgba(34,197,94,0.45); border: 1px solid #22c55e; display: inline-block; border-radius: 2px; }
+    .dot-fvg-bear { width: 10px; height: 6px; background: rgba(239,68,68,0.45); border: 1px solid #ef4444; display: inline-block; border-radius: 2px; }
+
+    /* Weekly Signal Banner */
+    .signal-banner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      border: 1px solid #334155;
+      background: #1e293b;
+    }
+    .signal-banner.sig-buy { background: rgba(22, 163, 74, 0.16); border-color: #22c55e; }
+    .signal-banner.sig-watch { background: rgba(234, 179, 8, 0.14); border-color: #eab308; }
+    .signal-banner.sig-wait { background: #1e293b; border-color: #334155; }
+    .sig-badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-right: 8px;
+    }
+    .sig-buy .sig-badge { background: #16a34a; color: #fff; }
+    .sig-watch .sig-badge { background: #eab308; color: #0f172a; }
+    .sig-wait .sig-badge { background: #475569; color: #f8fafc; }
+    .sig-levels { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; }
+    .sig-lvl {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 4px 9px;
+    }
+    .sig-lvl span { color: #94a3b8; font-size: 11px; margin-right: 4px; }
+
+    #chart {
+      width: 100%;
+      height: 460px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #334155;
+      margin-bottom: 10px;
+      cursor: crosshair;
+    }
+    #equity-chart {
+      width: 100%;
+      height: 170px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #334155;
       margin-top: 8px;
     }
-    .eligible-stock {
-      border: 1px solid var(--accent);
+    .panel {
+      background: #1e293b;
+      border: 1px solid #334155;
       border-radius: 8px;
-      background: var(--bg);
-      color: var(--text);
-      cursor: pointer;
-      padding: 10px 12px;
-      text-align: left;
+      padding: 12px;
+      margin-bottom: 12px;
     }
-    .eligible-stock:hover,
-    .eligible-stock:focus-visible { border-color: #6ee7b7; outline: none; }
-    .eligible-stock strong { display: block; }
-    .eligible-stock span { color: var(--muted); font-size: 0.82rem; }
-    .form-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+    .bt-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
       gap: 10px;
     }
-    label {
-      display: block;
-      margin-top: 10px;
-      color: var(--muted);
-      font-size: 0.86rem;
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #0f172a;
+      border: 1px solid #475569;
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 12px;
+      margin: 4px 4px 0 0;
     }
-    input, select {
-      width: 100%;
-      margin-top: 4px;
-      padding: 9px 10px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--bg);
-      color: var(--text);
+    .chip.fvg-bull { border-color: #22c55e; color: #86efac; }
+    .chip.fvg-bear { border-color: #ef4444; color: #fca5a5; }
+    .chip button {
+      background: none;
+      border: none;
+      color: #f87171;
+      padding: 0 2px;
+      font-size: 13px;
+      line-height: 1;
     }
-    .result {
-      margin-top: 14px;
-      padding: 12px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--bg);
-      font-weight: 650;
-    }
-    .result.pass { border-color: var(--accent); }
-    .result.warn { border-color: var(--warn); color: #fde68a; }
-    .result.block { border-color: var(--danger); color: #fecaca; }
-    .metrics {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .metric {
-      padding: 9px 10px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      color: var(--muted);
-      font-size: 0.85rem;
-    }
-    .metric strong { display: block; color: var(--text); font-size: 0.98rem; }
-    .meta { margin-top: 7px; font-size: 0.85rem; overflow-wrap: anywhere; }
-    .note { margin-top: 18px; font-size: 0.86rem; }
-    code { color: #bae6fd; }
-
-    /* Phones: keep every block inside the screen and make touch targets usable. */
-    .grid > * { min-width: 0; }
-    .form-row > * { min-width: 0; }
-    .eligible-stock { min-height: 44px; }
-    input, select { min-height: 44px; font-size: 16px; }
-    label { overflow-wrap: anywhere; }
-    @media (max-width: 720px) {
-      body { padding: 14px; }
-      h1 { font-size: 1.4rem; }
-      .grid { grid-template-columns: minmax(0, 1fr); }
-      .form-row { grid-template-columns: minmax(0, 1fr); }
-      .eligible-list { grid-template-columns: minmax(0, 1fr); }
-      .card { padding: 14px; }
-      .pill { font-size: 0.72rem; }
-    }
-    @media (max-width: 380px) {
-      .metrics { grid-template-columns: minmax(0, 1fr); }
-    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #334155; }
+    th { color: #94a3b8; font-weight: 600; }
+    .scanner-row { cursor: pointer; }
+    .scanner-row:hover { background: rgba(51, 65, 85, 0.45); }
+    .scanner-row.active-row { background: rgba(56, 189, 248, 0.14); }
+    .pill { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .pill-buy { background: #16a34a; color: #fff; }
+    .pill-watch { background: #eab308; color: #0f172a; }
+    .pill-wait { background: #334155; color: #cbd5e1; }
+    .buy-text { color: #4ade80; font-weight: 600; }
+    .sell-text { color: #f87171; font-weight: 600; }
+    #status { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+    #draw-hint { font-size: 12px; color: #eab308; margin-left: 6px; display: none; }
+    #tf-note { font-size: 11px; color: #94a3b8; margin-left: 4px; }
   </style>
 </head>
 <body>
-  <main class="container">
-    <div class="header-row">
-      <h1>Tadawul Day-Trader Planning Dashboard</h1>
-      <span class="pill">YAHOO FINANCE · DELAY NOT GUARANTEED</span>
+  <div class="header">
+    <div>
+      <h2 style="margin:0;">Tadawul Paper Trader &amp; Multi-Timeframe Chart</h2>
+      <div id="status">Loading chart data...</div>
     </div>
-    <p class="subtitle">Saudi Exchange watchlist, delayed quotes, and workflow-based long exit planning in SAR.</p>
-
-    <div class="grid">
-      <section class="card eligible-card" aria-labelledby="eligibleTitle">
-        <h2 id="eligibleTitle">Eligible stocks</h2>
-        <div id="eligibleStatus" class="meta">Checking confirmed breakout signals above opening-range high…</div>
-        <div id="eligibleList" class="eligible-list"></div>
-      </section>
-      <section class="card" style="grid-column: 1 / -1;">
-          <h2>Paper Trader &amp; Backtest Chart</h2>
-          <iframe
-            src="./paper-chart.html"
-            style="width: 100%; height: 760px; border: 1px solid var(--border); border-radius: 8px; background: #0f172a;"
-            loading="lazy"
-            title="Tadawul Paper Trader and Backtest Chart">
-          </iframe>
-        </section>
-
-      <section class="card" aria-labelledby="sizerTitle">
-        <h2 id="sizerTitle">Risk, entry &amp; exit plan</h2>
-        <label for="ticker">Tadawul watchlist</label>
-        <select id="ticker" disabled>
-          <option value="">Loading watchlist…</option>
-        </select>
-
-        <div class="form-row">
-          <div>
-            <label for="budget">Account budget (SAR)</label>
-            <input id="budget" type="number" min="0.01" step="0.01" inputmode="decimal" />
-          </div>
-          <div>
-            <label for="maxLoss">Max loss per trade (SAR)</label>
-            <input id="maxLoss" type="number" min="0.01" step="0.01" inputmode="decimal" />
-          </div>
+    <div class="header-actions">
+      <a class="btn-link" href="./index.html">&#8592; Dashboard</a>
+      <a class="btn-link" href="./paper-chart.html" target="_blank" rel="noopener noreferrer">Open Tab &#8599;</a>
+      <div class="stats">
+        <div class="stat-box">
+          <span class="stat-label">Paper Cash (SAR)</span>
+          <span class="stat-val" id="stat-cash">100,000.00</span>
         </div>
-
-        <div class="form-row">
-          <div>
-            <label for="maxOrder">Max order value (SAR)</label>
-            <input id="maxOrder" type="number" min="0.01" step="0.01" inputmode="decimal" />
-          </div>
-          <div>
-            <label for="maxPositionPct">Max position (% of budget)</label>
-            <input id="maxPositionPct" type="number" value="75" min="1" max="100" step="1" />
-          </div>
+        <div class="stat-box">
+          <span class="stat-label">Position (<span id="stat-ticker">2222.SR</span>)</span>
+          <span class="stat-val" id="stat-pos">0 sh @ 0.00</span>
         </div>
-
-        <div class="form-row">
-          <div>
-            <label for="cashBufferPct">Cash buffer (%)</label>
-            <input id="cashBufferPct" type="number" value="10" min="0" max="99" step="1" />
-          </div>
-          <div>
-            <label for="minRewardRisk">Minimum reward:risk</label>
-            <input id="minRewardRisk" type="number" value="1" min="0.01" step="0.1" />
-          </div>
+        <div class="stat-box">
+          <span class="stat-label">Realized P&amp;L (SAR)</span>
+          <span class="stat-val" id="stat-pnl">0.00</span>
         </div>
-
-        <div class="form-row">
-          <div>
-            <label for="maxSignalAgeMin">Signal freshness window (min)</label>
-            <input id="maxSignalAgeMin" type="number" value="30" min="1" max="720" step="1" inputmode="numeric" />
-          </div>
-        </div>
-
-        <div class="form-row">
-          <div>
-            <label for="entryPrice">Signal entry (bar close, not your fill)</label>
-            <input id="entryPrice" type="number" step="0.01" readonly />
-          </div>
-          <div>
-            <label for="stopPrice">Stop (range midpoint / plan stop)</label>
-            <input id="stopPrice" type="number" step="0.01" readonly />
-          </div>
-          <div>
-            <label id="targetLabel" for="targetPrice">Target (R-multiple)</label>
-            <input id="targetPrice" type="number" step="0.01" readonly />
-          </div>
-        </div>
-
-        <div id="calcOutput" class="result" role="status" aria-live="polite">
-          A valid Yahoo quote, entry above opening-range high, and your account limits are required before sizing.
-        </div>
-
-        <div class="metrics">
-          <div class="metric">Whole shares<strong id="sharesValue">—</strong></div>
-          <div class="metric">Reward:risk<strong id="rrValue">—</strong></div>
-          <div class="metric">Max loss at stop<strong id="lossValue">—</strong></div>
-          <div class="metric">Planned order value<strong id="orderValue">—</strong></div>
-        </div>
-      </section>
-
-      <section class="card" aria-labelledby="feedTitle">
-        <h2 id="feedTitle">Yahoo quote status</h2>
-        <div id="snapshotStatus" class="result" role="status" aria-live="polite">
-          Waiting for the Yahoo quote snapshot.
-        </div>
-        <div id="quoteStatus" class="meta">No quote selected.</div>
-        <div id="exitPlanStatus" class="result" role="status" aria-live="polite">
-          Waiting for the Yahoo 5-minute bars.
-        </div>
-        <div id="exitPlanDetail" class="meta">No exit plan selected.</div>
-        <div id="snapshotUpdated" class="meta">Snapshot updated: —</div>
-        <div id="checkStatus" class="meta">Checking for updates every 60 seconds.</div>
-
-        <p class="note">
-          Yahoo prices are unofficial; their delay is not guaranteed to be exactly 15 minutes.
-          Check the quote timestamp and confirm prices with your broker before acting.
-          When Tadawul is closed, the latest snapshot quote is treated as the last closing price.
-        </p>
-        <p id="planningRulesNote" class="note">
-          Eligibility requires a valid plan with entry strictly above the opening-range high,
-          signal age at or below 30 minutes, and quote age at or below 45 minutes, with
-          same-session exit by 14:55 AST. The Tadawul session is normally Sunday-Thursday,
-          10:00-15:00 AST; new entries stop at 14:30 AST. This is informational, long-only
-          planning, not a recommendation or order. Stops are not guaranteed fills. Sizing excludes
-          fees, slippage, holidays, and broker restrictions.
-        </p>
-      </section>
+      </div>
     </div>
+  </div>
 
-    <p class="note">Informational planning tool only—not financial or investment advice.</p>
-  </main>
+  <!-- Paper Trading Toolbar -->
+  <div class="toolbar">
+    <select id="ticker">
+      <option value="2222.SR">2222.SR</option>
+    </select>
+    <input id="qty" type="number" min="1" value="100" placeholder="Shares" style="width:85px;" />
+    <input id="price" type="number" step="0.01" value="26.44" placeholder="Price" style="width:95px;" />
+    <button class="btn-buy" onclick="placePaperOrder('BUY')">Buy (Paper)</button>
+    <button class="btn-sell" onclick="placePaperOrder('SELL')">Sell (Paper)</button>
+    <button class="btn-export" onclick="exportPaperState()">Export JSON</button>
+    <button class="btn-reset" onclick="resetPaperAccount()">Reset Account</button>
+  </div>
+
+  <!-- Timeframe Selector + EMA + Fair Value Gap + Drawing Toolbar -->
+  <div class="toolbar">
+    <strong style="font-size:12px; color:#94a3b8;">Timeframe:</strong>
+    <button class="btn-tf" data-tf="15m" onclick="setTimeframe('15m')">15m</button>
+    <button class="btn-tf" data-tf="1h" onclick="setTimeframe('1h')">1h</button>
+    <button class="btn-tf" data-tf="4h" onclick="setTimeframe('4h')">4h</button>
+    <button class="btn-tf active" data-tf="1d" onclick="setTimeframe('1d')">1d</button>
+    <span id="tf-note"></span>
+
+    <span style="color:#475569;">|</span>
+
+    <label class="chk-label">
+      <input type="checkbox" id="toggle-ema20" checked onchange="renderAll()" />
+      <span class="dot-ema20"></span> EMA 20
+    </label>
+    <label class="chk-label">
+      <input type="checkbox" id="toggle-ema50" checked onchange="renderAll()" />
+      <span class="dot-ema50"></span> EMA 50
+    </label>
+    <label class="chk-label">
+      <input type="checkbox" id="toggle-fvg" checked onchange="renderAll()" />
+      <span class="dot-fvg-bull"></span><span class="dot-fvg-bear"></span> Fair Value Gap (FVG)
+    </label>
+
+    <span style="color:#475569;">|</span>
+
+    <button id="btn-draw-hline" class="btn-tool" onclick="toggleDrawHLine()">+ Horizontal Line</button>
+    <input id="hline-price" type="number" step="0.01" placeholder="Price" style="width:85px;" />
+    <button class="btn-tool" onclick="addHLineFromInput()">Add</button>
+    <button class="btn-danger" onclick="clearTickerHLines()">Clear Lines</button>
+    <span id="draw-hint">Click on chart to place line</span>
+  </div>
+
+  <!-- Saved Templates Toolbar -->
+  <div class="toolbar">
+    <strong style="font-size:12px; color:#94a3b8;">Templates:</strong>
+    <input id="tpl-name" type="text" placeholder="Template name (e.g. 1W Pullback)" style="width:190px;" />
+    <button class="btn-export" onclick="saveTemplate()">Save Template</button>
+    <select id="tpl-select" style="min-width:150px;">
+      <option value="">-- Select template --</option>
+    </select>
+    <button class="btn-tool" onclick="loadSelectedTemplate()">Load</button>
+    <button class="btn-danger" onclick="deleteSelectedTemplate()">Delete</button>
+  </div>
+
+  <!-- Weekly Signal Banner -->
+  <div id="signal-banner" class="signal-banner sig-wait">
+    <div>
+      <span id="sig-badge" class="sig-badge">WAIT</span>
+      <strong id="sig-headline">Weekly Signal (1W Pullback)</strong>
+      <span id="sig-detail" style="font-size:12px; color:#cbd5e1; margin-left:6px;"></span>
+    </div>
+    <div class="sig-levels">
+      <div class="sig-lvl"><span>Entry:</span><strong id="sig-entry">--</strong></div>
+      <div class="sig-lvl"><span>Stop-Loss:</span><strong id="sig-sl" style="color:#f87171;">--</strong></div>
+      <div class="sig-lvl"><span>1.5R Target:</span><strong id="sig-tp" style="color:#4ade80;">--</strong></div>
+      <button id="btn-apply-levels" class="btn-tool" style="display:none;" onclick="applySignalLevels()">Plot SL / TP Lines</button>
+    </div>
+  </div>
+
+  <div id="chart"></div>
+  <div id="hline-list" style="margin-bottom: 6px;"></div>
+  <div id="fvg-list" style="margin-bottom: 12px;"></div>
+
+  <!-- Backtest Equity Curve Panel -->
+  <div class="panel">
+    <div class="bt-header">
+      <strong id="bt-title">1W Pullback (EMA 20/50 + RSI 40-60) Backtest Equity Curve (SAR)</strong>
+      <div class="stats">
+        <div class="stat-box">
+          <span class="stat-label">Total Return</span>
+          <span class="stat-val" id="bt-return">0.00%</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Win Rate</span>
+          <span class="stat-val" id="bt-winrate">0.00%</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Trades (Closed)</span>
+          <span class="stat-val" id="bt-trades">0 (0)</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Final Equity (SAR)</span>
+          <span class="stat-val" id="bt-equity">100,000.00</span>
+        </div>
+      </div>
+    </div>
+    <div id="equity-chart"></div>
+  </div>
+
+  <!-- Watchlist Scanner Table -->
+  <div class="panel">
+    <div class="bt-header">
+      <strong>Watchlist Scanner — Weekly Signals &amp; Backtest Stats (Click Row to Load Chart)</strong>
+      <span id="scanner-counts" style="font-size:12px; color:#94a3b8;"></span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Ticker</th>
+          <th>Signal Now</th>
+          <th>Win Rate</th>
+          <th>Total Return</th>
+          <th>Final Equity (SAR)</th>
+        </tr>
+      </thead>
+      <tbody id="scanner-log"></tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <strong>Saved Paper &amp; Backtest Trades (Persists Across Sessions)</strong>
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Ticker</th>
+          <th>Side</th>
+          <th>Qty</th>
+          <th>Price (SAR)</th>
+          <th>Realized P&amp;L</th>
+          <th>Source</th>
+        </tr>
+      </thead>
+      <tbody id="trade-log"></tbody>
+    </table>
+  </div>
 
   <script>
-    const REFRESH_INTERVAL_MS = 60 * 1000;
-    const MAX_LIVE_DATA_AGE_MS = 45 * 60 * 1000;
-    const MAX_OPENING_PREV_AGE_MS = 18 * 60 * 60 * 1000;
-    const DEFAULT_SIGNAL_AGE_MINUTES = 30;
-    const SIGNAL_AGE_STORAGE_KEY = "tadawul_max_signal_age_minutes";
+    const STORAGE_KEY = "tadawul_paper_trader_v1";
+    const HLINE_KEY = "tadawul_hlines_v1";
+    const TPL_KEY = "tadawul_templates_v1";
+    const DEFAULT_CASH = 100000.0;
 
-    const tickerEl = document.getElementById("ticker");
-    const budgetEl = document.getElementById("budget");
-    const maxLossEl = document.getElementById("maxLoss");
-    const maxOrderEl = document.getElementById("maxOrder");
-    const maxPositionPctEl = document.getElementById("maxPositionPct");
-    const cashBufferPctEl = document.getElementById("cashBufferPct");
-    const minRewardRiskEl = document.getElementById("minRewardRisk");
-    const maxSignalAgeMinEl = document.getElementById("maxSignalAgeMin");
-    const entryEl = document.getElementById("entryPrice");
-    const stopEl = document.getElementById("stopPrice");
-    const targetEl = document.getElementById("targetPrice");
-    const targetLabelEl = document.getElementById("targetLabel");
-    const outputEl = document.getElementById("calcOutput");
-    const snapshotStatusEl = document.getElementById("snapshotStatus");
-    const quoteStatusEl = document.getElementById("quoteStatus");
-    const exitPlanStatusEl = document.getElementById("exitPlanStatus");
-    const exitPlanDetailEl = document.getElementById("exitPlanDetail");
-    const snapshotUpdatedEl = document.getElementById("snapshotUpdated");
-    const checkStatusEl = document.getElementById("checkStatus");
-    const sharesEl = document.getElementById("sharesValue");
-    const rrEl = document.getElementById("rrValue");
-    const lossEl = document.getElementById("lossValue");
-    const orderValueEl = document.getElementById("orderValue");
-    const eligibleStatusEl = document.getElementById("eligibleStatus");
-    const eligibleListEl = document.getElementById("eligibleList");
-    const planningRulesNoteEl = document.getElementById("planningRulesNote");
+    let backtestTickers = {};
+    let activeTimeframe = "1d";
+    let activePriceLines = [];
+    let drawHLineMode = false;
+    let currentSignalLevels = { sl: null, tp: null };
 
-    let quotesBySymbol = {};
-    let quoteTimestamps = {};
-    let snapshotMeta = { updatedAtUtc: "", source: "Yahoo Finance", loaded: false };
-    let selectedQuoteState = null;
-
-    function numberFrom(el) {
-      const value = Number(el.value);
-      return Number.isFinite(value) ? value : 0;
-    }
-
-    function finiteOrNull(value) {
-      const num = Number(value);
-      return typeof value !== "boolean" && value !== null && value !== "" && Number.isFinite(num)
-        ? num
-        : null;
-    }
-
-    function getMaxSignalAgeMinutes() {
-      const raw = Number(maxSignalAgeMinEl && maxSignalAgeMinEl.value);
-      if (Number.isFinite(raw) && raw >= 1 && raw <= 720) {
-        return Math.round(raw);
-      }
-      return DEFAULT_SIGNAL_AGE_MINUTES;
-    }
-
-    function syncSignalWindowUI() {
-      const maxMin = getMaxSignalAgeMinutes();
+    function loadJson(key, fallback) {
       try {
-        localStorage.setItem(SIGNAL_AGE_STORAGE_KEY, String(maxMin));
-      } catch (_) {
-        // Ignore storage restrictions
-      }
-      if (planningRulesNoteEl) {
-        planningRulesNoteEl.textContent =
-          `Eligibility requires a valid plan with entry strictly above the opening-range high, ` +
-          `signal age at or below ${maxMin} minutes, and quote age at or below 45 minutes, with ` +
-          `same-session exit by 14:55 AST. The Tadawul session is normally Sunday-Thursday, ` +
-          `10:00-15:00 AST; new entries stop at 14:30 AST. This is informational, long-only ` +
-          `planning, not a recommendation or order. Stops are not guaranteed fills. Sizing excludes ` +
-          `fees, slippage, holidays, and broker restrictions.`;
-      }
-    }
-
-    function restoreSavedSignalWindow() {
-      try {
-        const saved = Number(localStorage.getItem(SIGNAL_AGE_STORAGE_KEY));
-        if (Number.isFinite(saved) && saved >= 1 && saved <= 720) {
-          maxSignalAgeMinEl.value = String(Math.round(saved));
-        }
-      } catch (_) {
-        // Ignore storage restrictions
-      }
-      syncSignalWindowUI();
-    }
-
-    function sar(value) {
-      return `${value.toLocaleString("en-SA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} SAR`;
-    }
-
-    function formatTimestamp(value) {
-      if (!value) return "unknown";
-      const date = new Date(value);
-      if (Number.isNaN(date.getTime())) return "unknown";
-      return new Intl.DateTimeFormat("en-GB", {
-        dateStyle: "medium",
-        timeStyle: "medium",
-        timeZone: "Asia/Riyadh"
-      }).format(date) + " AST";
-    }
-
-    function getRiyadhClock(now = new Date()) {
-      const parts = new Intl.DateTimeFormat("en-US", {
-        timeZone: "Asia/Riyadh",
-        weekday: "short",
-        hour: "numeric",
-        minute: "numeric",
-        hour12: false
-      }).formatToParts(now);
-
-      const get = (type) => parts.find((p) => p.type === type)?.value;
-      const weekday = get("weekday");
-      const rawHour = Number(get("hour"));
-      const hour = rawHour === 24 ? 0 : rawHour;
-      const minute = Number(get("minute"));
-      const minutes = hour * 60 + minute;
-      const isTradingDay = ["Sun", "Mon", "Tue", "Wed", "Thu"].includes(weekday);
-
-      return { weekday, minutes, isTradingDay };
-    }
-
-    function getSessionPhase(now = new Date()) {
-      const { minutes, isTradingDay } = getRiyadhClock(now);
-      const openMin = 10 * 60;         // 10:00 AST
-      const firstBarMin = 10 * 60 + 15; // 10:15 AST
-      const closeMin = 15 * 60;        // 15:00 AST
-
-      if (!isTradingDay || minutes < openMin || minutes >= closeMin) {
-        return "closed";
-      }
-      if (minutes < firstBarMin) {
-        return "opening_window";
-      }
-      return "active";
-    }
-
-    function signalAgeMinutes(plan) {
-      const timestamp = Date.parse((plan && plan.entry_time_utc) || "");
-      if (!Number.isFinite(timestamp)) return Number(plan && plan.signal_age_minutes) || 0;
-      return Math.max(0, Math.ceil((Date.now() - timestamp) / 60000));
-    }
-
-    function isLateSignal(plan) {
-      return Boolean(plan && plan.late_trigger) || signalAgeMinutes(plan) > getMaxSignalAgeMinutes();
-    }
-
-    function resolveReason(quote, plan, fallback = "No reason provided in snapshot.") {
-      const candidates = [
-        plan && plan.reason,
-        plan && plan.detail,
-        quote && quote.reason,
-        quote && quote.detail,
-        quote && quote.error ? `Quote error: ${quote.error}` : null,
-        plan && plan.status ? `Plan status: ${plan.status}` : null,
-      ];
-      for (const candidate of candidates) {
-        if (typeof candidate === "string") {
-          const trimmed = candidate.trim();
-          if (trimmed && trimmed.toLowerCase() !== "undefined" && trimmed.toLowerCase() !== "null") {
-            return trimmed;
-          }
-        }
-      }
+        const raw = localStorage.getItem(key);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
       return fallback;
     }
 
-    function getOpeningRange(plan) {
-      if (!plan || typeof plan !== "object") return null;
-      const nested = plan.opening_range && typeof plan.opening_range === "object"
-        ? plan.opening_range
-        : null;
-      const low = finiteOrNull(nested ? nested.low : plan.or_low);
-      const high = finiteOrNull(nested ? nested.high : plan.or_high);
-      const mid = finiteOrNull(nested ? nested.midpoint : plan.or_midpoint_stop);
-
-      if (low !== null && high !== null) {
-        return {
-          low,
-          high,
-          midpoint: mid !== null ? mid : (low + high) / 2,
-          source: nested ? "opening_range" : "or_low/or_high"
-        };
-      }
-      if (high !== null) {
-        return {
-          low: null,
-          high,
-          midpoint: mid,
-          source: nested ? "opening_range.high" : "or_high"
-        };
-      }
-      if (mid !== null) {
-        return { low: null, high: null, midpoint: mid, source: "or_midpoint_stop" };
-      }
-      return null;
+    function saveJson(key, val) {
+      localStorage.setItem(key, JSON.stringify(val));
     }
 
-    function isAboveOpeningRangeHigh(plan) {
-      if (!plan || typeof plan !== "object") return false;
-      const entry = finiteOrNull(plan.entry);
-      const rangeInfo = getOpeningRange(plan);
-      if (entry === null || entry <= 0 || !rangeInfo || rangeInfo.high === null) {
-        return false;
-      }
-      return entry > rangeInfo.high;
+    let state = loadJson(STORAGE_KEY, { cash: DEFAULT_CASH, realizedPnl: 0.0, positions: {}, trades: [] });
+    let hlinesByTicker = loadJson(HLINE_KEY, {});
+    let templates = loadJson(TPL_KEY, {});
+
+    function setTimeframe(tf) {
+      activeTimeframe = tf;
+      document.querySelectorAll(".btn-tf").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tf === tf);
+      });
+      renderAll();
     }
 
-    function hasActionablePlan(plan) {
-      if (!plan || typeof plan !== "object") return false;
-      const status = String(plan.status || "").toLowerCase();
-      if (!["triggered", "eligible", "active"].includes(status)) return false;
-      const entry = finiteOrNull(plan.entry);
-      const stop = finiteOrNull(plan.stop);
-      const target = finiteOrNull(plan.target);
-      if (entry === null || stop === null || target === null) return false;
-      if (entry <= 0 || stop <= 0 || target <= entry || stop >= entry) return false;
-      return isAboveOpeningRangeHigh(plan);
+    // Aggregate bars if a specific timeframe array isn't present in JSON
+    function getBarsForTimeframe(entry, tf) {
+      const noteEl = document.getElementById("tf-note");
+      if (entry[`bars_${tf}`] && entry[`bars_${tf}`].length > 0) {
+        noteEl.textContent = `(${tf} native)`;
+        return entry[`bars_${tf}`];
+      }
+      const baseBars = entry.bars || [];
+      if (tf === "1d") {
+        noteEl.textContent = "(daily bars)";
+        return baseBars;
+      }
+      noteEl.textContent = `(${tf} view — run multi-TF fetcher for native intraday bars)`;
+      return baseBars;
     }
 
-    function updateEligibleStocks(now = new Date()) {
-      const phase = getSessionPhase(now);
-      const maxMin = getMaxSignalAgeMinutes();
-      eligibleListEl.replaceChildren();
+    // Fair Value Gap (FVG) detector: 3-candle imbalance
+    function detectFVGs(bars) {
+      const fvgs = [];
+      for (let i = 2; i < bars.length; i++) {
+        const c1 = bars[i - 2];
+        const c3 = bars[i];
+        // Bullish FVG: candle 1 high < candle 3 low
+        if (c1.high < c3.low) {
+          fvgs.push({
+            type: "BULL",
+            time: c3.time,
+            low: Number(c1.high.toFixed(2)),
+            high: Number(c3.low.toFixed(2)),
+            filled: false,
+          });
+        }
+        // Bearish FVG: candle 1 low > candle 3 high
+        else if (c1.low > c3.high) {
+          fvgs.push({
+            type: "BEAR",
+            time: c3.time,
+            low: Number(c3.high.toFixed(2)),
+            high: Number(c1.low.toFixed(2)),
+            filled: false,
+          });
+        }
+      }
+      // Mark FVGs as filled/mitigated by later candles
+      for (const gap of fvgs) {
+        const startIdx = bars.findIndex((b) => b.time === gap.time);
+        for (let j = startIdx + 1; j < bars.length; j++) {
+          if (gap.type === "BULL" && bars[j].low <= gap.low) { gap.filled = true; break; }
+          if (gap.type === "BEAR" && bars[j].high >= gap.high) { gap.filled = true; break; }
+        }
+      }
+      return fvgs;
+    }
 
-      if (phase === "closed") {
-        eligibleStatusEl.textContent = "No live entries while Tadawul is closed.";
-        return;
+    function computeEMA(bars, period) {
+      if (!bars || bars.length === 0) return [];
+      const k = 2 / (period + 1);
+      let ema = bars[0].close;
+      return bars.map((b, i) => {
+        ema = i === 0 ? b.close : (b.close - ema) * k + ema;
+        return { time: b.time, value: Number(ema.toFixed(4)) };
+      });
+    }
+
+    function computeRSI(bars, period = 14) {
+      if (!bars || bars.length < period + 1) return 50;
+      let gains = 0, losses = 0;
+      for (let i = 1; i <= period; i++) {
+        const diff = bars[i].close - bars[i - 1].close;
+        if (diff > 0) gains += diff; else losses += Math.abs(diff);
+      }
+      let avgGain = gains / period;
+      let avgLoss = losses / period;
+      for (let i = period + 1; i < bars.length; i++) {
+        const diff = bars[i].close - bars[i - 1].close;
+        avgGain = (avgGain * (period - 1) + (diff > 0 ? diff : 0)) / period;
+        avgLoss = (avgLoss * (period - 1) + (diff < 0 ? Math.abs(diff) : 0)) / period;
+      }
+      if (avgLoss === 0) return 100;
+      return 100 - (100 / (1 + avgGain / avgLoss));
+    }
+
+    function computeATR(bars, period = 14) {
+      if (!bars || bars.length === 0) return 0;
+      const trs = bars.map((b, i) => {
+        if (i === 0) return b.high - b.low;
+        const prevC = bars[i - 1].close;
+        return Math.max(b.high - b.low, Math.abs(b.high - prevC), Math.abs(b.low - prevC));
+      });
+      const slice = trs.slice(-period);
+      return slice.reduce((a, b) => a + b, 0) / slice.length;
+    }
+
+    function evaluateWeeklySignal(ticker, entry) {
+      const bars = entry.bars || [];
+      const rawSig = (entry.summary && entry.summary.signalNow) || "WAIT";
+      const lastBar = bars.length > 0 ? bars[bars.length - 1] : null;
+      const ema20Arr = computeEMA(bars, 20);
+      const ema50Arr = computeEMA(bars, 50);
+      const ema20 = ema20Arr.length ? ema20Arr[ema20Arr.length - 1].value : 0;
+      const ema50 = ema50Arr.length ? ema50Arr[ema50Arr.length - 1].value : 0;
+      const rsi14 = computeRSI(bars, 14);
+      const atr14 = computeATR(bars, 14);
+
+      let badge = "WAIT", cls = "sig-wait";
+      let headline = `${ticker} — No Weekly Buy Setup`;
+      let detail = `EMA20 ${ema20.toFixed(2)} vs EMA50 ${ema50.toFixed(2)} | RSI14 ${rsi14.toFixed(1)}`;
+      let entryTxt = lastBar ? Number(lastBar.close).toFixed(2) : "--";
+      let slTxt = "--", tpTxt = "--";
+      currentSignalLevels = { sl: null, tp: null };
+
+      const slMatch = rawSig.match(/SL\s+([0-9.]+)/i);
+      const tpMatch = rawSig.match(/TP\s+([0-9.]+)/i);
+
+      if (rawSig.toUpperCase().startsWith("BUY NOW")) {
+        badge = "BUY NOW"; cls = "sig-buy";
+        headline = `${ticker} — Weekly Pullback Buy Signal (5-Day Hold)`;
+        detail = `EMA20 > EMA50 & RSI14 (${rsi14.toFixed(1)}) in 40–60 zone`;
+        if (slMatch) slTxt = Number(slMatch[1]).toFixed(2);
+        if (tpMatch) tpTxt = Number(tpMatch[1]).toFixed(2);
+        currentSignalLevels = { sl: slTxt !== "--" ? Number(slTxt) : null, tp: tpTxt !== "--" ? Number(tpTxt) : null };
+      } else if (rawSig.toUpperCase().startsWith("WATCH") || (ema20 > ema50 && rsi14 >= 40 && rsi14 <= 60)) {
+        badge = "WATCH"; cls = "sig-watch";
+        headline = `${ticker} — Uptrend Watch (Awaiting Pullback to EMA 20)`;
+        detail = rawSig.toUpperCase().startsWith("WATCH")
+          ? rawSig
+          : `EMA20 (${ema20.toFixed(2)}) > EMA50 (${ema50.toFixed(2)}) | RSI14 ${rsi14.toFixed(1)}`;
+        if (lastBar && atr14 > 0) {
+          const swingLow = Math.min(...bars.slice(-3).map((b) => b.low));
+          const risk = Math.max(lastBar.close - swingLow, 0.75 * atr14);
+          slTxt = (lastBar.close - risk).toFixed(2);
+          tpTxt = (lastBar.close + 1.5 * risk).toFixed(2);
+          currentSignalLevels = { sl: Number(slTxt), tp: Number(tpTxt) };
+        }
       }
 
-      const eligible = Object.values(quotesBySymbol).filter((quote) => {
-        if (!quote || quote.currency !== "SAR" || typeof quote.price !== "number") return false;
-        const plan = quote.exit_plan;
-        if (!hasActionablePlan(plan) || isLateSignal(plan)) return false;
-        const quoteTime = quote.quote_time_utc
-          ? new Date(quote.quote_time_utc).getTime()
-          : NaN;
-        if (!Number.isFinite(quoteTime)) return false;
-        const quoteAgeMs = now.getTime() - quoteTime;
-        return quoteAgeMs >= 0 && quoteAgeMs <= MAX_LIVE_DATA_AGE_MS;
+      document.getElementById("signal-banner").className = `signal-banner ${cls}`;
+      document.getElementById("sig-badge").textContent = badge;
+      document.getElementById("sig-headline").textContent = headline;
+      document.getElementById("sig-detail").textContent = detail;
+      document.getElementById("sig-entry").textContent = entryTxt;
+      document.getElementById("sig-sl").textContent = slTxt;
+      document.getElementById("sig-tp").textContent = tpTxt;
+      document.getElementById("btn-apply-levels").style.display =
+        currentSignalLevels.sl !== null && currentSignalLevels.tp !== null ? "inline-block" : "none";
+    }
+
+    function applySignalLevels() {
+      const ticker = document.getElementById("ticker").value;
+      if (!hlinesByTicker[ticker]) hlinesByTicker[ticker] = [];
+      if (currentSignalLevels.sl !== null) {
+        const sl = Number(currentSignalLevels.sl.toFixed(2));
+        if (!hlinesByTicker[ticker].includes(sl)) hlinesByTicker[ticker].push(sl);
+      }
+      if (currentSignalLevels.tp !== null) {
+        const tp = Number(currentSignalLevels.tp.toFixed(2));
+        if (!hlinesByTicker[ticker].includes(tp)) hlinesByTicker[ticker].push(tp);
+      }
+      saveJson(HLINE_KEY, hlinesByTicker);
+      renderAll();
+    }
+
+    function addHorizontalLine(price) {
+      const ticker = document.getElementById("ticker").value;
+      const num = Number(price);
+      if (!num || isNaN(num) || num <= 0) return;
+      const rounded = Number(num.toFixed(2));
+      if (!hlinesByTicker[ticker]) hlinesByTicker[ticker] = [];
+      if (!hlinesByTicker[ticker].includes(rounded)) {
+        hlinesByTicker[ticker].push(rounded);
+        saveJson(HLINE_KEY, hlinesByTicker);
+      }
+      renderAll();
+    }
+
+    // 1. Initialize Candlestick Chart
+    const chartContainer = document.getElementById("chart");
+    const chart = LightweightCharts.createChart(chartContainer, {
+      layout: { background: { color: "#0f172a" }, textColor: "#cbd5e1" },
+      grid: { vertLines: { color: "#1e293b" }, horzLines: { color: "#1e293b" } },
+      rightPriceScale: { borderColor: "#334155" },
+      timeScale: { borderColor: "#334155", timeVisible: true },
+    });
+
+    const candleSeries = chart.addCandlestickSeries({
+      upColor: "#16a34a", downColor: "#dc2626", borderVisible: false,
+      wickUpColor: "#16a34a", wickDownColor: "#dc2626",
+    });
+
+    const ema20Series = chart.addLineSeries({ color: "#f59e0b", lineWidth: 2, title: "EMA 20", priceLineVisible: false });
+    const ema50Series = chart.addLineSeries({ color: "#38bdf8", lineWidth: 2, title: "EMA 50", priceLineVisible: false });
+
+    chart.subscribeClick((param) => {
+      if (!drawHLineMode || !param.point) return;
+      const clickedPrice = candleSeries.coordinateToPrice(param.point.y);
+      if (clickedPrice !== null && !isNaN(clickedPrice)) {
+        addHorizontalLine(clickedPrice);
+        toggleDrawHLine(false);
+      }
+    });
+
+    // 2. Equity Curve Chart
+    const equityContainer = document.getElementById("equity-chart");
+    const equityChart = LightweightCharts.createChart(equityContainer, {
+      layout: { background: { color: "#0f172a" }, textColor: "#cbd5e1" },
+      grid: { vertLines: { color: "#1e293b" }, horzLines: { color: "#1e293b" } },
+      rightPriceScale: { borderColor: "#334155" },
+      timeScale: { borderColor: "#334155", timeVisible: true },
+    });
+    const equitySeries = equityChart.addLineSeries({ color: "#38bdf8", lineWidth: 2 });
+
+    window.addEventListener("resize", () => {
+      chart.applyOptions({ width: chartContainer.clientWidth });
+      equityChart.applyOptions({ width: equityContainer.clientWidth });
+    });
+
+    function clearPriceLines() {
+      activePriceLines.forEach((line) => candleSeries.removePriceLine(line));
+      activePriceLines = [];
+    }
+
+    function toggleDrawHLine(forceState) {
+      drawHLineMode = typeof forceState === "boolean" ? forceState : !drawHLineMode;
+      document.getElementById("btn-draw-hline").classList.toggle("active", drawHLineMode);
+      document.getElementById("draw-hint").style.display = drawHLineMode ? "inline" : "none";
+    }
+
+    function addHLineFromInput() {
+      const val = Number(document.getElementById("hline-price").value);
+      if (!val || val <= 0) return alert("Enter a valid price.");
+      addHorizontalLine(val);
+      document.getElementById("hline-price").value = "";
+    }
+
+    function removeHLine(idx) {
+      const ticker = document.getElementById("ticker").value;
+      if (!hlinesByTicker[ticker]) return;
+      hlinesByTicker[ticker].splice(idx, 1);
+      saveJson(HLINE_KEY, hlinesByTicker);
+      renderAll();
+    }
+
+    function clearTickerHLines() {
+      const ticker = document.getElementById("ticker").value;
+      hlinesByTicker[ticker] = [];
+      saveJson(HLINE_KEY, hlinesByTicker);
+      renderAll();
+    }
+
+    function refreshTemplateDropdown() {
+      const sel = document.getElementById("tpl-select");
+      const current = sel.value;
+      sel.innerHTML = '<option value="">-- Select template --</option>';
+      Object.keys(templates).sort().forEach((name) => {
+        const opt = document.createElement("option");
+        opt.value = name; opt.textContent = name; sel.appendChild(opt);
+      });
+      if (templates[current]) sel.value = current;
+    }
+
+    function saveTemplate() {
+      const name = document.getElementById("tpl-name").value.trim();
+      if (!name) return alert("Enter a template name.");
+      const ticker = document.getElementById("ticker").value;
+      templates[name] = {
+        ticker,
+        timeframe: activeTimeframe,
+        showEma20: document.getElementById("toggle-ema20").checked,
+        showEma50: document.getElementById("toggle-ema50").checked,
+        showFvg: document.getElementById("toggle-fvg").checked,
+        hlines: [...new Set(hlinesByTicker[ticker] || [])],
+      };
+      saveJson(TPL_KEY, templates);
+      refreshTemplateDropdown();
+      document.getElementById("tpl-select").value = name;
+      document.getElementById("tpl-name").value = "";
+    }
+
+    function loadSelectedTemplate() {
+      const name = document.getElementById("tpl-select").value;
+      if (!name || !templates[name]) return;
+      const tpl = templates[name];
+      if (tpl.ticker && backtestTickers[tpl.ticker]) document.getElementById("ticker").value = tpl.ticker;
+      if (tpl.timeframe) setTimeframe(tpl.timeframe);
+      document.getElementById("toggle-ema20").checked = Boolean(tpl.showEma20 ?? true);
+      document.getElementById("toggle-ema50").checked = Boolean(tpl.showEma50 ?? true);
+      document.getElementById("toggle-fvg").checked = Boolean(tpl.showFvg ?? true);
+      const t = document.getElementById("ticker").value;
+      hlinesByTicker[t] = [...new Set(tpl.hlines || [])];
+      saveJson(HLINE_KEY, hlinesByTicker);
+      renderAll();
+    }
+
+    function deleteSelectedTemplate() {
+      const name = document.getElementById("tpl-select").value;
+      if (!name || !templates[name]) return;
+      delete templates[name];
+      saveJson(TPL_KEY, templates);
+      refreshTemplateDropdown();
+    }
+
+    function renderScanner(activeTicker) {
+      const tbody = document.getElementById("scanner-log");
+      tbody.innerHTML = "";
+      const symbols = Object.keys(backtestTickers);
+      let buyCount = 0, watchCount = 0;
+
+      const rank = (s) => (s.toUpperCase().startsWith("BUY NOW") ? 0 : s.toUpperCase().startsWith("WATCH") ? 1 : 2);
+      symbols.sort((a, b) => {
+        const sA = backtestTickers[a]?.summary?.signalNow || "WAIT";
+        const sB = backtestTickers[b]?.summary?.signalNow || "WAIT";
+        if (rank(sA) !== rank(sB)) return rank(sA) - rank(sB);
+        return Number(backtestTickers[b]?.summary?.totalReturnPct || 0) - Number(backtestTickers[a]?.summary?.totalReturnPct || 0);
       });
 
-      if (eligible.length === 0) {
-        eligibleStatusEl.textContent = `No stocks currently have entry above the opening-range high and within the ${maxMin}-minute freshness rule.`;
-        return;
+      symbols.forEach((sym) => {
+        const sum = backtestTickers[sym]?.summary || {};
+        const sigText = sum.signalNow || "WAIT";
+        const u = sigText.toUpperCase();
+        let pillCls = "pill-wait";
+        if (u.startsWith("BUY NOW")) { pillCls = "pill-buy"; buyCount++; }
+        else if (u.startsWith("WATCH")) { pillCls = "pill-watch"; watchCount++; }
+        const ret = Number(sum.totalReturnPct || 0);
+        const tr = document.createElement("tr");
+        tr.className = `scanner-row ${sym === activeTicker ? "active-row" : ""}`;
+        tr.onclick = () => { document.getElementById("ticker").value = sym; renderAll(); };
+        tr.innerHTML = `
+          <td><strong>${sym}</strong></td>
+          <td><span class="pill ${pillCls}">${sigText}</span></td>
+          <td>${Number(sum.winRatePct || 0).toFixed(2)}%</td>
+          <td style="color:${ret > 0 ? "#4ade80" : ret < 0 ? "#f87171" : "#f8fafc"}; font-weight:600;">${ret >= 0 ? "+" : ""}${ret.toFixed(2)}%</td>
+          <td>${Number(sum.finalEquity || DEFAULT_CASH).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById("scanner-counts").textContent = `${symbols.length} tickers · ${buyCount} BUY NOW · ${watchCount} WATCH`;
+    }
+
+    function renderAll() {
+      const ticker = document.getElementById("ticker").value;
+      const entry = backtestTickers[ticker] || { bars: [], trades: [], equityCurve: [], summary: {} };
+      const bars = getBarsForTimeframe(entry, activeTimeframe);
+
+      evaluateWeeklySignal(ticker, entry);
+
+      candleSeries.setData(bars);
+      ema20Series.setData(document.getElementById("toggle-ema20").checked ? computeEMA(bars, 20) : []);
+      ema50Series.setData(document.getElementById("toggle-ema50").checked ? computeEMA(bars, 50) : []);
+      chart.timeScale().fitContent();
+
+      if (bars.length > 0) document.getElementById("price").value = Number(bars[bars.length - 1].close).toFixed(2);
+
+      // Stats & Equity Curve
+      const sum = entry.summary || {};
+      const ret = Number(sum.totalReturnPct || 0);
+      document.getElementById("bt-title").textContent = `${sum.strategy || "1W Pullback"} — ${ticker}`;
+      const retEl = document.getElementById("bt-return");
+      retEl.textContent = `${ret >= 0 ? "+" : ""}${ret.toFixed(2)}%`;
+      retEl.style.color = ret > 0 ? "#4ade80" : ret < 0 ? "#f87171" : "#f8fafc";
+      document.getElementById("bt-winrate").textContent = `${Number(sum.winRatePct || 0).toFixed(2)}%`;
+      document.getElementById("bt-trades").textContent = `${Number(sum.tradeCount || 0)} (${Number(sum.closedTrades || 0)})`;
+      document.getElementById("bt-equity").textContent = Number(sum.finalEquity || DEFAULT_CASH).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      equitySeries.setData(entry.equityCurve || []);
+      equityChart.timeScale().fitContent();
+
+      renderScanner(ticker);
+
+      // Clear previous price lines
+      clearPriceLines();
+
+      // Avg Cost line
+      const pos = state.positions[ticker] || { qty: 0, avgCost: 0 };
+      if (pos.qty > 0) {
+        activePriceLines.push(candleSeries.createPriceLine({
+          price: pos.avgCost, color: "#22c55e", lineWidth: 2, lineStyle: LightweightCharts.LineStyle.Dashed,
+          axisLabelVisible: true, title: `AVG ${pos.qty}`,
+        }));
       }
 
-      eligibleStatusEl.textContent = `${eligible.length} eligible stock${eligible.length === 1 ? "" : "s"} · entry above OR high · signal age at or below ${maxMin} minutes`;
-      for (const quote of eligible) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "eligible-stock";
-        const plan = quote.exit_plan;
-        const age = signalAgeMinutes(plan);
-        const rTag = plan.r_multiple ? `${plan.r_multiple}R` : "Target";
-        button.innerHTML = `<strong>${quote.symbol} · ${quote.name}</strong><span>Entry ${sar(Number(plan.entry))} · Stop ${sar(Number(plan.stop))} · ${rTag} ${sar(Number(plan.target))} · ${age}m old</span>`;
-        button.addEventListener("click", () => {
-          tickerEl.value = String(quote.symbol);
-          refreshSelectedQuote();
-          document.getElementById("sizerTitle").scrollIntoView({ behavior: "smooth", block: "start" });
+      // Deduplicated Horizontal Lines
+      const uniqueLines = [...new Set(hlinesByTicker[ticker] || [])];
+      hlinesByTicker[ticker] = uniqueLines;
+      const hlineListEl = document.getElementById("hline-list");
+      hlineListEl.innerHTML = "";
+      uniqueLines.forEach((p, idx) => {
+        activePriceLines.push(candleSeries.createPriceLine({
+          price: p, color: "#eab308", lineWidth: 2, lineStyle: LightweightCharts.LineStyle.Solid,
+          axisLabelVisible: true, title: `H-LINE ${p.toFixed(2)}`,
+        }));
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.innerHTML = `Line @ ${p.toFixed(2)} <button title="Remove" onclick="removeHLine(${idx})">&times;</button>`;
+        hlineListEl.appendChild(chip);
+      });
+
+      // Fair Value Gaps (FVG)
+      const fvgListEl = document.getElementById("fvg-list");
+      fvgListEl.innerHTML = "";
+      let fvgMarkers = [];
+      if (document.getElementById("toggle-fvg").checked) {
+        const allFvgs = detectFVGs(bars);
+        const openFvgs = allFvgs.filter((g) => !g.filled).slice(-5); // latest 5 unmitigated FVGs
+        openFvgs.forEach((gap) => {
+          const isBull = gap.type === "BULL";
+          const color = isBull ? "#22c55e" : "#ef4444";
+          const mid = Number(((gap.low + gap.high) / 2).toFixed(2));
+          activePriceLines.push(candleSeries.createPriceLine({
+            price: mid, color, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted,
+            axisLabelVisible: true, title: `${gap.type} FVG ${gap.low}-${gap.high}`,
+          }));
+          fvgMarkers.push({
+            time: gap.time,
+            position: isBull ? "belowBar" : "aboveBar",
+            color,
+            shape: isBull ? "arrowUp" : "arrowDown",
+            text: `FVG`,
+          });
+          const chip = document.createElement("span");
+          chip.className = `chip ${isBull ? "fvg-bull" : "fvg-bear"}`;
+          chip.textContent = `${gap.type} FVG ${gap.low.toFixed(2)}–${gap.high.toFixed(2)}`;
+          fvgListEl.appendChild(chip);
         });
-        eligibleListEl.append(button);
       }
+
+      // Trade + FVG markers
+      const btTrades = (entry.trades || []).map((t) => ({ ...t, ticker, source: t.source || "Backtest" }));
+      const paperTrades = state.trades.filter((t) => t.ticker === ticker);
+      const tradeMarkers = [...btTrades, ...paperTrades]
+        .filter((t) => t.barTime || t.time)
+        .map((t) => ({ ...t, markerTime: t.barTime || t.time }))
+        .map((t) => ({
+          time: t.markerTime,
+          position: t.side === "BUY" ? "belowBar" : "aboveBar",
+          color: t.side === "BUY" ? "#16a34a" : "#dc2626",
+          shape: t.side === "BUY" ? "arrowUp" : "arrowDown",
+          text: `${t.side} ${t.qty}`,
+        }));
+
+      const combined = [...tradeMarkers, ...fvgMarkers].sort((a, b) => (a.time > b.time ? 1 : a.time < b.time ? -1 : 0));
+      candleSeries.setMarkers(combined);
+
+      // Paper stats
+      document.getElementById("stat-cash").textContent = state.cash.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      document.getElementById("stat-ticker").textContent = ticker;
+      document.getElementById("stat-pos").textContent = `${pos.qty} sh @ ${pos.avgCost.toFixed(2)}`;
+      document.getElementById("stat-pnl").textContent = state.realizedPnl.toFixed(2);
+
+      // Trade log
+      const tbody = document.getElementById("trade-log");
+      tbody.innerHTML = "";
+      [...state.trades.slice().reverse(), ...btTrades.slice().reverse()].forEach((t) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${t.timestamp || t.time || t.barTime}</td>
+          <td>${t.ticker}</td>
+          <td class="${t.side === "BUY" ? "buy-text" : "sell-text"}">${t.side}</td>
+          <td>${t.qty}</td>
+          <td>${Number(t.price).toFixed(2)}</td>
+          <td>${Number(t.realizedPnl || 0).toFixed(2)}</td>
+          <td>${t.source || "Paper"}</td>
+        `;
+        tbody.appendChild(tr);
+      });
     }
 
-    function setInvalid(message) {
-      outputEl.textContent = message;
-      outputEl.className = "result block";
-      sharesEl.textContent = "—";
-      rrEl.textContent = "—";
-      lossEl.textContent = "—";
-      orderValueEl.textContent = "—";
-    }
-
-    function evaluateQuote(quote, quoteTime, now = new Date()) {
-      const phase = getSessionPhase(now);
-      const hasValidStructure = Boolean(
-        quote &&
-        typeof quote.price === "number" &&
-        Number.isFinite(quote.price) &&
-        quote.price > 0 &&
-        quote.currency === "SAR" &&
-        quoteTime &&
-        Number.isFinite(new Date(quoteTime).getTime())
-      );
-
-      if (!hasValidStructure) {
-        return {
-          phase,
-          mode: "invalid",
-          usable: false,
-          statusLabel: "missing or invalid quote",
-          blockMessage: "BLOCK: A valid SAR quote with timestamp is required."
-        };
-      }
-
-      const ageMs = now.getTime() - new Date(quoteTime).getTime();
-
-      if (phase === "closed") {
-        return {
-          phase,
-          mode: "closed",
-          usable: true,
-          statusLabel: "market closed · last close",
-          blockMessage: "Market closed: using last closing price."
-        };
-      }
-
-      if (phase === "opening_window") {
-        const stuckOnPriorClose = ageMs > MAX_OPENING_PREV_AGE_MS;
-        return {
-          phase,
-          mode: "opening_window",
-          usable: !stuckOnPriorClose,
-          statusLabel: stuckOnPriorClose
-            ? "opening window · awaiting fresh bar"
-            : "opening window · 15m range forming",
-          blockMessage: stuckOnPriorClose
-            ? "BLOCK: Opening window active; awaiting fresh intraday quote."
-            : "Opening range forms at 10:15 AST; eligibility requires entry strictly above the opening-range high."
-        };
-      }
-
-      const isFresh = ageMs >= 0 && ageMs <= MAX_LIVE_DATA_AGE_MS;
-      return {
-        phase,
-        mode: isFresh ? "live_delayed" : "stale",
-        usable: isFresh,
-        statusLabel: isFresh ? "live delayed" : "stale or invalid",
-        blockMessage: isFresh
-          ? ""
-          : "BLOCK: A fresh Yahoo quote (within 45m) is required during market hours."
-      };
-    }
-
-    function updateSize() {
-      const selected = quotesBySymbol[tickerEl.value];
-      const state = selectedQuoteState;
-      const plan = selected && selected.exit_plan;
-      const reasonText = resolveReason(selected, plan, "Intraday plan unavailable.");
-      const rangeInfo = getOpeningRange(plan);
-      const maxMin = getMaxSignalAgeMinutes();
-      const entry = finiteOrNull(plan && plan.entry);
-      const stop = finiteOrNull(plan && plan.stop);
-      const target = finiteOrNull(plan && plan.target);
-      const budget = numberFrom(budgetEl);
-      const maxLoss = numberFrom(maxLossEl);
-      const maxOrder = numberFrom(maxOrderEl);
-      const positionPct = numberFrom(maxPositionPctEl);
-      const cashPct = numberFrom(cashBufferPctEl);
-      const minRR = numberFrom(minRewardRiskEl);
-
-      if (!state || !state.usable) {
-        return setInvalid(state?.blockMessage || "BLOCK: A valid Yahoo quote is required.");
-      }
-
-      if (!hasActionablePlan(plan)) {
-        const orHighText = rangeInfo && rangeInfo.high !== null
-          ? `Entry (${entry !== null ? sar(entry) : "—"}) is not above OR high (${sar(rangeInfo.high)}).`
-          : "Missing opening-range high.";
-        return setInvalid(`BLOCK: Not eligible (requires entry above OR high). ${orHighText} Reason: ${reasonText}`);
-      }
-
-      if (isLateSignal(plan)) {
-        return setInvalid(`BLOCK: Signal is ${signalAgeMinutes(plan)} minutes old (window: ${maxMin}m). Exit levels use the signal close, not your actual fill.`);
-      }
-
-      if ([entry, stop, target, budget, maxLoss, maxOrder, positionPct, cashPct, minRR]
-        .some((v) => v === null || !Number.isFinite(v) || v <= 0)) {
-        return setInvalid("BLOCK: Enter valid account limits; entry, stop, and target require a qualifying breakout above OR high.");
-      }
-
-      if (positionPct > 100 || cashPct >= 100) {
-        return setInvalid("BLOCK: Position cap must be at most 100% and cash buffer must be below 100%.");
-      }
-
-      if (stop >= entry) return setInvalid("BLOCK: For this long-only plan, the stop must be below entry.");
-      if (target <= entry) return setInvalid("BLOCK: For this long-only plan, the target must be above entry.");
-
-      const riskPerShare = entry - stop;
-      const rewardPerShare = target - entry;
-      const rr = rewardPerShare / riskPerShare;
-      if (rr < minRR) return setInvalid(`BLOCK: Reward:risk ${rr.toFixed(2)} is below your ${minRR.toFixed(2)} minimum.`);
-
-      const sharesByRisk = maxLoss / riskPerShare;
-      const sharesByCash = (budget * (1 - cashPct / 100)) / entry;
-      const sharesByPosition = (budget * positionPct / 100) / entry;
-      const sharesByOrder = maxOrder / entry;
-      const shares = Math.floor(Math.min(sharesByRisk, sharesByCash, sharesByPosition, sharesByOrder));
-
-      if (shares < 1) return setInvalid("BLOCK: Limits allow fewer than one whole share.");
-
-      const totalRisk = shares * riskPerShare;
-      const orderValue = shares * entry;
-      const suffix = state.mode === "closed" ? " (using last closing price)" : "";
-      outputEl.textContent = `PASS for planning only${suffix}: ${shares.toLocaleString()} whole shares; max loss at stop ${sar(totalRisk)}. This is not order approval.`;
-      outputEl.className = "result pass";
-      sharesEl.textContent = shares.toLocaleString();
-      rrEl.textContent = `1 : ${rr.toFixed(2)}`;
-      lossEl.textContent = sar(totalRisk);
-      orderValueEl.textContent = sar(orderValue);
-    }
-
-    function refreshSelectedQuote() {
-      const symbol = tickerEl.value;
-      const quote = quotesBySymbol[symbol];
-      const quoteTime = quoteTimestamps[symbol];
-      const state = evaluateQuote(quote, quoteTime, new Date());
-      selectedQuoteState = state;
-      const plan = quote && quote.exit_plan;
-      const reasonText = resolveReason(quote, plan, "No exit-plan result provided.");
-      const rangeInfo = getOpeningRange(plan);
-      const maxMin = getMaxSignalAgeMinutes();
-
-      if (!quote) {
-        quoteStatusEl.textContent = "No Yahoo quote available for this ticker.";
+    function placePaperOrder(side) {
+      const ticker = document.getElementById("ticker").value;
+      const qty = Math.floor(Number(document.getElementById("qty").value));
+      const price = Number(document.getElementById("price").value);
+      if (!qty || qty <= 0 || !price || price <= 0) return alert("Enter valid qty and price.");
+      const pos = state.positions[ticker] || { qty: 0, avgCost: 0 };
+      let realized = 0.0;
+      if (side === "BUY") {
+        const cost = qty * price;
+        if (cost > state.cash) return alert(`Insufficient paper cash. Need ${cost.toFixed(2)} SAR.`);
+        pos.avgCost = (pos.qty * pos.avgCost + cost) / (pos.qty + qty);
+        pos.qty += qty;
+        state.cash -= cost;
       } else {
-        const priceText = quote.currency === "SAR" && typeof quote.price === "number"
-          ? sar(quote.price)
-          : "invalid currency";
-        const errPart = quote.error ? ` · ${quote.error}` : "";
-        quoteStatusEl.textContent = `Yahoo quote: ${priceText}${errPart} · quote time ${formatTimestamp(quoteTime)} · ${state.statusLabel} · reason: ${reasonText}`;
+        if (qty > pos.qty) return alert(`You only hold ${pos.qty} shares.`);
+        realized = (price - pos.avgCost) * qty;
+        state.realizedPnl += realized;
+        state.cash += qty * price;
+        pos.qty -= qty;
+        if (pos.qty === 0) pos.avgCost = 0;
       }
-
-      const rangeSummary = rangeInfo && rangeInfo.low !== null && rangeInfo.high !== null
-        ? `Opening range (${rangeInfo.source}) ${sar(rangeInfo.low)}-${sar(rangeInfo.high)}`
-        : (rangeInfo && rangeInfo.high !== null
-            ? `OR high (${rangeInfo.source}) ${sar(rangeInfo.high)}`
-            : (rangeInfo && rangeInfo.midpoint !== null
-                ? `OR midpoint ${sar(rangeInfo.midpoint)}`
-                : "No opening-range bounds in plan"));
-
-      if (!state.usable) {
-        entryEl.value = "";
-        stopEl.value = "";
-        targetEl.value = "";
-        targetLabelEl.textContent = "Target (R-multiple)";
-        exitPlanStatusEl.textContent = state.blockMessage;
-        exitPlanStatusEl.className = state.mode === "opening_window" ? "result warn" : "result block";
-        exitPlanDetailEl.textContent = `Reason: ${reasonText} · ${rangeSummary}. No current exit plan available in this state.`;
-      } else if (state.mode === "closed") {
-        entryEl.value = "";
-        stopEl.value = "";
-        targetEl.value = "";
-        targetLabelEl.textContent = "Target (R-multiple)";
-        exitPlanStatusEl.textContent = "MARKET CLOSED: Intraday exit plans require live session bars (Sun–Thu, 10:00–15:00 AST).";
-        exitPlanStatusEl.className = "result warn";
-        exitPlanDetailEl.textContent = `Last closing quote shown: ${quote.currency === "SAR" ? sar(quote.price) : "—"} (${formatTimestamp(quoteTime)}) · Reason: ${reasonText}.`;
-      } else if (state.mode === "opening_window") {
-        entryEl.value = "";
-        stopEl.value = "";
-        targetEl.value = "";
-        targetLabelEl.textContent = "Target (R-multiple)";
-        exitPlanStatusEl.textContent = "OPENING WINDOW (10:00–10:15 AST): Waiting for first 15-minute range to complete.";
-        exitPlanStatusEl.className = "result warn";
-        exitPlanDetailEl.textContent = `Reason: ${reasonText} · ${rangeSummary}.`;
-      } else if (hasActionablePlan(plan)) {
-        const late = isLateSignal(plan);
-        const age = signalAgeMinutes(plan);
-        const rMult = finiteOrNull(plan.r_multiple);
-        entryEl.value = Number(plan.entry).toFixed(2);
-        stopEl.value = Number(plan.stop).toFixed(2);
-        targetEl.value = Number(plan.target).toFixed(2);
-        targetLabelEl.textContent = rMult ? `Target (${rMult}R)` : "Target (plan)";
-        exitPlanStatusEl.textContent = `${late ? "LATE SIGNAL" : "ELIGIBLE BREAKOUT"}: entry ${sar(Number(plan.entry))} (> OR high ${sar(rangeInfo.high)}) · stop ${sar(Number(plan.stop))} · target ${sar(Number(plan.target))} (${reasonText}).`;
-        exitPlanStatusEl.className = late ? "result block" : "result pass";
-        const rrVal = finiteOrNull(plan.reward_risk ?? plan.reward_to_risk);
-        const rrText = rrVal !== null ? `${rrVal}:1` : `${((Number(plan.target) - Number(plan.entry)) / (Number(plan.entry) - Number(plan.stop))).toFixed(2)}:1`;
-        exitPlanDetailEl.textContent = `Reason: ${reasonText} · ${rangeSummary} · bar closed ${plan.entry_time_ast || plan.entry_time_utc || "—"} · signal age ${age} min (limit ${maxMin}m) · ${rrText} reward:risk · flat by ${plan.flat_by_ast || "14:55 AST"}.`;
-      } else {
-        entryEl.value = "";
-        stopEl.value = "";
-        targetEl.value = "";
-        targetLabelEl.textContent = "Target (R-multiple)";
-        const pEntry = finiteOrNull(plan && plan.entry);
-        const belowHighNote = pEntry !== null && rangeInfo && rangeInfo.high !== null && pEntry <= rangeInfo.high
-          ? `Entry ${sar(pEntry)} is not above OR high ${sar(rangeInfo.high)}`
-          : "No breakout above OR high";
-        exitPlanStatusEl.textContent = `NOT ELIGIBLE (${belowHighNote}): ${reasonText}`;
-        exitPlanStatusEl.className = "result block";
-        exitPlanDetailEl.textContent = `Reason: ${reasonText} · ${rangeSummary} · ${belowHighNote}.`;
-      }
-
-      updateSize();
+      state.positions[ticker] = pos;
+      state.trades.push({ timestamp: new Date().toLocaleString(), ticker, side, qty, price, realizedPnl: realized, source: "Paper" });
+      saveJson(STORAGE_KEY, state);
+      renderAll();
     }
 
-    async function loadWatchlist() {
-      const res = await fetch(`./tadawul_watchlist.json?t=${Date.now()}`, { cache: "no-store" });
-      if (!res.ok) throw new Error(`watchlist HTTP ${res.status}`);
-      const stocks = await res.json();
-      if (!Array.isArray(stocks) || stocks.length === 0) throw new Error("empty watchlist");
-
-      tickerEl.replaceChildren();
-      for (const stock of stocks) {
-        if (!stock.symbol || !stock.name) continue;
-        const option = document.createElement("option");
-        option.value = stock.symbol;
-        option.textContent = `${stock.symbol}.SR - ${stock.name}`;
-        tickerEl.append(option);
-      }
-
-      if (!tickerEl.options.length) throw new Error("watchlist has no valid symbols");
-      tickerEl.disabled = false;
+    function exportPaperState() {
+      const blob = new Blob([JSON.stringify({ state, hlinesByTicker, templates }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "paper_trades_and_templates.json";
+      a.click();
     }
 
-    async function loadSnapshot() {
-      const checkedAt = new Date();
-      const phase = getSessionPhase(checkedAt);
+    function resetPaperAccount() {
+      if (!confirm("Reset paper cash to 100,000 SAR and clear paper trades?")) return;
+      state = { cash: DEFAULT_CASH, realizedPnl: 0.0, positions: {}, trades: [] };
+      saveJson(STORAGE_KEY, state);
+      renderAll();
+    }
 
+    async function init() {
+      refreshTemplateDropdown();
       try {
-        const res = await fetch(`./tadawul_snapshot.json?t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) throw new Error(`snapshot HTTP ${res.status}`);
+        const res = await fetch(`./data/backtest_results.json?t=${Date.now()}`);
+        if (!res.ok) throw new Error("No JSON");
         const data = await res.json();
-        if (!Array.isArray(data.quotes) || !data.updated_at_utc) {
-          throw new Error("snapshot has no timestamp or quotes");
+        if (data?.tickers && Object.keys(data.tickers).length > 0) {
+          backtestTickers = data.tickers;
+          const select = document.getElementById("ticker");
+          select.innerHTML = "";
+          Object.keys(backtestTickers).forEach((sym) => {
+            const opt = document.createElement("option");
+            opt.value = sym; opt.textContent = sym; select.appendChild(opt);
+          });
+          document.getElementById("status").textContent = `Loaded ./data/backtest_results.json (${data.generated_at || "updated"})`;
         }
-
-        quotesBySymbol = {};
-        quoteTimestamps = {};
-        for (const quote of data.quotes) {
-          if (quote && quote.symbol) {
-            quotesBySymbol[String(quote.symbol)] = quote;
-            quoteTimestamps[String(quote.symbol)] = quote.quote_time_utc || "";
-          }
-        }
-
-        snapshotMeta = {
-          updatedAtUtc: data.updated_at_utc,
-          source: data.source || "Yahoo Finance",
-          loaded: true
-        };
-
-        const snapshotAge = checkedAt.getTime() - new Date(data.updated_at_utc).getTime();
-        const snapshotFresh = snapshotAge >= 0 && snapshotAge <= MAX_LIVE_DATA_AGE_MS;
-
-        if (phase === "closed") {
-          snapshotStatusEl.textContent = `Market closed · Snapshot loaded (${data.quotes.length} rows from ${snapshotMeta.source}); using last closing prices.`;
-          snapshotStatusEl.className = "result pass";
-        } else if (phase === "opening_window") {
-          snapshotStatusEl.textContent = `Opening window (10:00–10:15 AST) · Snapshot loaded (${data.quotes.length} rows from ${snapshotMeta.source}).`;
-          snapshotStatusEl.className = snapshotFresh ? "result pass" : "result warn";
-        } else {
-          snapshotStatusEl.textContent = snapshotFresh
-            ? `Snapshot loaded: ${data.quotes.length} watchlist rows from ${snapshotMeta.source}.`
-            : "BLOCK: Yahoo snapshot is stale or has an invalid timestamp during market hours.";
-          snapshotStatusEl.className = snapshotFresh ? "result pass" : "result block";
-        }
-
-        snapshotUpdatedEl.textContent = `Snapshot generated: ${formatTimestamp(data.updated_at_utc)} · checked ${formatTimestamp(checkedAt.toISOString())}`;
-        updateEligibleStocks(checkedAt);
-        refreshSelectedQuote();
-      } catch (error) {
-        quotesBySymbol = {};
-        quoteTimestamps = {};
-        selectedQuoteState = {
-          phase,
-          mode: "invalid",
-          usable: false,
-          statusLabel: "snapshot error",
-          blockMessage: `BLOCK: Unable to load a Yahoo snapshot (${error.message}).`
-        };
-        snapshotStatusEl.textContent = `BLOCK: Unable to load a Yahoo snapshot (${error.message}).`;
-        snapshotStatusEl.className = "result block";
-        snapshotUpdatedEl.textContent = `Snapshot unavailable · checked ${formatTimestamp(checkedAt.toISOString())}`;
-        eligibleStatusEl.textContent = "Eligible stocks unavailable until the Yahoo snapshot loads.";
-        eligibleListEl.replaceChildren();
-        refreshSelectedQuote();
+      } catch (e) {
+        document.getElementById("status").textContent = "Could not load ./data/backtest_results.json";
       }
-
-      checkStatusEl.textContent = `Last checked ${formatTimestamp(checkedAt.toISOString())} · checks every 60 seconds`;
+      document.getElementById("ticker").addEventListener("change", renderAll);
+      renderAll();
     }
 
-    restoreSavedSignalWindow();
-
-    tickerEl.addEventListener("change", refreshSelectedQuote);
-    maxSignalAgeMinEl.addEventListener("input", () => {
-      syncSignalWindowUI();
-      updateEligibleStocks(new Date());
-      refreshSelectedQuote();
-    });
-    [budgetEl, maxLossEl, maxOrderEl, maxPositionPctEl, cashBufferPctEl, minRewardRiskEl]
-      .forEach((el) => el.addEventListener("input", updateSize));
-
-    (async () => {
-      try {
-        await loadWatchlist();
-        await loadSnapshot();
-      } catch (error) {
-        tickerEl.replaceChildren(new Option("Watchlist unavailable", ""));
-        snapshotStatusEl.textContent = `BLOCK: Unable to load the Tadawul watchlist (${error.message}).`;
-        snapshotStatusEl.className = "result block";
-        setInvalid("BLOCK: Watchlist unavailable.");
-      }
-    })();
-
-    setInterval(() => {
-      if (!document.hidden) loadSnapshot();
-    }, REFRESH_INTERVAL_MS);
-
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) loadSnapshot();
-    });
+    init();
   </script>
 </body>
 </html>
