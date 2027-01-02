@@ -14,6 +14,7 @@ INITIAL_CAPITAL = 100000.0
 MAX_POSITION_PCT = 0.75
 CASH_BUFFER_PCT = 0.10
 TARGET_R = 1.5
+USE_FVG_FILTER = True   # Set False to compare without FVG pullback requirement
 
 # Multi-timeframe fetch windows (within Yahoo Finance limits)
 TF_CONFIG = {
@@ -152,10 +153,29 @@ def compute_atr(bars, period=14):
     return atrs
 
 
+def find_open_bull_fvgs(bars, upto_idx):
+    open_gaps = []
+    for k in range(2, upto_idx + 1):
+        c1 = bars[k - 2]
+        c3 = bars[k]
+        if float(c1["high"]) < float(c3["low"]):
+            gap_low = float(c1["high"])
+            gap_high = float(c3["low"])
+            filled = False
+            for m in range(k + 1, upto_idx + 1):
+                if float(bars[m]["low"]) <= gap_low:
+                    filled = True
+                    break
+            if not filled:
+                open_gaps.append({"low": gap_low, "high": gap_high})
+    return open_gaps
+
+
 def run_ema_pullback_swing_backtest(bars):
+    fvg_tag = "+FVG" if USE_FVG_FILTER else "No FVG"
     if len(bars) < EMA_SLOW + 5:
         return [], [], {
-            "strategy": "1W Pullback (EMA 20/50 + RSI 40-60)",
+            "strategy": f"1W Pullback (EMA 20/50 + RSI 40-60 · {fvg_tag})",
             "tradeCount": 0,
             "closedTrades": 0,
             "winRatePct": 0.0,
@@ -235,9 +255,25 @@ def run_ema_pullback_swing_backtest(bars):
             green_candle = close_p > open_p
             near_ema20 = (low_p <= ema_fast * 1.015) and (close_p >= ema_fast * 0.99)
 
-            if trend_ok and rsi_ok and green_candle and near_ema20 and atrs[i] > 0:
+            matched_fvgs = []
+            fvg_ok = True
+            if USE_FVG_FILTER:
+                open_fvgs = find_open_bull_fvgs(bars, i)
+                matched_fvgs = [
+                    g for g in open_fvgs
+                    if (low_p <= g["high"] * 1.005) and (close_p >= g["low"] * 0.995)
+                ]
+                fvg_ok = len(matched_fvgs) > 0
+
+            if trend_ok and rsi_ok and green_candle and near_ema20 and fvg_ok and atrs[i] > 0:
                 swing_low = min(b["low"] for b in bars[max(0, i - 2) : i + 1])
-                raw_risk = close_p - swing_low
+                if matched_fvgs:
+                    fvg_low = min(g["low"] for g in matched_fvgs)
+                    stop_anchor = min(swing_low, fvg_low)
+                else:
+                    stop_anchor = swing_low
+
+                raw_risk = close_p - stop_anchor
                 risk_per_share = max(raw_risk, 0.75 * atrs[i])
                 sl = round(close_p - risk_per_share, 2)
                 tp = round(close_p + (TARGET_R * risk_per_share), 2)
@@ -252,6 +288,7 @@ def run_ema_pullback_swing_backtest(bars):
                     stop_price = sl
                     target_price = tp
                     days_held = 0
+                    label = "EMA20/50+FVG Pullback" if matched_fvgs else "EMA20/50 Pullback"
                     trades.append({
                         "barTime": bar["time"],
                         "time": bar["time"],
@@ -259,7 +296,7 @@ def run_ema_pullback_swing_backtest(bars):
                         "qty": buy_qty,
                         "price": round(close_p, 2),
                         "realizedPnl": 0.0,
-                        "source": f"EMA20/50 Pullback (SL {sl} / TP {tp})",
+                        "source": f"{label} (SL {sl} / TP {tp})",
                     })
                     if i == len(bars) - 1:
                         latest_signal = f"BUY NOW (SL {sl} / TP {tp})"
@@ -274,7 +311,7 @@ def run_ema_pullback_swing_backtest(bars):
     win_rate_pct = (winning_trades / closed_trades) * 100.0 if closed_trades else 0.0
 
     summary = {
-        "strategy": "1W Pullback (EMA 20/50 + RSI 40-60)",
+        "strategy": f"1W Pullback (EMA 20/50 + RSI 40-60 · {fvg_tag})",
         "tradeCount": len(trades),
         "closedTrades": closed_trades,
         "winRatePct": round(win_rate_pct, 2),
@@ -290,23 +327,19 @@ def main():
     results = {}
 
     for sym in tickers:
-        # 1. Daily (1d) bars — used for weekly swing backtest + scanner
         df_1d = _clean_df(yf.download(sym, period=TF_CONFIG["1d"]["period"], interval="1d", progress=False, auto_adjust=False))
         if df_1d is None:
             print(f"Warning: no 1d data for {sym}")
             continue
         bars_1d = df_to_daily_bars(df_1d)
 
-        # 2. 1-hour (1h) bars + resampled 4-hour (4h) bars
         df_1h = _clean_df(yf.download(sym, period=TF_CONFIG["1h"]["period"], interval="1h", progress=False, auto_adjust=False))
         bars_1h = df_to_intraday_bars(df_1h) if df_1h is not None else []
         bars_4h = resample_4h_from_1h(df_1h) if df_1h is not None else []
 
-        # 3. 15-minute (15m) bars
         df_15m = _clean_df(yf.download(sym, period=TF_CONFIG["15m"]["period"], interval="15m", progress=False, auto_adjust=False))
         bars_15m = df_to_intraday_bars(df_15m) if df_15m is not None else []
 
-        # 4. Run 1W Pullback backtest on daily bars
         trades, equity_curve, summary = run_ema_pullback_swing_backtest(bars_1d)
 
         results[sym] = {
@@ -332,7 +365,7 @@ def main():
         "tickers": results,
     }
     OUT_PATH.write_text(json.dumps(payload, allow_nan=False), encoding="utf-8")
-    print(f"Saved multi-timeframe bars & backtest for {len(results)} tickers to {OUT_PATH}")
+    print(f"Saved multi-timeframe + FVG backtest for {len(results)} tickers to {OUT_PATH}")
 
 
 if __name__ == "__main__":
