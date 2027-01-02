@@ -755,7 +755,6 @@
 
       if (bars.length > 0) document.getElementById("price").value = Number(bars[bars.length - 1].close).toFixed(2);
 
-      // Backtest panel visibility & data
       const btPanel = document.getElementById("bt-panel");
       btPanel.style.display = showBacktest ? "block" : "none";
       const sum = entry.summary || {};
